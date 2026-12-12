@@ -6,7 +6,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY api_server.py sync_garmin_map.py ./
-COPY config ./config
+COPY config/routes.example.json ./config/routes.example.json
 COPY www ./www
 
 ENV MOJE_RUTE_BASE_DIR=/data \

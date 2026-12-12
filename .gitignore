@@ -20,5 +20,7 @@ gap_routes_cache.json
 __pycache__/
 *.pyc
 .env
+deploy/.htpasswd
+data/
 *.log
 *.bak

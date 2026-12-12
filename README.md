@@ -51,7 +51,7 @@ python3 -m http.server 8000 -d www
 # Otvori http://127.0.0.1:8000
 ```
 
-Aplikacija automatski učitava sintetičke zakrivljene demo rute iz `www/tracks_data.demo.js` (10 odrađenih + 2 planirane rute), a putem gumba **+ Učitaj** svaki korisnik može spremiti vlastite GPX/FIT/TCX/KML/ZIP (Garmin/Strava izvoz) datoteke lokalno u preglednik (**IndexedDB**) te ih opcionalno sinkronizirati kroz **Google Drive `appDataFolder`**.
+Aplikacija automatski učitava sintetičke demo rute iz `www/tracks_data.demo.js` (10 odrađenih + 2 planirane rute), a putem gumba **+ Učitaj** svaki korisnik može spremiti vlastite GPX/FIT/TCX/KML/ZIP (Garmin/Strava izvoz) datoteke lokalno u preglednik (**IndexedDB `moje_rute_local_db`**, uz izvoz preko **Izvoz JSON**) te ih opcionalno sinkronizirati kroz **Google Drive `appDataFolder`**. Frontend je u `www/index.html` + `www/app.js` bez bundlera.
 
 Za objavu vlastitog portala (Landing stranica + Live Demo na `/demo/` + MkDocs dokumentacija na `/docs/`) na **GitHub Pages**, repozitorij uključuje spreman workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — dovoljno je uključiti *Settings → Pages → Source: GitHub Actions*.
 
@@ -59,30 +59,51 @@ Za objavu vlastitog portala (Landing stranica + Live Demo na `/demo/` + MkDocs d
 
 ## Pokretanje na vlastitom poslužitelju (Self-Hosted)
 
+> **Sigurnost:** `www/tracks_data.js` sadrži cjelovitu GPS povijest (start/cilj, opremu, puls). U produkciji **uvijek zaštiti cijeli vhost** (`/` i `/tracks_data.js`, ne samo `/api/`) pomoću `Basic Auth` ili forward-autha (Nginx/Caddy/Tailscale/Authelia) te po želji definiraj `privacy_zones` u konfiguraciji ruta.
+
+### Python + systemd (`/opt/garmin-map`)
+
 ```bash
 # 1. Pripremi Python okruženje
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
-# 2. (Opcionalno) Kopiraj predložak konfiguracije poznatih ruta
+# 2. (Opcionalno) Kopiraj predložak konfiguracije poznatih ruta i privacy_zones
 cp config/routes.example.json config/routes.local.json
 
-# 3. Inicijalna sinkronizacija s Garmin Connecta i generiranje www/tracks_data.js
+# 3. (Opcionalno) Jednokratna prijava na Garmin Connect (bez nje rade lokalne planirane rute)
+.venv/bin/python sync_garmin_map.py --login --base-dir .
 .venv/bin/python sync_garmin_map.py --base-dir . --incremental
 
-# 4. Pokreni API poslužitelj (iza TLS reverse proxyja s tokenom)
-MOJE_RUTE_BASE_DIR=. MOJE_RUTE_API_TOKEN="tajni-token" .venv/bin/python api_server.py
+# 4. Pokreni API poslužitelj (obavezan MOJE_RUTE_API_TOKEN >= 32 znaka)
+export MOJE_RUTE_API_TOKEN="$(openssl rand -hex 32)"
+MOJE_RUTE_BASE_DIR=. .venv/bin/python api_server.py
 ```
+
+Za sustavno pokretanje pod korisnikom `garmin-map`, koristi jedinice iz `deploy/` (`systemctl enable --now garmin-map-api.service garmin-map-sync.timer`) uz `chmod 600 /opt/garmin-map/.env` i `.htpasswd` zaštitu cijelog vhosta.
 
 ### Docker Compose
 
 ```bash
-MOJE_RUTE_API_TOKEN="tajni-token" docker compose up --build -d
+mkdir -p data && sudo chown -R 10001:10001 data
+htpasswd -B -c deploy/.htpasswd korisnik
+export MOJE_RUTE_API_TOKEN="$(openssl rand -hex 32)"
+docker compose up --build -d
+
+# Opcionalno jednokratno povezivanje Garmin Connecta:
+docker compose run --rm -it api python /app/sync_garmin_map.py --login --base-dir /data
 ```
 
-### Varijable okruženja
+Aplikacija sluša na `http://127.0.0.1:8080/` iza obavezne HTTP Basic autentifikacije (`deploy/.htpasswd`).
+
+### Redoslijed konfiguracije ruta i varijable okruženja
+Konfiguracija ruta (`routes_config`) učitava se iz prve pronađene datoteke: `MOJE_RUTE_ROUTES_CONFIG` → `<base_dir>/routes_config.json` → `config/routes.local.json`.
+
 * `MOJE_RUTE_BASE_DIR` — bazna mapa podataka (zadano `/opt/garmin-map`; sadrži `planned_gpx/`, `courses_gpx/`, `archive_gpx/`, `.garminconnect/`, `www/`).
-* `MOJE_RUTE_API_TOKEN` — opcijski bearer/header token (`X-API-Token` ili `Authorization: Bearer`) za sve `/api/*` endpointe.
+* `MOJE_RUTE_API_TOKEN` — **obavezan** token (`>= 32` znaka, `X-API-Token` ili `Authorization: Bearer`) za sve `/api/*` endpointe (`--insecure-no-auth` dopušten samo na `127.0.0.1`/`::1`).
+* `MOJE_RUTE_ALLOWED_HOSTS` — lista dopuštenih `Host`/`Origin` unosa (`host` ili `host:port`, zadano loopback + bind host).
+* `MOJE_RUTE_TRUSTED_PROXY` — `1` samo iza pouzdanog lokalnog proxyja koji čisti `X-Forwarded-Host` (podržan i `MOJE_RUTE_TRUST_PROXY`).
+* `MOJE_RUTE_ROUTES_CONFIG` — eksplicitna putanja do JSON konfiguracije ruta i `privacy_zones`.
 * `MOJE_RUTE_API_HOST` / `MOJE_RUTE_API_PORT` — adresa i port API-ja (zadano `127.0.0.1:8089`).
 * `MOJE_RUTE_PYTHON` / `MOJE_RUTE_SYNC_SCRIPT` — putanje do Python interpretera i `sync_garmin_map.py`.
 

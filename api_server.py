@@ -149,7 +149,21 @@ configure_paths(Path(os.environ.get("MOJE_RUTE_BASE_DIR", "/opt/garmin-map")))
 INSECURE_NO_AUTH = False
 BIND_HOST = os.environ.get("MOJE_RUTE_API_HOST", "127.0.0.1")
 MIN_API_TOKEN_LEN = 32
-_WEAK_API_TOKENS = {"promijeni-ovaj-token", "change-me", "changeme", "default", "secret", "token", "admin"}
+_WEAK_API_TOKENS = {
+    "promijeni-ovaj-token",
+    "tajni-token",
+    "jaki-nasumicni-token",
+    "change-me",
+    "changeme",
+    "default",
+    "secret",
+    "token",
+    "admin",
+}
+
+
+def has_garmin_tokenstore() -> bool:
+    return TOKENSTORE.is_dir() and any(TOKENSTORE.iterdir())
 
 
 def get_api_token() -> str:
@@ -157,9 +171,11 @@ def get_api_token() -> str:
     return os.environ.get("MOJE_RUTE_API_TOKEN", "").strip()
 
 
-def validate_api_token(token: str, insecure_no_auth: bool = False) -> tuple[bool, str]:
-    """Provjeri je li API token postavljen i dovoljno jak (fail-closed osim uz --insecure-no-auth)."""
+def validate_api_token(token: str, insecure_no_auth: bool = False, bind_host: str = "") -> tuple[bool, str]:
+    """Provjeri je li API token postavljen i dovoljno jak (fail-closed osim uz --insecure-no-auth na localhostu)."""
     if insecure_no_auth:
+        if bind_host and _extract_hostname(bind_host) not in ("127.0.0.1", "::1", "localhost"):
+            return False, "--insecure-no-auth dopusten je iskljucivo kad je host 127.0.0.1 ili ::1"
         return True, ""
     if not token:
         return False, "MOJE_RUTE_API_TOKEN nije postavljen (postavi min. 32 znaka ili koristi --insecure-no-auth)"
@@ -182,8 +198,31 @@ def _extract_hostname(raw_host: str) -> str:
     return host_part
 
 
+def _entry_has_port(entry: str) -> bool:
+    if entry.startswith("["):
+        return "]:" in entry
+    return entry.count(":") == 1
+
+
+def _host_matches_allowed(cand_host_port: str, allowed: set[str], allow_bare_host: bool = False) -> bool:
+    if "*" in allowed:
+        return True
+    cand_hp = (cand_host_port or "").split(",")[0].strip().lower()
+    if not cand_hp:
+        return False
+    cand_name = _extract_hostname(cand_hp)
+    for entry in allowed:
+        if cand_hp == entry:
+            return True
+        if not _entry_has_port(entry) and cand_name == entry:
+            return True
+        if allow_bare_host and not _entry_has_port(cand_hp) and cand_name == _extract_hostname(entry):
+            return True
+    return False
+
+
 def get_allowed_hosts() -> set[str]:
-    """Vrati dopustene Host nazive za zastitu od DNS rebindinga."""
+    """Vrati dopustene Host/Origin unose za zastitu od DNS rebindinga."""
     raw = os.environ.get("MOJE_RUTE_ALLOWED_HOSTS", "").strip()
     if raw:
         hosts: set[str] = set()
@@ -191,9 +230,8 @@ def get_allowed_hosts() -> set[str]:
             item_clean = item.strip().lower()
             if item_clean == "*":
                 return {"*"}
-            hn = _extract_hostname(item_clean)
-            if hn:
-                hosts.add(hn)
+            if item_clean:
+                hosts.add(item_clean)
         if hosts:
             return hosts
     defaults = {"127.0.0.1", "localhost", "::1"}
@@ -688,7 +726,11 @@ class ApiHandler(BaseHTTPRequestHandler):
         return
 
     def _is_trusted_proxy_client(self) -> bool:
-        if os.environ.get("MOJE_RUTE_TRUST_PROXY", "").strip() != "1":
+        trusted_flag = (
+            os.environ.get("MOJE_RUTE_TRUSTED_PROXY", "").strip() == "1"
+            or os.environ.get("MOJE_RUTE_TRUST_PROXY", "").strip() == "1"
+        )
+        if not trusted_flag:
             return False
         client_ip = (self.client_address[0] if self.client_address else "").strip()
         return client_ip in ("127.0.0.1", "::1")
@@ -704,8 +746,8 @@ class ApiHandler(BaseHTTPRequestHandler):
         allowed = get_allowed_hosts()
         if "*" in allowed:
             return True
-        host_only = _extract_hostname(self._effective_request_host())
-        if not host_only or host_only not in allowed:
+        req_hp = self._effective_request_host()
+        if not _host_matches_allowed(req_hp, allowed, allow_bare_host=True):
             if self.command == "POST":
                 self._drain_small_body()
             self._send_json(403, {"ok": False, "error": "Nedozvoljeni Host header"})
@@ -743,8 +785,8 @@ class ApiHandler(BaseHTTPRequestHandler):
         origin = (self.headers.get("Origin") or "").strip()
         if origin:
             o_host = urllib.parse.urlsplit(origin).netloc.lower()
-            req_host = self._effective_request_host()
-            if not o_host or (req_host and o_host != req_host):
+            allowed = get_allowed_hosts()
+            if not o_host or not _host_matches_allowed(o_host, allowed, allow_bare_host=False):
                 self._drain_small_body()
                 self._send_json(403, {"ok": False, "error": "Neodgovarajući Origin zahtjeva"})
                 return False
@@ -757,71 +799,79 @@ class ApiHandler(BaseHTTPRequestHandler):
         return True
 
     def do_GET(self) -> None:
-        if not self._check_host():
-            return
-        if not self._check_auth():
-            return
-        parsed = urllib.parse.urlsplit(self.path)
-        req_path = parsed.path
-        if req_path == "/api/health":
-            self._send_json(200, {"ok": True, "features": ["upload", "sync", "sync_latest", "delete_planned", "update_activity", "track_telemetry"]})
-            return
-        if req_path == "/api/track-telemetry":
-            qs = urllib.parse.parse_qs(parsed.query)
-            rid = (qs.get("id") or [""])[0].strip()
-            if not rid:
-                self._send_json(400, {"ok": False, "error": "Nedostaje ID rute"})
+        try:
+            if not self._check_host():
                 return
-            try:
-                tel = get_cached_track_telemetry(rid)
-            except Exception as exc:
-                print(f"[api] Greška telemetrije ({rid}): {exc}", file=sys.stderr, flush=True)
-                self._send_json(500, {"ok": False, "error": "Greška obrade telemetrije"})
+            if not self._check_auth():
                 return
-            if tel is None:
-                self._send_json(404, {"ok": False, "error": "Izvorni GPX nije pronađen"})
+            parsed = urllib.parse.urlsplit(self.path)
+            req_path = parsed.path
+            if req_path == "/api/health":
+                self._send_json(200, {"ok": True, "features": ["upload", "sync", "sync_latest", "delete_planned", "update_activity", "track_telemetry"]})
                 return
-            self._send_json(200, {"ok": True, "id": rid, **tel})
-            return
-        self._send_json(404, {"ok": False, "error": "Not found"})
+            if req_path == "/api/track-telemetry":
+                qs = urllib.parse.parse_qs(parsed.query)
+                rid = (qs.get("id") or [""])[0].strip()
+                if not rid:
+                    self._send_json(400, {"ok": False, "error": "Nedostaje ID rute"})
+                    return
+                try:
+                    tel = get_cached_track_telemetry(rid)
+                except Exception as exc:
+                    print(f"[api] Greška telemetrije ({rid}): {exc}", file=sys.stderr, flush=True)
+                    self._send_json(500, {"ok": False, "error": "Greška obrade telemetrije"})
+                    return
+                if tel is None:
+                    self._send_json(404, {"ok": False, "error": "Izvorni GPX nije pronađen"})
+                    return
+                self._send_json(200, {"ok": True, "id": rid, **tel})
+                return
+            self._send_json(404, {"ok": False, "error": "Not found"})
+        except Exception as exc:
+            print(f"[api] Neobrađena GET greška: {exc}", file=sys.stderr, flush=True)
+            self._send_json(500, {"ok": False, "error": "Interna greška poslužitelja"})
 
     def do_POST(self) -> None:
-        if not self._check_host():
-            return
-        if not self._check_auth():
-            return
-        req_path = urllib.parse.urlsplit(self.path).path
         try:
-            length = int(self.headers.get("Content-Length") or 0)
-            if length < 0:
-                self._send_json(400, {"ok": False, "error": "Neispravan Content-Length"})
+            if not self._check_host():
                 return
-            if not self._check_csrf(length):
+            if not self._check_auth():
                 return
-            max_len = (MAX_UPLOAD_BYTES * 2) if req_path == "/api/upload-planned" else MAX_JSON_CONTROL_BYTES
-            if length > max_len:
-                self._send_json(413, {"ok": False, "error": "Zahtjev prelazi maksimalnu veličinu"})
+            req_path = urllib.parse.urlsplit(self.path).path
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                if length < 0:
+                    self._send_json(400, {"ok": False, "error": "Neispravan Content-Length"})
+                    return
+                if not self._check_csrf(length):
+                    return
+                max_len = (MAX_UPLOAD_BYTES * 2) if req_path == "/api/upload-planned" else MAX_JSON_CONTROL_BYTES
+                if length > max_len:
+                    self._send_json(413, {"ok": False, "error": "Zahtjev prelazi maksimalnu veličinu"})
+                    return
+                body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
+                if not isinstance(body, dict):
+                    raise ValueError("JSON tijelo mora biti objekt")
+            except Exception as exc:
+                print(f"[api] Neispravan POST zahtjev ({req_path}): {exc}", file=sys.stderr, flush=True)
+                self._send_json(400, {"ok": False, "error": "Neispravan JSON zahtjev"})
                 return
-            body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
-            if not isinstance(body, dict):
-                raise ValueError("JSON tijelo mora biti objekt")
-        except Exception as exc:
-            print(f"[api] Neispravan POST zahtjev ({req_path}): {exc}", file=sys.stderr, flush=True)
-            self._send_json(400, {"ok": False, "error": "Neispravan JSON zahtjev"})
-            return
 
-        if req_path == "/api/upload-planned":
-            self._handle_upload(body)
-        elif req_path == "/api/sync-garmin":
-            self._handle_sync()
-        elif req_path == "/api/sync-latest":
-            self._handle_sync_latest()
-        elif req_path == "/api/delete-planned":
-            self._handle_delete(body)
-        elif req_path == "/api/update-activity":
-            self._handle_update_activity(body)
-        else:
-            self._send_json(404, {"ok": False, "error": "Nepoznata ruta"})
+            if req_path == "/api/upload-planned":
+                self._handle_upload(body)
+            elif req_path == "/api/sync-garmin":
+                self._handle_sync()
+            elif req_path == "/api/sync-latest":
+                self._handle_sync_latest()
+            elif req_path == "/api/delete-planned":
+                self._handle_delete(body)
+            elif req_path == "/api/update-activity":
+                self._handle_update_activity(body)
+            else:
+                self._send_json(404, {"ok": False, "error": "Nepoznata ruta"})
+        except Exception as exc:
+            print(f"[api] Neobrađena POST greška: {exc}", file=sys.stderr, flush=True)
+            self._send_json(500, {"ok": False, "error": "Interna greška poslužitelja"})
 
     def _handle_upload(self, body: dict[str, Any]) -> None:
         filename = Path(str(body.get("filename") or "ruta.gpx")).name
@@ -882,11 +932,14 @@ class ApiHandler(BaseHTTPRequestHandler):
             garmin_cid = None
             garmin_err = None
             if sync_garmin:
-                try:
-                    garmin_cid = push_to_garmin_connect(route_name, gpx_bytes, pts, act_type)
-                except Exception as exc:
-                    print(f"[api] Garmin upload greška: {exc}", file=sys.stderr, flush=True)
-                    garmin_err = "Sinkronizacija s Garmin Connectom nije uspjela"
+                if not has_garmin_tokenstore():
+                    garmin_err = "Garmin nije povezan"
+                else:
+                    try:
+                        garmin_cid = push_to_garmin_connect(route_name, gpx_bytes, pts, act_type)
+                    except Exception as exc:
+                        print(f"[api] Garmin upload greška: {exc}", file=sys.stderr, flush=True)
+                        garmin_err = "Sinkronizacija s Garmin Connectom nije uspjela"
 
             if not garmin_cid:
                 PLANNED_DIR.mkdir(parents=True, exist_ok=True)
@@ -1016,7 +1069,8 @@ class ApiHandler(BaseHTTPRequestHandler):
             is_planned = target.get("c") == "planned"
             is_garmin_act = (not is_planned) and bool(re.fullmatch(r"\d+", rid))
 
-            if is_garmin_act and sync_garmin:
+            garmin_synced_act = False
+            if is_garmin_act and sync_garmin and has_garmin_tokenstore():
                 if Garmin is None:
                     self._send_json(502, {"ok": False, "error": "Garmin Connect biblioteka nije instalirana"})
                     return
@@ -1028,6 +1082,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     if new_type and new_type != target.get("ty"):
                         tid, tkey, pid = ACTIVITY_TYPE_DTOS[new_type]
                         client.set_activity_type(rid, tid, tkey, pid)
+                    garmin_synced_act = True
                 except Exception as exc:
                     print(f"[api] Garmin Connect update greška ({rid}): {exc}", file=sys.stderr, flush=True)
                     self._send_json(502, {"ok": False, "error": "Greška komunikacije s Garmin Connectom"})
@@ -1078,7 +1133,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             "name": target["n"],
             "c": target["c"],
             "ty": target.get("ty"),
-            "garmin_synced": bool(is_garmin_act and sync_garmin),
+            "garmin_synced": garmin_synced_act,
             "summary": payload["summary"],
         })
 
@@ -1260,9 +1315,22 @@ def main() -> int:
         configure_paths(args.base_dir)
     INSECURE_NO_AUTH = bool(args.insecure_no_auth)
     BIND_HOST = args.host
-    ok_tok, err_msg = validate_api_token(get_api_token(), insecure_no_auth=INSECURE_NO_AUTH)
+    ok_tok, err_msg = validate_api_token(get_api_token(), insecure_no_auth=INSECURE_NO_AUTH, bind_host=args.host)
     if not ok_tok:
         print(f"[api] GREŠKA: {err_msg}", file=sys.stderr, flush=True)
+        return 2
+    try:
+        BASE_DIR.mkdir(parents=True, exist_ok=True)
+        probe = BASE_DIR / f".write_probe.{os.getpid()}"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+    except PermissionError:
+        print(
+            f"[api] GREŠKA: Nema prava pisanja u {BASE_DIR} (uid={os.getuid() if hasattr(os, 'getuid') else '?'}). "
+            f"Pokreni: mkdir -p data && sudo chown -R 10001:10001 data",
+            file=sys.stderr,
+            flush=True,
+        )
         return 2
     if INSECURE_NO_AUTH:
         print("[api] UPOZORENJE: pokrenuto uz --insecure-no-auth (API autentifikacija iskljucena).", file=sys.stderr, flush=True)

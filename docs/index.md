@@ -6,7 +6,7 @@
 
 | Način rada | Server potreban? | Pohrana podataka | Za koga je? |
 | :--- | :---: | :--- | :--- |
-| **Demo & Preglednik** | Ne | `IndexedDB` (`MojeRuteDB`) | Svakoga — radi odmah na GitHub Pages ili lokalno |
+| **Demo & Preglednik** | Ne | `IndexedDB` (`moje_rute_local_db`) | Svakoga — radi odmah na GitHub Pages ili lokalno |
 | **Osobni Cloud** | Ne | `IndexedDB` + Google Drive `appDataFolder` | Korisnike na više uređaja bez vlastitog servera |
 | **Self-Hosted** | Da | Vlastiti Python API + Garmin Connect Sync | Korisnike s vlastitim Linux poslužiteljem / Dockerom |
 

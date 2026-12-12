@@ -26,6 +26,8 @@
     let DATA = BASE_DATA;
     let LOCAL_ROUTES = [];
     let serverApiAvailable = HAS_LIVE;
+    let serverAuthRequired = false;
+    let serverTokenValid = false;
 
     function syncDemoBanner() {
       const db = document.getElementById("demoBanner");
@@ -93,12 +95,11 @@
       return {
         async getAll() {
           try {
-            let out = [];
-            await withStore("readonly", (st, setRes) => {
+            const out = await withStore("readonly", (st, setRes) => {
               const rq = st.getAll();
               rq.onsuccess = () => setRes(rq.result || []);
             });
-            return out;
+            return Array.isArray(out) ? out : [];
           } catch (_) { return []; }
         },
         async putMany(items) {
@@ -560,6 +561,7 @@
         p: pValid,
         ep: Array.isArray(x.ep) ? x.ep.filter(v => typeof v === "number" && Number.isFinite(v)).slice(0, 48) : undefined,
         sp: Array.isArray(x.sp) ? x.sp.filter(v => typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 150).slice(0, 96) : undefined,
+        updated_at: (typeof x.updated_at === "string" && x.updated_at) ? x.updated_at.slice(0, 40) : undefined,
         local: true
       };
       if (x.wx && typeof x.wx === "object") {
@@ -575,19 +577,72 @@
       return out;
     }
 
-    function mergeRouteVaults(localRoutes, remoteRoutes) {
-      const byId = new Map();
-      const ingest = (arr) => {
-        for (const raw of (arr || [])) {
-          if (!raw || typeof raw !== "object") continue;
-          const clean = sanitizeImportedTrack(raw, raw.c === "planned" ? "planned" : "completed");
-          if (!clean) continue;
-          byId.set(clean.id, clean);
+    function mergeRouteVaultState(localRoutes, remoteItems, localTombstones = []) {
+      const activeById = new Map();
+      const tombsById = new Map();
+      const tsMs = (iso) => {
+        if (!iso || typeof iso !== "string") return 0;
+        const n = Date.parse(iso);
+        return Number.isFinite(n) ? n : 0;
+      };
+      const ingestTombs = (arr) => {
+        for (const t of (arr || [])) {
+          if (!t || typeof t !== "object" || !t.deleted || !t.id) continue;
+          const id = String(t.id).slice(0, 80);
+          const uAt = typeof t.updated_at === "string" ? t.updated_at.slice(0, 40) : "";
+          const prev = tombsById.get(id);
+          if (!prev || tsMs(uAt) >= tsMs(prev.updated_at)) {
+            tombsById.set(id, { id, deleted: true, updated_at: uAt || new Date().toISOString() });
+          }
         }
       };
-      ingest(remoteRoutes);
-      ingest(localRoutes);
-      return Array.from(byId.values());
+      const ingestTracks = (arr, preferLocal) => {
+        for (const raw of (arr || [])) {
+          if (!raw || typeof raw !== "object" || raw.deleted) continue;
+          const clean = sanitizeImportedTrack(raw, raw.c === "planned" ? "planned" : "completed");
+          if (!clean) continue;
+          const prev = activeById.get(clean.id);
+          if (!prev) {
+            activeById.set(clean.id, clean);
+          } else {
+            const cTs = tsMs(clean.updated_at);
+            const pTs = tsMs(prev.updated_at);
+            if (cTs > pTs || (cTs === pTs && preferLocal)) {
+              activeById.set(clean.id, clean);
+            }
+          }
+        }
+      };
+      ingestTombs(remoteItems);
+      ingestTombs(localTombstones);
+      ingestTracks(remoteItems, false);
+      ingestTracks(localRoutes, true);
+
+      for (const [id, tomb] of tombsById.entries()) {
+        const tr = activeById.get(id);
+        if (tr) {
+          if (tsMs(tr.updated_at) > tsMs(tomb.updated_at)) {
+            tombsById.delete(id);
+          } else {
+            activeById.delete(id);
+          }
+        }
+      }
+      const activeRoutes = Array.from(activeById.values());
+      const tombstones = Array.from(tombsById.values());
+      return { activeRoutes, tombstones, vaultItems: [...activeRoutes, ...tombstones] };
+    }
+
+    function canPushRouteVault(vaultItems, remoteItems) {
+      const rLen = Array.isArray(remoteItems) ? remoteItems.length : 0;
+      const vLen = Array.isArray(vaultItems) ? vaultItems.length : 0;
+      if (rLen > 0 && vLen === 0) return false;
+      if (vLen < rLen) return false;
+      return true;
+    }
+
+    function mergeRouteVaults(localRoutes, remoteRoutes, localTombstones = []) {
+      return mergeRouteVaultState(localRoutes, remoteRoutes, localTombstones).activeRoutes;
     }
 
     async function parseAnyRouteFile(fileName, arrayBuffer, customName, sportOverride, targetMode) {
@@ -5256,6 +5311,11 @@
           tok = entered.trim();
           try { sessionStorage.setItem("moje_rute_api_token", tok); } catch (_) {}
           resp = await fetch(url, { ...fetchOpts, headers: makeHeaders(tok) });
+          if (resp.ok) {
+            serverAuthRequired = false;
+            serverTokenValid = true;
+            renderHomeSourceCard();
+          }
         }
       }
       return resp;
@@ -5300,12 +5360,17 @@
             : `Dodano na poslužitelj (${res.km} km)${res.garmin_error ? ` · Garmin upozorenje: ${res.garmin_error}` : "."}`;
         } else {
           const targetMode = mode === "idb_planned" ? "planned" : "completed";
+          const nowIso = new Date().toISOString();
           const added = [];
           for (const f of uploadFiles) {
             const buf = await f.arrayBuffer();
             const items = await parseAnyRouteFile(f.name, buf, customName, sportType, targetMode);
-            added.push(...items);
+            for (const it of items) {
+              if (!it.updated_at) it.updated_at = nowIso;
+              added.push(it);
+            }
           }
+          clearDriveTombstonesFor(added.map(r => r.id));
           await MojeRuteDB.putMany(added);
           await refreshFromLocalDb(added.length === 1 ? added[0].id : null);
           await syncCloudIfSignedIn();
@@ -5392,7 +5457,9 @@
       if (!selectedTrack) return;
       if (selectedTrack.local) {
         if (!confirm(`Obrisati lokalnu rutu "${selectedTrack.n}" iz preglednika?`)) return;
-        await MojeRuteDB.remove(selectedTrack.id);
+        const delId = selectedTrack.id;
+        recordDriveTombstone(delId);
+        await MojeRuteDB.remove(delId);
         closeDetailCard();
         await refreshFromLocalDb(null);
         await syncCloudIfSignedIn();
@@ -6956,20 +7023,27 @@
       const badge = document.getElementById("homeDbBadge");
       const meta = document.getElementById("homeDbMeta");
       const syncBtn = document.getElementById("homeSyncBtn");
+      const tokBtn = document.getElementById("homeApiTokenBtn");
       const localTools = document.getElementById("homeLocalTools");
       const demoToggleBtn = document.getElementById("toggleDemoHideBtn");
       const localCnt = LOCAL_ROUTES.length;
+      const tokenNote = (serverApiAvailable && serverAuthRequired && !serverTokenValid)
+        ? " (Server aktivan — potreban API token.)"
+        : "";
       if (HAS_LIVE && !WANT_DEMO) {
         badge.textContent = "Garmin Live";
-        meta.textContent = `Učitano ${TRACKS.length} aktivnosti i ${PLANNED.length} planiranih ruta.${localCnt ? ` (+${localCnt} lokalno u IndexedDB)` : ""}`;
+        meta.textContent = `Učitano ${TRACKS.length} aktivnosti i ${PLANNED.length} planiranih ruta.${localCnt ? ` (+${localCnt} lokalno u IndexedDB)` : ""}${tokenNote}`;
       } else if (localCnt > 0) {
         badge.textContent = `IndexedDB (${localCnt})`;
-        meta.textContent = `Koristiš lokalne podatke spremljene privatno u pregledniku (${TRACKS.length} aktivnosti, ${PLANNED.length} planiranih).`;
+        meta.textContent = `Koristiš lokalne podatke spremljene privatno u pregledniku (${TRACKS.length} aktivnosti, ${PLANNED.length} planiranih).${tokenNote}`;
       } else {
-        badge.textContent = "Demo način";
-        meta.textContent = "Prikazane su demo rute. Učitaj vlastite GPX, FIT, TCX, KML ili Garmin/Strava ZIP datoteke u svoj preglednik (bez servera).";
+        badge.textContent = serverApiAvailable ? "Server spreman" : "Demo način";
+        meta.textContent = serverApiAvailable
+          ? `Backend poslužitelj je aktivan.${tokenNote} Učitaj rute na poslužitelj ili u svoj preglednik.`
+          : "Prikazane su demo rute. Učitaj vlastite GPX, FIT, TCX, KML ili Garmin/Strava ZIP datoteke u svoj preglednik (bez servera).";
       }
       syncBtn.style.display = serverApiAvailable ? "inline-flex" : "none";
+      if (tokBtn) tokBtn.style.display = (serverApiAvailable && serverAuthRequired && !serverTokenValid) ? "inline-flex" : "none";
       localTools.style.display = localCnt > 0 ? "flex" : "none";
       if ((!HAS_LIVE || WANT_DEMO) && localCnt > 0 && window.GARMIN_MAP_DEMO_DATA) {
         demoToggleBtn.style.display = "block";
@@ -7355,6 +7429,7 @@
             const act = btn.dataset.act;
             if (act === "del") {
               if (!confirm(`Obrisati lokalnu rutu "${track.n}"?`)) return;
+              recordDriveTombstone(track.id);
               await MojeRuteDB.remove(track.id);
               await refreshFromLocalDb(null);
               await syncCloudIfSignedIn();
@@ -7726,6 +7801,29 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
+    const DRIVE_TOMBSTONE_KEY = "moje_rute_drive_tombstones_v1";
+    function loadDriveTombstones() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(DRIVE_TOMBSTONE_KEY) || "[]");
+        return Array.isArray(raw) ? raw.filter(t => t && t.deleted && t.id) : [];
+      } catch (_) { return []; }
+    }
+    function saveDriveTombstones(list) {
+      try { localStorage.setItem(DRIVE_TOMBSTONE_KEY, JSON.stringify((list || []).slice(-500))); } catch (_) {}
+    }
+    function recordDriveTombstone(id) {
+      if (!id) return;
+      const now = new Date().toISOString();
+      const list = loadDriveTombstones().filter(t => t.id !== id);
+      list.push({ id: String(id).slice(0, 80), deleted: true, updated_at: now });
+      saveDriveTombstones(list);
+    }
+    function clearDriveTombstonesFor(ids) {
+      const rm = new Set((ids || []).map(String));
+      if (!rm.size) return;
+      saveDriveTombstones(loadDriveTombstones().filter(t => !rm.has(String(t.id))));
+    }
+
     const GoogleDriveSync = (() => {
       const CLIENT_KEY = "moje_rute_gdrive_client_id_v1";
       const VAULT_NAME = "moje_rute_vault_v1.json";
@@ -7762,42 +7860,54 @@
         const j = await r.json();
         return (j.files && j.files[0]) ? j.files[0].id : null;
       }
-      async function pullAndMerge() {
+      async function pullRemoteVault() {
+        fileId = await findVaultFileId();
+        let remoteItems = [];
+        if (fileId) {
+          const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+          if (r.ok) {
+            const j = await r.json();
+            if (j && Array.isArray(j.tracks)) remoteItems = j.tracks;
+          }
+        }
+        return remoteItems;
+      }
+      async function pullAndMerge(pushAfter = false) {
         if (!token) return;
         syncing = true; renderUi();
         try {
-          fileId = await findVaultFileId();
-          let remoteTracks = [];
-          if (fileId) {
-            const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
-              headers: { Authorization: `Bearer ${token}` }
-            });
-            if (r.ok) {
-              const j = await r.json();
-              if (j && Array.isArray(j.tracks)) remoteTracks = j.tracks;
-            }
+          const remoteItems = await pullRemoteVault();
+          const state = mergeRouteVaultState(LOCAL_ROUTES, remoteItems, loadDriveTombstones());
+          saveDriveTombstones(state.tombstones);
+          for (const tb of state.tombstones) {
+            await MojeRuteDB.remove(tb.id);
           }
-          const merged = mergeRouteVaults(LOCAL_ROUTES, remoteTracks);
-          if (merged.length) {
-            await MojeRuteDB.putMany(merged);
-            await refreshFromLocalDb(null);
+          if (state.activeRoutes.length) {
+            await MojeRuteDB.putMany(state.activeRoutes);
           }
-          if (merged.length > remoteTracks.length || !fileId) {
-            await pushRoutes(merged);
+          await refreshFromLocalDb(null);
+          const needsPush = (pushAfter || state.vaultItems.length > remoteItems.length || (!fileId && state.vaultItems.length > 0));
+          if (needsPush && canPushRouteVault(state.vaultItems, remoteItems) && state.vaultItems.length > 0) {
+            await pushRoutes(state.vaultItems, remoteItems);
           }
-          showSyncToast(`Google Drive sinkroniziran (${merged.length} ruta).`, "ok");
+          showSyncToast(`Google Drive sinkroniziran (${state.activeRoutes.length} ruta).`, "ok");
         } finally {
           syncing = false; renderUi();
         }
       }
-      async function pushRoutes(routes) {
+      async function pushRoutes(vaultItems, remoteItems = []) {
         if (!token) return;
+        if (!canPushRouteVault(vaultItems, remoteItems)) {
+          throw new Error("Drive sigurnosna blokada: sprječeno prepisivanje većeg Drive vaulta praznom ili manjom listom.");
+        }
         syncing = true; renderUi();
         try {
           if (!fileId) fileId = await findVaultFileId();
           const boundary = "mr_drive_" + Math.random().toString(36).slice(2);
           const meta = fileId ? { name: VAULT_NAME } : { name: VAULT_NAME, parents: ["appDataFolder"] };
-          const payload = JSON.stringify({ version: 1, updated_at: new Date().toISOString(), tracks: routes || [] });
+          const payload = JSON.stringify({ version: 2, updated_at: new Date().toISOString(), tracks: vaultItems || [] });
           const body =
             `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n` +
             `--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${boundary}--`;
@@ -7815,6 +7925,26 @@
           if (!r.ok) throw new Error(`Drive upload HTTP ${r.status}`);
           const j = await r.json();
           if (j && j.id) fileId = j.id;
+        } finally {
+          syncing = false; renderUi();
+        }
+      }
+      async function deleteVault() {
+        if (!token) return;
+        if (!confirm("Trajno obrisati backup datoteku (moje_rute_vault_v1.json) s Google Drivea? Lokalne rute u pregledniku ostaju netaknute.")) return;
+        syncing = true; renderUi();
+        try {
+          if (!fileId) fileId = await findVaultFileId();
+          if (fileId) {
+            const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`, {
+              method: "DELETE",
+              headers: { Authorization: `Bearer ${token}` }
+            });
+            if (!r.ok && r.status !== 404) throw new Error(`Drive brisanje HTTP ${r.status}`);
+          }
+          fileId = null;
+          saveDriveTombstones([]);
+          showSyncToast("Google Drive backup obrisan (lokalne rute su sačuvane).", "ok");
         } finally {
           syncing = false; renderUi();
         }
@@ -7862,8 +7992,9 @@
       }
       return {
         isSignedIn: () => !!token,
-        pushLocalRoutes: (r) => pushRoutes(r),
-        syncNow: () => pullAndMerge(),
+        syncNow: () => pullAndMerge(false),
+        syncAfterChange: () => pullAndMerge(true),
+        deleteVault,
         signIn, signOut, renderUi,
         saveClientId(val) {
           try { localStorage.setItem(CLIENT_KEY, String(val || "").trim()); } catch (_) {}
@@ -7875,13 +8006,15 @@
 
     async function syncCloudIfSignedIn() {
       if (!GoogleDriveSync.isSignedIn()) return;
-      try { await GoogleDriveSync.pushLocalRoutes(LOCAL_ROUTES); }
+      try { await GoogleDriveSync.syncAfterChange(); }
       catch (e) { showSyncToast(`Drive sync greška: ${e.message}`, "err"); }
     }
 
     document.getElementById("gdriveSignInBtn").onclick = () => GoogleDriveSync.signIn().catch(e => showSyncToast(e.message, "err"));
     document.getElementById("gdriveSyncNowBtn").onclick = () => GoogleDriveSync.syncNow().catch(e => showSyncToast(e.message, "err"));
     document.getElementById("gdriveSignOutBtn").onclick = () => GoogleDriveSync.signOut();
+    const gdriveDelVaultBtn = document.getElementById("gdriveDeleteVaultBtn");
+    if (gdriveDelVaultBtn) gdriveDelVaultBtn.onclick = () => GoogleDriveSync.deleteVault().catch(e => showSyncToast(e.message, "err"));
     document.getElementById("gdriveCfgToggle").onclick = () => {
       const p = document.getElementById("gdriveCfgPanel");
       const inp = document.getElementById("gdriveClientIdInp");
@@ -7897,10 +8030,9 @@
     };
 
     document.getElementById("clearLocalBtn").onclick = async () => {
-      if (!confirm(`Obrisati svih ${LOCAL_ROUTES.length} lokalno spremljenih ruta iz preglednika?`)) return;
+      if (!confirm(`Obrisati svih ${LOCAL_ROUTES.length} lokalno spremljenih ruta iz preglednika? (Google Drive backup ostaje netaknut.)`)) return;
       await MojeRuteDB.clearAll();
       await refreshFromLocalDb(null);
-      await syncCloudIfSignedIn();
     };
     document.getElementById("toggleDemoHideBtn").onclick = () => {
       HIDE_DEMO = !HIDE_DEMO;
@@ -7926,13 +8058,40 @@
       const healthHeaders = tokHealth ? { "X-API-Token": tokHealth } : {};
       fetch("/api/health", { method: "GET", headers: healthHeaders }).then(r => {
         serverApiAvailable = r.ok || r.status === 401;
+        serverAuthRequired = (r.status === 401);
+        serverTokenValid = r.ok;
         document.getElementById("syncLatestBtn").style.display = serverApiAvailable ? "" : "none";
         renderHomeSourceCard();
       }).catch(() => {
         serverApiAvailable = false;
+        serverAuthRequired = false;
+        serverTokenValid = false;
         document.getElementById("syncLatestBtn").style.display = "none";
         renderHomeSourceCard();
       });
+      const homeTokBtn = document.getElementById("homeApiTokenBtn");
+      if (homeTokBtn) {
+        homeTokBtn.onclick = async () => {
+          const entered = prompt("Unesi API token (MOJE_RUTE_API_TOKEN):", "");
+          if (!entered || !entered.trim()) return;
+          const tok = entered.trim();
+          try {
+            const r = await fetch("/api/health", { method: "GET", headers: { "X-API-Token": tok } });
+            if (r.ok) {
+              try { sessionStorage.setItem("moje_rute_api_token", tok); } catch (_) {}
+              serverApiAvailable = true;
+              serverAuthRequired = false;
+              serverTokenValid = true;
+              renderHomeSourceCard();
+              showSyncToast("API token potvrđen.", "ok");
+            } else {
+              showSyncToast("Neispravan API token.", "err");
+            }
+          } catch (_) {
+            showSyncToast("Poslužitelj nije dostupan.", "err");
+          }
+        };
+      }
     });
     locateDevice(true);
 
