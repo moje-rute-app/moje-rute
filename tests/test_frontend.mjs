@@ -959,3 +959,193 @@ test("nova klasifikacija biciklizma: normalizeCategory, vault migracija, commute
   );
   assert.deepEqual(trimmed.map(p => [...p]), [[45.8100, 15.9250], [45.8120, 15.9300]]);
 });
+
+test("A1: lokalno uređivanje sprema u IndexedDB bez /api/update-activity, demo ruta blokira Uredi", async () => {
+  const stores = new Map();
+  const makeReq = (fn) => {
+    const req = { onsuccess: null, onerror: null, result: undefined, error: null };
+    queueMicrotask(() => {
+      try { req.result = fn(); if (req.onsuccess) req.onsuccess(); }
+      catch (e) { req.error = e; if (req.onerror) req.onerror(); }
+    });
+    return req;
+  };
+  const fakeIndexedDb = {
+    open(name) {
+      return makeReq(() => {
+        if (!stores.has(name)) stores.set(name, new Map());
+        const storeNames = new Set();
+        return {
+          objectStoreNames: { contains: (s) => storeNames.has(s) },
+          createObjectStore: (s) => { storeNames.add(s); },
+          transaction() {
+            const data = stores.get(name);
+            const tx = {
+              oncomplete: null, onerror: null, error: null,
+              objectStore: () => ({
+                put: (item) => makeReq(() => { data.set(item.id, structuredClone(item)); return item.id; }),
+                getAll: () => makeReq(() => Array.from(data.values()).map((x) => structuredClone(x))),
+              }),
+            };
+            setTimeout(() => { if (tx.oncomplete) tx.oncomplete(); }, 5);
+            return tx;
+          },
+          close() {},
+        };
+      });
+    },
+  };
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("function buildEditedLocalTrack("), "Nedostaje buildEditedLocalTrack u app.js");
+  assert.ok(script.includes("function isDemoTrack("), "Nedostaje isDemoTrack u app.js");
+  assert.ok(script.includes("Demo rute se ne mogu uređivati"), "Nedostaje poruka za demo rute");
+
+  const dbStart = script.indexOf("const MojeRuteDB = (() => {");
+  const dbEnd = script.indexOf("})();", dbStart) + 5;
+  const mapStart = script.indexOf("function mapSportToCat(");
+  const mapEnd = script.indexOf("function finalizeParsedRoute(", mapStart);
+  const normStart = script.indexOf("function normalizeCategory(");
+  const normEnd = script.indexOf("function getEffectiveBrowserPrivacyZones(", normStart);
+  const editStart = script.indexOf("function isDemoTrack(");
+  const editEnd = script.indexOf('document.getElementById("editTrackBtn").onclick', editStart);
+
+  const ctx = { indexedDB: fakeIndexedDb, Promise, Error, Date, String, Number, Boolean, Math, Array, HAS_LIVE: false, IS_DEMO_MODE: true };
+  vm.createContext(ctx);
+  vm.runInContext(
+    `${script.slice(dbStart, dbEnd)}\n${script.slice(mapStart, mapEnd)}\n${script.slice(normStart, normEnd)}\n${script.slice(editStart, editEnd)}\nthis.__MojeRuteDB = MojeRuteDB;`,
+    ctx
+  );
+
+  assert.equal(ctx.isDemoTrack({ id: "demo_hike_1", local: false }), true);
+  assert.equal(ctx.isDemoTrack({ id: "idb_x", local: true }), false);
+
+  const orig = {
+    id: "idb_x",
+    n: "03_02_22",
+    c: "hike",
+    ty: "hiking",
+    km: 4.5,
+    spd: 4.2,
+    p: "_p~iF~ps|U_ulLnnqC",
+    updated_at: "2026-12-01T10:00:00.000Z",
+    local: true,
+  };
+  await ctx.__MojeRuteDB.putMany([orig]);
+  const updated = ctx.buildEditedLocalTrack(orig, { name: "Izlet na Belige", activityType: "walking", cm: 1 });
+  assert.equal(updated.n, "Izlet na Belige");
+  assert.equal(updated.ty, "walking");
+  assert.equal(updated.c, "walk");
+  assert.equal(updated.cm, 1);
+  assert.equal(updated.cm_src, "manual");
+  assert.ok(updated.updated_at > orig.updated_at);
+  await ctx.__MojeRuteDB.putMany([updated]);
+  const stored = await ctx.__MojeRuteDB.getAll();
+  assert.equal(stored.length, 1);
+  assert.equal(stored[0].n, "Izlet na Belige");
+  assert.equal(stored[0].c, "walk");
+
+  const editHandlerStart = script.indexOf("editSaveBtn.onclick = async () => {");
+  const editHandlerEnd = script.indexOf("const resp = await apiFetch(\"/api/update-activity\"", editHandlerStart);
+  assert.ok(script.slice(editHandlerStart, editHandlerEnd).includes("if (isLocalTarget)"), "Lokalna grana mora biti prije /api/update-activity");
+});
+
+test("A2: readJsonSafe za HTML 404/405 i 502 daje čitljivu poruku bez Unexpected token", async () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("async function readJsonSafe("), "Nedostaje readJsonSafe u app.js");
+  const i0 = script.indexOf("async function readJsonSafe(");
+  const i1 = script.indexOf("function presentServerUploadOutcome(", i0);
+  const ctx = { Error, JSON, String };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+
+  await assert.rejects(
+    () => ctx.readJsonSafe({ status: 405, headers: { get: () => "text/html; charset=utf-8" }, text: async () => "<html>405</html>" }),
+    /vlastiti poslužitelj \(self-hosted\)/
+  );
+  await assert.rejects(
+    () => ctx.readJsonSafe({ status: 404, headers: { get: () => "text/html" }, text: async () => "<html>404</html>" }),
+    /vlastiti poslužitelj \(self-hosted\)/
+  );
+  await assert.rejects(
+    () => ctx.readJsonSafe({ status: 502, headers: { get: () => "text/html" }, text: async () => "<html>502</html>" }),
+    /Poslužitelj je vratio neočekivan odgovor \(HTTP 502\)/
+  );
+  const okObj = await ctx.readJsonSafe({ status: 200, headers: { get: () => "application/json" }, text: async () => '{"ok":true}' });
+  assert.deepEqual(okObj, { ok: true });
+});
+
+test("A3: visina 0 uz ele>50 ne stvara lažni uspon, a sve ele=0 daje prazan profil", () => {
+  const { script } = extractInlineAppScript();
+  const extractFn = (startMarker, endMarker) => {
+    const i0 = script.indexOf(startMarker);
+    const i1 = script.indexOf(endMarker, i0);
+    assert.ok(i0 !== -1 && i1 !== -1, `Nije pronađen blok: ${startMarker} .. ${endMarker}`);
+    return script.slice(i0, i1);
+  };
+  const decodeFn = extractFn("function decodePolyline(", "function fmtDur(");
+  const encFn = extractFn("function encodePolyline(", "function parseGpxText(");
+  const privFn = extractFn("function getEffectiveBrowserPrivacyZones(", "function sanitizeImportedTrack(");
+  const ctx = { Math, Date, Number, Array, Set, String };
+  vm.createContext(ctx);
+  vm.runInContext(`${decodeFn}\n${encFn}\n${privFn}`, ctx);
+
+  const pts = Array.from({ length: 10 }, (_, i) => [45.5 + i * 0.001, 17.5 + i * 0.001]);
+  const elesWithZeros = [400, 410, 0, 425, 440, 0, 455, 465, 475, 480];
+  const times = pts.map((_, i) => 1733800000000 + i * 60000);
+  const t1 = ctx.finalizeParsedRoute({ name: "Pusina", pts, eles: elesWithZeros, hrs: [], times, sportRaw: "hiking", srcName: "test.gpx", targetMode: "completed" });
+  assert.ok(t1.ele < 100, `Očekivan uspon < 100 m, dobiveno ${t1.ele}`);
+  assert.ok(t1.mine >= 400, `Očekivan mine >= 400 m, dobiveno ${t1.mine}`);
+
+  const t2 = ctx.finalizeParsedRoute({ name: "Ravan", pts, eles: new Array(10).fill(0), hrs: [], times, sportRaw: "hiking", srcName: "zero.gpx", targetMode: "completed" });
+  assert.equal(t2.ele, 0);
+  assert.equal(t2.ep, undefined);
+  assert.equal(t2.mine, undefined);
+  assert.ok(script.includes("Datoteka nema podatke o visini"), "Nedostaje poruka za praznu visinu");
+});
+
+test("A4: bez poslužitelja openUploadModal('server_planned') bira idb_planned i skriva Sync Connect", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("function syncUploadTargetUi(");
+  const i1 = script.indexOf("function setUploadFiles(", i0);
+  assert.ok(i0 !== -1 && i1 !== -1, "Nedostaje syncUploadTargetUi / openUploadModal");
+
+  const serverOpt = { value: "server_planned", disabled: false, textContent: "Poslužitelj (/api/upload-planned) — Planirana + Garmin Connect" };
+  const targetSel = {
+    value: "idb_completed",
+    options: [
+      { value: "idb_completed", disabled: false, textContent: "Lokalno" },
+      { value: "idb_planned", disabled: false, textContent: "Lokalno planirano" },
+      serverOpt,
+    ],
+    addEventListener() {},
+  };
+  const garminRow = { style: { display: "flex" } };
+  const statusEl = { textContent: "x" };
+  const modalEl = { classList: { add() {} } };
+  const syncGarminBtn = { style: { display: "" } };
+  const syncLatestBtn = { style: { display: "" } };
+  const fakeDoc = {
+    getElementById(id) {
+      if (id === "syncGarminBtn") return syncGarminBtn;
+      if (id === "syncLatestBtn") return syncLatestBtn;
+      return null;
+    },
+  };
+  const ctx = {
+    serverApiAvailable: false,
+    uploadTargetSel: targetSel,
+    uploadGarminRow: garminRow,
+    uploadStatus: statusEl,
+    uploadModal: modalEl,
+    document: fakeDoc,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+
+  ctx.openUploadModal("server_planned");
+  assert.equal(targetSel.value, "idb_planned");
+  assert.equal(serverOpt.disabled, true);
+  assert.ok(serverOpt.textContent.includes("(samo self-hosted)"));
+  assert.equal(garminRow.style.display, "none");
+  assert.ok(script.includes('getElementById("syncGarminBtn")'), "renderHomeSourceCard mora sakriti syncGarminBtn");
+});

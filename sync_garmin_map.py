@@ -658,7 +658,15 @@ def parse_gpx(gpx_path: Path) -> tuple[list[tuple[float, float]], list[float | N
 
 def interpolate_eles(eles: list[float | None]) -> list[float]:
     """Popuni nedostajuce <ele> vrijednosti linearnom interpolacijom kako bi duzina odgovarala pts."""
-    valid = [(i, float(e)) for i, e in enumerate(eles) if e is not None and math.isfinite(e)]
+    finite_vals = [float(e) for e in eles if e is not None and math.isfinite(e)]
+    if not finite_vals or all(v == 0.0 for v in finite_vals):
+        return []
+    has_high = any(v > 50.0 for v in finite_vals)
+    valid = [
+        (i, float(e))
+        for i, e in enumerate(eles)
+        if e is not None and math.isfinite(e) and not (has_high and float(e) == 0.0)
+    ]
     if not valid:
         return []
     if len(valid) == 1:
