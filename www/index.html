@@ -1109,7 +1109,10 @@
       <button id="openUploadQuickBtn" class="pill-btn brand" title="Učitaj GPX/FIT/TCX/KML/ZIP"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg> <span class="hide-sm">Učitaj</span></button>
       <button id="syncLatestBtn" class="pill-btn" title="Dohvati zadnju aktivnost s Garmin Connecta" aria-label="Dohvati zadnju aktivnost s Garmin Connecta"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> <span class="hide-sm">Sync</span></button>
       <button id="locateBtn" class="pill-btn" title="Moja lokacija" aria-label="Moja lokacija"><svg class="ico" aria-hidden="true"><use href="#i-locate"/></svg></button>
+      <button id="unitsToggleBtn" class="pill-btn" title="Prebaci Metrički (km) / Imperijalni (mi)" aria-label="Mjerne jedinice" style="min-width:36px;justify-content:center;font-weight:700;">km</button>
+      <button id="langToggleBtn" class="pill-btn" title="Jezik: Hrvatski / English" aria-label="Language" style="min-width:36px;justify-content:center;font-weight:700;">HR</button>
       <button id="themeToggleBtn" class="pill-btn" title="Prebaci Tamnu / Svijetlu temu" aria-label="Promijeni temu"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></button>
+      <button id="helpBtn" class="pill-btn" title="Pomoć i upute" aria-label="Pomoć" style="min-width:32px;justify-content:center;font-weight:800;">?</button>
       <button id="installBtn" class="pill-btn" style="display:none;border-color:var(--brand);color:var(--accent);" title="Instaliraj aplikaciju"><svg class="ico" aria-hidden="true"><use href="#i-install"/></svg> <span class="hide-sm">Instaliraj</span></button>
     </div>
   </header>
@@ -1525,6 +1528,19 @@
     </div>
   </div>
 
+  <div id="helpModal" class="modal-bg">
+    <div class="modal" style="width:620px;max-width:95vw;max-height:88vh;display:flex;flex-direction:column;">
+      <div class="modal-head">
+        <div>
+          <strong id="helpModalTitle" style="font-size:15px;">Pomoć i upute za korištenje</strong>
+          <div id="helpModalSub" style="font-size:11.5px;color:var(--muted);">Brzi vodič kroz ključne funkcije aplikacije</div>
+        </div>
+        <button id="closeHelpModalBtn" type="button" class="close-btn">✕</button>
+      </div>
+      <div id="helpModalBody" class="modal-body" style="gap:10px;overflow-y:auto;"></div>
+    </div>
+  </div>
+
   <main id="statsView" aria-label="Sažetak i Statistika">
     <div class="stats-shell">
       <div class="stats-page-head">
@@ -1729,6 +1745,6 @@
   <script src="tracks_data.demo.js"></script>
   <script src="cloud-config.js"></script>
   <script src="cloud-account.js?v=fb88900d"></script>
-  <script src="app.js?v=eb6849cd"></script>
+  <script src="app.js?v=eb40c453"></script>
 </body>
 </html>

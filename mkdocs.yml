@@ -37,6 +37,15 @@ markdown_extensions:
   - toc:
       permalink: true
 
+extra:
+  alternate:
+    - name: Hrvatski
+      link: /moje-rute/docs/
+      lang: hr
+    - name: English
+      link: /moje-rute/docs/en/
+      lang: en
+
 nav:
   - Početna: index.md
   - Korisnički vodič: korisnicki-vodic.md
@@ -45,3 +54,9 @@ nav:
   - Arhitektura i razvoj: arhitektura-i-razvoj.md
   - Održavanje Google prijave: odrzavanje-google-oauth.md
   - Roadmap objave: ROADMAP_PUBLIC_RELEASE.md
+  - English Documentation:
+      - Home: en/index.md
+      - User Guide: en/korisnicki-vodic.md
+      - Privacy & Google Drive: en/privatni-podaci-i-google-drive.md
+      - Self-Hosted Setup: en/self-hosted.md
+      - Architecture & Development: en/arhitektura-i-razvoj.md

@@ -192,8 +192,9 @@
         <a class="nav-link" href="./docs/">Dokumentacija</a>
         <a class="nav-link" href="./docs/privatni-podaci-i-google-drive/">Privatnost</a>
         <a class="nav-link" href="https://github.com/moje-rute-app/moje-rute" target="_blank" rel="noopener">GitHub</a>
-        <a class="btn btn-sec" style="padding:7px 14px;font-size:13px;" href="./demo/?demo=1">Demo</a>
-        <a class="btn btn-primary" style="padding:7px 14px;font-size:13px;" href="./demo/?app=1">
+        <button id="siteLangBtn" class="btn btn-sec" style="padding:7px 11px;font-size:12.5px;min-width:44px;" type="button" title="Jezik / Language">HR</button>
+        <a id="navDemoBtn" class="btn btn-sec" style="padding:7px 14px;font-size:13px;" href="./demo/?demo=1">Demo</a>
+        <a id="navAppBtn" class="btn btn-primary" style="padding:7px 14px;font-size:13px;" href="./demo/?app=1">
           <svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Otvori aplikaciju
         </a>
       </nav>
@@ -374,5 +375,95 @@
       </div>
     </footer>
   </main>
+  <script>
+    (() => {
+      const EN = {
+        nav: ["No Subscription", "How It Works", "Features", "Docs", "Privacy", "Open App"],
+        pill: "Free & Open Source · No Ads, No Tracking · Your GPS Data Stays Yours",
+        h1: "All your routes on one map.<br/>Pro analytics without subscriptions.",
+        heroSub: "Every cycling, walking and hiking track plus planned routes visible at once on one fast map — with instant filtering by sport, year, place or commute. Personal heatmap, 3D terrain & Flyover, climb grading, explorer squares and training load — free and private in your browser.",
+        ctaApp: "Open App",
+        ctaAppSub: "sign in with Google or local in browser",
+        ctaDemo: "Try Demo (no sign-in)",
+        ctaDocs: "Documentation",
+        ctaPriv: "Privacy & $0 forever",
+        valTag: "What other platforms put behind a paywall",
+        valTitle: "All pro features for $0 — without selling your GPS tracks",
+        valDesc: "Commercial platforms charge monthly fees for personal heatmaps, 3D video flyovers, fitness curves and tile hunting while storing your movement history on their servers. My Routes never sends your routes to our server: save locally in your browser or sync with your own Google Drive, with built-in Privacy Zones.",
+        badges: [
+          ["$0", "All routes at once on one map + filters"],
+          ["$0", "Personal heatmap & explorer squares"],
+          ["$0", "3D terrain & video Flyover"],
+          ["$0", "Climb grading, surface & fitness load"],
+          ["100%", "Private — browser or your Google Drive"]
+        ],
+        modesHead: "Three ways to use it — tailored to you",
+        modesSub: "Start in your browser in seconds, or host your own server for automated Garmin sync."
+      };
+      const storeOrig = (el) => { if (el && !el.dataset.hr) el.dataset.hr = el.innerHTML; };
+      const applySiteLang = (lang) => {
+        const isEn = lang === "en";
+        try { localStorage.setItem("moje_rute_lang", lang); document.documentElement.lang = lang; } catch (_) {}
+        const lbtn = document.getElementById("siteLangBtn");
+        if (lbtn) lbtn.textContent = lang.toUpperCase();
+
+        const navLinks = Array.from(document.querySelectorAll(".nav-links .nav-link"));
+        navLinks.slice(0, 5).forEach((el, i) => {
+          storeOrig(el);
+          el.innerHTML = isEn ? EN.nav[i] : el.dataset.hr;
+        });
+        const docsNav = navLinks[3];
+        if (docsNav) docsNav.href = isEn ? "./docs/en/" : "./docs/";
+
+        const navApp = document.getElementById("navAppBtn");
+        const navDemo = document.getElementById("navDemoBtn");
+        if (navApp) {
+          storeOrig(navApp);
+          navApp.href = isEn ? "./demo/?app=1&lang=en" : "./demo/?app=1";
+        }
+        if (navDemo) navDemo.href = isEn ? "./demo/?demo=1&lang=en" : "./demo/?demo=1";
+
+        const pairs = [
+          [".hero .pill", EN.pill],
+          [".hero h1", EN.h1],
+          [".hero > p", EN.heroSub],
+          ["#bez-pretplate .mode-tag", EN.valTag],
+          ["#bez-pretplate h2", EN.valTitle],
+          ["#bez-pretplate p", EN.valDesc],
+          ["#nacini-rada .sec-head h2", EN.modesHead],
+          ["#nacini-rada .sec-head p", EN.modesSub]
+        ];
+        pairs.forEach(([sel, txt]) => {
+          const el = document.querySelector(sel);
+          if (!el) return;
+          storeOrig(el);
+          el.innerHTML = isEn ? txt : el.dataset.hr;
+        });
+
+        const badgeEls = document.querySelectorAll("#bez-pretplate .free-badge");
+        badgeEls.forEach((el, i) => {
+          storeOrig(el);
+          if (isEn && EN.badges[i]) el.innerHTML = `<em>${EN.badges[i][0]}</em> ${EN.badges[i][1]}`;
+          else el.innerHTML = el.dataset.hr;
+        });
+
+        const ctaRows = document.querySelectorAll(".hero .cta-row a");
+        if (ctaRows[0]) ctaRows[0].href = isEn ? "./demo/?app=1&lang=en" : "./demo/?app=1";
+        if (ctaRows[1]) ctaRows[1].href = isEn ? "./demo/?demo=1&lang=en" : "./demo/?demo=1";
+        if (ctaRows[2]) ctaRows[2].href = isEn ? "./docs/en/" : "./docs/";
+      };
+
+      let lang = "hr";
+      try {
+        const saved = localStorage.getItem("moje_rute_lang");
+        const navL = String(navigator.language || "").toLowerCase();
+        if (saved === "en" || saved === "hr") lang = saved;
+        else if (navL && !navL.startsWith("hr")) lang = "en";
+      } catch (_) {}
+      const btn = document.getElementById("siteLangBtn");
+      if (btn) btn.onclick = () => applySiteLang((localStorage.getItem("moje_rute_lang") || lang) === "en" ? "hr" : "en");
+      applySiteLang(lang);
+    })();
+  </script>
 </body>
 </html>
