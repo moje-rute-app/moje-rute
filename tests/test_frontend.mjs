@@ -1322,7 +1322,7 @@ test("backlog: deklinacija ruta, min/max timestamp trajanje, pace bez 0 km/h, Ka
   assert.ok(script.includes("function fmtRuteWord("), "Nedostaje helper fmtRuteWord");
   const fnMatch = script.match(/function fmtRuteWord\(n\)\s*\{[\s\S]*?\n\s*\}/);
   assert.ok(fnMatch, "Ne mogu izdvojiti fmtRuteWord");
-  const ctx = {};
+  const ctx = { APP_LANG: "hr" };
   vm.createContext(ctx);
   vm.runInContext(`${fnMatch[0]}\nthis.fmt = fmtRuteWord;`, ctx);
   assert.equal(ctx.fmt(1), "ruta");
@@ -1386,7 +1386,7 @@ test("fix/backlog-2: GPX tip aktivnosti, privacy zone za cijelu rutu i retroakti
   const dStart = script.indexOf("function detectUploadTypeFromXml(");
   const dEnd = script.indexOf("let uploadTypeUserChanged =", dStart);
   assert.ok(dStart !== -1 && dEnd > dStart, "Ne mogu izdvojiti detectUploadTypeFromXml");
-  const ctx = {};
+  const ctx = { APP_LANG: "hr" };
   vm.createContext(ctx);
   vm.runInContext(`${script.slice(dStart, dEnd)}\nthis.detect = detectUploadTypeFromXml;`, ctx);
   const mkDoc = (typeTxt, hasTime = true) => ({
@@ -1508,4 +1508,64 @@ test("feat/primjeri-zip: staticni primjeri.zip, gumbi za ucitavanje i KML naziv 
   assert.ok(script.includes('fetch("./primjeri.zip", { cache: "no-cache" })'), "loadSampleZipPack mora koristiti cache: no-cache");
   const swCode = fs.readFileSync(path.join(ROOT, "www", "sw.js"), "utf8");
   assert.ok(swCode.includes('url.pathname.endsWith("/primjeri.zip")'), "sw.js mora imati network-first za primjeri.zip");
+});
+
+test("feat/i18n-units-help: jedinice, automatski/ručni jezik i Help modal", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(html.includes('id="unitsToggleBtn"'), "Nedostaje #unitsToggleBtn u www/index.html");
+  assert.ok(html.includes('id="langToggleBtn"'), "Nedostaje #langToggleBtn u www/index.html");
+  assert.ok(html.includes('id="helpBtn"'), "Nedostaje #helpBtn u www/index.html");
+  assert.ok(html.includes('id="helpModal"'), "Nedostaje #helpModal u www/index.html");
+
+  const extractBlock = (startMarker, endMarker) => {
+    const i0 = script.indexOf(startMarker);
+    const i1 = script.indexOf(endMarker, i0);
+    assert.ok(i0 !== -1 && i1 !== -1, `Nije pronađen blok: ${startMarker} .. ${endMarker}`);
+    return script.slice(i0, i1);
+  };
+
+  const langBlock = extractBlock("function detectInitialLang(", "let APP_LANG");
+  const ruteWordMatch = script.match(/function fmtRuteWord\(n\)\s*\{[\s\S]*?\n\s*\}/);
+  assert.ok(ruteWordMatch, "Ne mogu izdvojiti fmtRuteWord");
+  const unitBlock = extractBlock("function isImperial(", "function fmtDur(");
+  const paceMatch = script.match(/function fmtPace\(km, sec\)\s*\{[\s\S]*?\n\s*\}/);
+  assert.ok(paceMatch, "Ne mogu izdvojiti fmtPace");
+
+  const ctx = { UNIT_MODE: "metric", APP_LANG: "hr", Math, Number, String };
+  vm.createContext(ctx);
+  vm.runInContext(
+    `${langBlock}\n${ruteWordMatch[0]}\n${unitBlock}\n${paceMatch[0]}\n` +
+      `this.detectInitialLang = detectInitialLang;\n` +
+      `this.fmtRuteWord = fmtRuteWord;\n` +
+      `this.fmtDist = fmtDist;\n` +
+      `this.fmtEle = fmtEle;\n` +
+      `this.fmtSpd = fmtSpd;\n` +
+      `this.fmtTemp = fmtTemp;\n` +
+      `this.fmtPace = fmtPace;`,
+    ctx
+  );
+
+  assert.equal(ctx.detectInitialLang("en-US", null, null), "en");
+  assert.equal(ctx.detectInitialLang("hr-HR", null, null), "hr");
+  assert.equal(ctx.detectInitialLang("en-US", "hr", null), "hr");
+  assert.equal(ctx.detectInitialLang("hr-HR", "hr", "en"), "en");
+
+  ctx.UNIT_MODE = "imperial";
+  assert.equal(ctx.fmtDist(10), "6.21 mi");
+  assert.equal(ctx.fmtEle(100, true), "+328 ft");
+  assert.equal(ctx.fmtSpd(20), "12.4 mph");
+  assert.equal(ctx.fmtTemp(20), "68 °F");
+  assert.ok(ctx.fmtPace(1, 300).endsWith("/mi"));
+
+  ctx.APP_LANG = "en";
+  assert.equal(ctx.fmtRuteWord(1), "route");
+  assert.equal(ctx.fmtRuteWord(3), "routes");
+
+  assert.ok(script.includes("function renderHelpModal("), "Nedostaje renderHelpModal u www/app.js");
+
+  const sitePath = path.join(ROOT, "site", "index.html");
+  if (fs.existsSync(sitePath)) {
+    const siteHtml = fs.readFileSync(sitePath, "utf8");
+    assert.ok(siteHtml.includes('id="siteLangBtn"'), "Nedostaje #siteLangBtn u site/index.html");
+  }
 });

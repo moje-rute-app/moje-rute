@@ -1,0 +1,40 @@
+# My Routes — Documentation
+
+**My Routes (Moje Rute)** is a fast **Progressive Web App (PWA)** for displaying all your cycling, walking, and hiking routes on a single map, with advanced sports analytics, 3D terrain visualization, and turn-by-turn navigation.
+
+## Choose Your Path
+
+* **I just want to use the app:** open the app (`../../demo/?app=1`) and click **Sign in with Google**. Your routes are synced across your devices via your personal Google Drive, with zero server setup. You can import activities from Garmin, Strava, or Komoot as files. See [Privacy & Google Drive](privatni-podaci-i-google-drive.md).
+* **I want my own server and automated Garmin sync:** [Self-Hosted Setup](self-hosted.md) (Docker or systemd, Basic Auth + API token).
+
+## Three Modes of Operation
+
+| Mode | Server Needed? | Storage & Data Visibility | Who Is It For? |
+| :--- | :---: | :--- | :--- |
+| **Demo & Browser** | No | `IndexedDB` (`moje_rute_local_db`) — **isolated per browser** | Everyone — works immediately on GitHub Pages or locally |
+| **Sign in with Google** | No | `IndexedDB` + hidden folder on your Google Drive — **isolated per Google account** | Most users: one click, all devices |
+| **Self-Hosted** | Yes | Own Python API + `tracks_data.js` — **single shared database per instance** | Users with their own Linux server / Docker host |
+
+!!! info "Who sees what data?"
+    * **Demo & Google Drive:** each visitor sees the built-in demo routes + **only their own** local routes from their browser and personal Google Drive. Nobody else can access your tracks.
+    * **Self-Hosted (Docker / `systemd`):** the app does not isolate multiple users within one instance — anyone who authenticates (HTTP Basic Auth / API token) sees the **same shared archive** in `tracks_data.js`. For separate accounts, spin up a separate instance or use personal Google Drive sync.
+
+## Quick Start Without a Server
+
+1. Open the static app (`../../demo/?demo=1` for demo routes or `../../demo/?app=1` for an empty workspace).
+2. Browse the built-in **12 demo activities** and **2 planned routes** with elevation profiles and 3D terrain.
+3. Click **+ Upload** to import your own `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.json` files or full Garmin/Strava `.zip` exports — or use the 3-route sample pack button (`primjeri.zip`) if you don't have a file on hand.
+
+## Install as an App (PWA)
+
+When served over **HTTPS** in a supported browser (Chrome, Edge on desktop or Android), an **Install** button appears on the far right of the top bar.
+
+* Clicking **Install** adds the app to your desktop or home screen as a standalone window (`./?app=1` without browser bars).
+* On iOS (Safari), use **Share → Add to Home Screen**.
+
+## Documentation Contents
+
+* [User Guide](korisnicki-vodic.md) — all routes on one map, personal heatmap, 3D Cube, Flyover, ClimbPro, OSM surface analysis, Explorer squares, Metric/Imperial units, and 7 analytics tabs.
+* [Privacy & Google Drive](privatni-podaci-i-google-drive.md) — exporting data without passwords, `IndexedDB` storage, Privacy Zones, and connecting Google Drive `appDataFolder`.
+* [Self-Hosted Setup](self-hosted.md) — Docker Compose, systemd services, Nginx/Caddy, and Garmin Connect sync.
+* [Architecture & Development](arhitektura-i-razvoj.md) — code structure, tests, and security model.

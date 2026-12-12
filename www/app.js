@@ -39,7 +39,33 @@
     let serverAuthRequired = false;
     let serverTokenValid = false;
 
+    let UNIT_MODE = "metric";
+    try {
+      const savedUnit = localStorage.getItem("moje_rute_units");
+      if (savedUnit === "imperial" || savedUnit === "metric") UNIT_MODE = savedUnit;
+    } catch (_) {}
+
+    function detectInitialLang(navLang, savedLang, urlLang) {
+      if (urlLang === "en" || urlLang === "hr") return urlLang;
+      if (savedLang === "en" || savedLang === "hr") return savedLang;
+      const nl = String(navLang || "").toLowerCase().trim();
+      if (nl && !nl.startsWith("hr")) return "en";
+      return "hr";
+    }
+
+    let APP_LANG = "hr";
+    try {
+      const uLang = URL_PARAMS.get("lang");
+      const sLang = localStorage.getItem("moje_rute_lang");
+      const nLang = (typeof navigator !== "undefined" && (navigator.language || (navigator.languages && navigator.languages[0]))) || "";
+      APP_LANG = detectInitialLang(nLang, sLang, uLang);
+      if (uLang === "en" || uLang === "hr") localStorage.setItem("moje_rute_lang", APP_LANG);
+    } catch (_) {}
+
+    function tr(hr, en) { return APP_LANG === "en" ? en : hr; }
+
     function fmtRuteWord(n) {
+      if (APP_LANG === "en") return Math.abs(Number(n) || 0) === 1 ? "route" : "routes";
       const absN = Math.abs(Number(n) || 0);
       const mod100 = absN % 100, mod10 = absN % 10;
       if (mod10 === 1 && mod100 !== 11) return "ruta";
@@ -984,6 +1010,21 @@
       return coords;
     }
 
+    function isImperial() { return UNIT_MODE === "imperial"; }
+    function distVal(km) { return isImperial() ? Number(km || 0) * 0.621371 : Number(km || 0); }
+    function distUnit() { return isImperial() ? "mi" : "km"; }
+    function fmtDist(km, dec = 2) { return `${distVal(km).toFixed(dec)} ${distUnit()}`; }
+    function eleVal(m) { return isImperial() ? Math.round(Number(m || 0) * 3.28084) : Math.round(Number(m || 0)); }
+    function eleUnit() { return isImperial() ? "ft" : "m"; }
+    function fmtEle(m, plus = false) {
+      const v = eleVal(m);
+      return `${plus ? "+" : ""}${v.toLocaleString(APP_LANG === "en" ? "en-US" : "hr-HR")} ${eleUnit()}`;
+    }
+    function spdVal(kmh) { return isImperial() ? Number(kmh || 0) * 0.621371 : Number(kmh || 0); }
+    function spdUnit() { return isImperial() ? "mph" : "km/h"; }
+    function fmtSpd(kmh, dec = 1) { return `${spdVal(kmh).toFixed(dec)} ${spdUnit()}`; }
+    function fmtTemp(c) { return isImperial() ? `${Math.round(Number(c) * 9 / 5 + 32)} °F` : `${Math.round(Number(c))} °C`; }
+
     function fmtDur(sec) {
       if (!sec) return "–";
       const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
@@ -991,9 +1032,10 @@
     }
     function fmtPace(km, sec) {
       if (!km || !sec || km <= 0.05) return "–";
-      const minPerKm = (sec / 60) / km;
-      const m = Math.floor(minPerKm), s = Math.round((minPerKm - m) * 60);
-      return `${m}:${String(s === 60 ? 59 : s).padStart(2,"0")} /km`;
+      const unitDist = isImperial() ? (km * 0.621371) : km;
+      const minPerUnit = (sec / 60) / unitDist;
+      const m = Math.floor(minPerUnit), s = Math.round((minPerUnit - m) * 60);
+      return `${m}:${String(s === 60 ? 59 : s).padStart(2,"0")} /${distUnit()}`;
     }
     function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c])); }
     // SVG ikone iz sprite-a (<symbol id="i-…">); zamjena za emojije u sučelju.
@@ -2298,10 +2340,10 @@
         const sumEle = filteredTracks.reduce((s, t) => s + (t.ele || 0), 0);
         const srcCount = new Set(filteredTracks.map(t => t.src)).size;
         document.getElementById("kpiGrid").innerHTML = `
-          <div class="kpi"><div class="kpi-val">${filteredTracks.length}</div><div class="kpi-lbl">Planiranih</div></div>
-          <div class="kpi"><div class="kpi-val">${Math.round(sumKm).toLocaleString("hr-HR")}</div><div class="kpi-lbl">km</div></div>
-          <div class="kpi"><div class="kpi-val">${Math.round(sumEle).toLocaleString("hr-HR")}</div><div class="kpi-lbl">+m</div></div>
-          <div class="kpi"><div class="kpi-val">${srcCount}</div><div class="kpi-lbl">Izvora</div></div>
+          <div class="kpi"><div class="kpi-val">${filteredTracks.length}</div><div class="kpi-lbl">${tr("Planiranih", "Planned")}</div></div>
+          <div class="kpi"><div class="kpi-val">${Math.round(distVal(sumKm)).toLocaleString(APP_LANG === "en" ? "en-US" : "hr-HR")}</div><div class="kpi-lbl">${distUnit()}</div></div>
+          <div class="kpi"><div class="kpi-val">${Math.round(eleVal(sumEle)).toLocaleString(APP_LANG === "en" ? "en-US" : "hr-HR")}</div><div class="kpi-lbl">+${eleUnit()}</div></div>
+          <div class="kpi"><div class="kpi-val">${srcCount}</div><div class="kpi-lbl">${tr("Izvora", "Sources")}</div></div>
         `;
       } else {
         filteredTracks = TRACKS.filter(t => {
@@ -2327,10 +2369,10 @@
         const sumHrs = filteredTracks.reduce((s, t) => s + (t.dur || 0), 0) / 3600;
         document.getElementById("filteredBadge").textContent = `${filteredTracks.length} / ${TRACKS.length}`;
         document.getElementById("kpiGrid").innerHTML = `
-          <div class="kpi"><div class="kpi-val">${filteredTracks.length}</div><div class="kpi-lbl">Ruta</div></div>
-          <div class="kpi"><div class="kpi-val">${Math.round(sumKm).toLocaleString("hr-HR")}</div><div class="kpi-lbl">km</div></div>
-          <div class="kpi"><div class="kpi-val">${Math.round(sumEle).toLocaleString("hr-HR")}</div><div class="kpi-lbl">+m</div></div>
-          <div class="kpi"><div class="kpi-val">${Math.round(sumHrs)}</div><div class="kpi-lbl">sati</div></div>
+          <div class="kpi"><div class="kpi-val">${filteredTracks.length}</div><div class="kpi-lbl">${tr("Ruta", "Routes")}</div></div>
+          <div class="kpi"><div class="kpi-val">${Math.round(distVal(sumKm)).toLocaleString(APP_LANG === "en" ? "en-US" : "hr-HR")}</div><div class="kpi-lbl">${distUnit()}</div></div>
+          <div class="kpi"><div class="kpi-val">${Math.round(eleVal(sumEle)).toLocaleString(APP_LANG === "en" ? "en-US" : "hr-HR")}</div><div class="kpi-lbl">+${eleUnit()}</div></div>
+          <div class="kpi"><div class="kpi-val">${Math.round(sumHrs)}</div><div class="kpi-lbl">${tr("sati", "hrs")}</div></div>
         `;
       }
       renderList();
@@ -2363,7 +2405,7 @@
           </div>
           <div class="act-sub">
             <span>${subLeft}</span>
-            <span><b>${Number(t.km || 0).toFixed(2)} km</b> · +${Number(t.ele || 0)}m</span>
+            <span><b>${fmtDist(t.km || 0, 2)}</b> · ${fmtEle(t.ele || 0, true)}</span>
           </div>
         </div>`;
       }).join("") : `<div style="font-size:11.5px;color:var(--muted);padding:8px;">Nema ruta za zadani filter (&gt;10 km bez commutea).</div>`;
@@ -2529,7 +2571,7 @@
           if (g > maxGrade && g <= 35) maxGrade = g;
         }
       }
-      document.getElementById("eleRange").textContent = `${mine ?? mn}–${maxe ?? mx} m · maks. ${maxGrade.toFixed(1)}%`;
+      document.getElementById("eleRange").textContent = `${eleVal(mine ?? mn)}–${eleVal(maxe ?? mx)} ${eleUnit()} · ${tr("maks.", "max")} ${maxGrade.toFixed(1)}%`;
       const pts = ep.map((v, i) => {
         const x = (i / (ep.length - 1)) * 300;
         const y = 48 - ((v - mn) / span) * 40;
@@ -2554,7 +2596,7 @@
       if (climbsEl) {
         const showClimbCat = !t || (CATS[t.c]?.group === "bike");
         climbsEl.innerHTML = climbs.map((c, idx) =>
-          `<button class="climb-chip" data-cidx="${idx}" title="Klikni za prikaz uspona na karti (${c.startKm.toFixed(1)}–${c.endKm.toFixed(1)} km · maks. ${c.maxGrade.toFixed(1)}%)"><span class="climb-dot" style="background:${c.color}"></span>${showClimbCat ? `<span class="climb-cat ${esc(c.catCls || "cat-4")}">${esc(c.cat || "Kat. 4")}</span>` : ""}<span>Uspon ${idx + 1}: ${c.lenKm.toFixed(1)} km · +${c.gainM} m (${c.avgGrade.toFixed(1)}%)</span></button>`
+          `<button class="climb-chip" data-cidx="${idx}" title="${tr("Klikni za prikaz uspona na karti", "Click to show climb on map")} (${fmtDist(c.startKm, 1)}–${fmtDist(c.endKm, 1)} · ${tr("maks.", "max")} ${c.maxGrade.toFixed(1)}%)"><span class="climb-dot" style="background:${c.color}"></span>${showClimbCat ? `<span class="climb-cat ${esc(c.catCls || "cat-4")}">${esc(c.cat || "Kat. 4")}</span>` : ""}<span>${tr("Uspon", "Climb")} ${idx + 1}: ${fmtDist(c.lenKm, 1)} · ${fmtEle(c.gainM, true)} (${c.avgGrade.toFixed(1)}%)</span></button>`
         ).join("");
         climbsEl.querySelectorAll("[data-cidx]").forEach((btn) => {
           btn.onclick = () => {
@@ -2753,39 +2795,39 @@
       document.getElementById("detTitle").textContent = t.n;
       const mergedBadge = (t.merged && t.merged.length > 1) ? ` · spojeno (${t.merged.length} dijela)` : "";
       document.getElementById("detDate").textContent = isPlan
-        ? `Planirana ruta · ${t.km.toFixed(1)} km · +${t.ele} m · ${t.src || "Planirano"}`
-        : `${t.d} u ${t.t} · ${t.km.toFixed(1)} km · +${t.ele} m · ${CATS[t.c].label}${mergedBadge}`;
+        ? `${tr("Planirana ruta", "Planned route")} · ${fmtDist(t.km, 1)} · ${fmtEle(t.ele, true)} · ${t.src || tr("Planirano", "Planned")}`
+        : `${t.d} ${tr("u", "at")} ${t.t} · ${fmtDist(t.km, 1)} · ${fmtEle(t.ele, true)} · ${CATS[t.c].label}${mergedBadge}`;
       const gapTxt = gaps.length
         ? `${gaps.length} ${gaps.length === 1 ? "prekid" : "prekida"} GPS zapisa (${gaps.map(g => g >= 1000 ? (g / 1000).toFixed(1) + " km" : Math.round(g) + " m").join(", ")}) – isprekidano na karti`
         : "";
       document.getElementById("detGear").textContent = [t.g ? `Oprema: ${t.g}` : "", gapTxt].filter(Boolean).join(" · ");
       const wxEl = document.getElementById("detWx");
       if (t.wx && !t.cm && (CATS[t.c]?.group === "bike" || t.c === "hike")) {
-        const tTxt = t.wx.t1 === t.wx.t2 ? `${t.wx.t1} °C` : `${t.wx.t1}–${t.wx.t2} °C`;
-        const rainTxt = t.wx.p > 0 ? ` · oborine ${t.wx.p} mm` : "";
-        wxEl.innerHTML = `${wxIc(t.wx.ic)} Vrijeme: ${tTxt} · ${esc(t.wx.txt)} · vjetar ${t.wx.w} km/h${rainTxt}`;
+        const tTxt = t.wx.t1 === t.wx.t2 ? fmtTemp(t.wx.t1) : `${isImperial() ? Math.round(t.wx.t1 * 9 / 5 + 32) : t.wx.t1}–${fmtTemp(t.wx.t2)}`;
+        const rainTxt = t.wx.p > 0 ? ` · ${tr("oborine", "precip")} ${t.wx.p} mm` : "";
+        wxEl.innerHTML = `${wxIc(t.wx.ic)} ${tr("Vrijeme", "Weather")}: ${tTxt} · ${esc(t.wx.txt)} · ${tr("vjetar", "wind")} ${fmtSpd(t.wx.w, 0)}${rainTxt}`;
       } else {
         wxEl.textContent = "";
       }
       if (isPlan) {
         document.getElementById("detGrid").innerHTML = `
-          <div class="det-stat"><b>${t.km.toFixed(2)} km</b><span>Duljina</span></div>
-          <div class="det-stat"><b>+${t.ele} m</b><span>Ukupan uspon</span></div>
-          <div class="det-stat"><b>${t.pts}</b><span>GPS točaka</span></div>
+          <div class="det-stat"><b>${fmtDist(t.km, 2)}</b><span>${tr("Duljina", "Length")}</span></div>
+          <div class="det-stat"><b>${fmtEle(t.ele, true)}</b><span>${tr("Ukupan uspon", "Total ascent")}</span></div>
+          <div class="det-stat"><b>${t.pts}</b><span>${tr("GPS točaka", "GPS points")}</span></div>
         `;
       } else {
         const paceOrSpd = CATS[t.c].group === "foot"
           ? ((t.dur && t.km)
-              ? `<b>${fmtPace(t.km, t.dur)}</b><span>Tempo${t.spd ? ` (${t.spd} km/h)` : ""}</span>`
-              : `<b>–</b><span>Tempo</span>`)
-          : `<b>${t.spd ? t.spd + " km/h" : "–"}</b><span>Prosječna brzina</span>`;
+              ? `<b>${fmtPace(t.km, t.dur)}</b><span>${tr("Tempo", "Pace")}${t.spd ? ` (${fmtSpd(t.spd, 1)})` : ""}</span>`
+              : `<b>–</b><span>${tr("Tempo", "Pace")}</span>`)
+          : `<b>${t.spd ? fmtSpd(t.spd, 1) : "–"}</b><span>${tr("Prosječna brzina", "Avg speed")}</span>`;
         document.getElementById("detGrid").innerHTML = `
-          <div class="det-stat"><b>${t.km.toFixed(2)} km</b><span>Udaljenost</span></div>
-          <div class="det-stat"><b>${fmtDur(t.dur)}</b><span>Trajanje</span></div>
+          <div class="det-stat"><b>${fmtDist(t.km, 2)}</b><span>${tr("Udaljenost", "Distance")}</span></div>
+          <div class="det-stat"><b>${fmtDur(t.dur)}</b><span>${tr("Trajanje", "Duration")}</span></div>
           <div class="det-stat">${paceOrSpd}</div>
-          <div class="det-stat"><b>+${t.ele} m</b><span>Ukupan uspon</span></div>
-          <div class="det-stat"><b>${t.hr ? `${t.hr} / ${t.maxhr}` : "–"}</b><span>Puls avg/max</span></div>
-          <div class="det-stat"><b>${t.cal ? `${t.cal} kcal` : "–"}</b><span>${t.pts} GPS točaka</span></div>
+          <div class="det-stat"><b>${fmtEle(t.ele, true)}</b><span>${tr("Ukupan uspon", "Total ascent")}</span></div>
+          <div class="det-stat"><b>${t.hr ? `${t.hr} / ${t.maxhr}` : "–"}</b><span>${tr("Puls avg/max", "HR avg/max")}</span></div>
+          <div class="det-stat"><b>${t.cal ? `${t.cal} kcal` : "–"}</b><span>${t.pts} ${tr("GPS točaka", "GPS points")}</span></div>
         `;
       }
       drawElevationSvg(t.ep, t.mine, t.maxe, t, coords);
@@ -7619,6 +7661,179 @@
       applyTheme(document.documentElement.classList.contains("light") ? "dark" : "light");
     };
 
+    function applyUnitMode(mode, rerender = true) {
+      UNIT_MODE = mode === "imperial" ? "imperial" : "metric";
+      try { localStorage.setItem("moje_rute_units", UNIT_MODE); } catch (_) {}
+      const btn = document.getElementById("unitsToggleBtn");
+      if (btn) btn.textContent = UNIT_MODE === "imperial" ? "mi" : "km";
+      if (!rerender) return;
+      if (typeof renderHomeView === "function") renderHomeView();
+      if (typeof applyFilters === "function") applyFilters(false);
+      if (selectedTrack && typeof selectTrack === "function") selectTrack(selectedTrack, false);
+      if (typeof appView !== "undefined" && appView === "stats" && typeof renderStatsBody === "function") renderStatsBody();
+    }
+    const unitsToggleBtn = document.getElementById("unitsToggleBtn");
+    if (unitsToggleBtn) {
+      unitsToggleBtn.onclick = () => applyUnitMode(UNIT_MODE === "imperial" ? "metric" : "imperial", true);
+    }
+    applyUnitMode(UNIT_MODE, false);
+
+    const CAT_LABELS_HR = {
+      bike_road: "Cesta", bike_gravel: "Gravel", bike_mtb: "MTB",
+      bike_ride: "Biciklizam", hike: "Planinarenje", walk: "Hodanje", planned: "Planirano"
+    };
+    const CAT_LABELS_EN = {
+      bike_road: "Road", bike_gravel: "Gravel", bike_mtb: "MTB",
+      bike_ride: "Cycling", hike: "Hiking", walk: "Walking", planned: "Planned"
+    };
+    const I18N_UI_EN = {
+      "#navHomeBtn span": "Overview",
+      "#navMapBtn span": "Route Map",
+      "#navPlannedBtn span": "Planned",
+      "#statsBtn span": "Stats",
+      "#heatBtn .hide-sm": "Heatmap",
+      "#explorerBtn .hide-sm": "Squares",
+      "#openUploadQuickBtn .hide-sm": "Upload",
+      "#installBtn .hide-sm": "Install",
+      "#homeUploadBtn": "Upload GPX / FIT / TCX / ZIP",
+      "#homeSyncBtn": "Sync Garmin Connect",
+      "#exportLocalBtn": "Export JSON",
+      "#clearLocalBtn": "Clear local",
+      "#applyPrivacyLocalBtn": "Apply privacy zones",
+      "#openPrivacyModalBtn": "Privacy zones & Work",
+      "#homeStatsMoreBtn": "Details",
+      "#homeMapAllBtn": "All",
+      "#homeMapMtbHikeBtn": "No commute",
+      "#homeExpandMapBtn": "Full map",
+      "#homePlaceSearchBtn": "Place (10 km)",
+      "#homeSyncMapBtn": "To map",
+      "#modeCompletedBtn": "Completed",
+      "#modePlannedBtn": "Planned",
+      "#catAllBtn": "All",
+      "#catBikeBtn": "Bike only",
+      "#catFootBtn": "Foot only",
+      "#togglePlannedOverlayBtn": "Show planned on map",
+      "#trailMtbBtn": "MTB trails",
+      "#trailHikeBtn": "Hiking",
+      "#trailCycBtn": "Cycle",
+      "#trailOsmGpsBtn": "Public GPS",
+      "#openUploadBtn": "Upload GPX/FIT",
+      "#gdriveSignInLabel": "Sign in with Google",
+      "#gdriveSyncNowBtn": "Sync now",
+      "#gdriveSignOutBtn": "Sign out",
+      "#gdriveDeleteVaultBtn": "Delete all routes from Google Drive",
+      "#gdriveCfgToggle": "Advanced: custom Google Client ID",
+      "#uploadSubmitBtn": "Import into app",
+      "#editSaveBtn": "Save changes",
+      "#privUseMapCenterBtn": "Use map center",
+      "#privAddBtn": "Add location",
+      "#homeFeedPills [data-feed='long']": "No commute",
+      "#homeFeedPills [data-feed='all']": "All",
+      "#homeFeedPills [data-feed='bike_road']": "Road",
+      "#homeFeedPills [data-feed='bike_gravel']": "Gravel",
+      "#homeFeedPills [data-feed='bike_mtb']": "MTB",
+      "#homeFeedPills [data-feed='bike_ride']": "Cycling",
+      "#homeFeedPills [data-feed='hike']": "Hiking",
+      "#homeFeedPills [data-feed='walk']": "Walking",
+      "#homeFeedPills [data-feed='planned']": "Planned",
+      "#homeStatTabs [data-metric='dist']": "Distance",
+      "#homeStatTabs [data-metric='time']": "Time",
+      "#homeStatTabs [data-metric='cal']": "Calories",
+      "#tabBar [data-tab='summary']": "Summary",
+      "#tabBar [data-tab='years']": "Years & Months",
+      "#tabBar [data-tab='calendar']": "Calendar",
+      "#tabBar [data-tab='records']": "Records & YTD",
+      "#tabBar [data-tab='analysis']": "Analysis & Trends",
+      "#tabBar [data-tab='training']": "Training & HR",
+      "#tabBar [data-tab='gear']": "Gear",
+      "#helpModalTitle": "Help & User Guide",
+      "#helpModalSub": "Quick guide to key features"
+    };
+
+    function applyAppLanguage(lang, rerender = true) {
+      APP_LANG = lang === "en" ? "en" : "hr";
+      try {
+        localStorage.setItem("moje_rute_lang", APP_LANG);
+        document.documentElement.lang = APP_LANG;
+      } catch (_) {}
+      const lbtn = document.getElementById("langToggleBtn");
+      if (lbtn) lbtn.textContent = APP_LANG.toUpperCase();
+      const mapCats = APP_LANG === "en" ? CAT_LABELS_EN : CAT_LABELS_HR;
+      for (const k of Object.keys(mapCats)) {
+        if (CATS[k]) CATS[k].label = mapCats[k];
+      }
+      if (typeof document !== "undefined" && typeof document.querySelector === "function") {
+        for (const [sel, enTxt] of Object.entries(I18N_UI_EN)) {
+          const el = document.querySelector(sel);
+          if (!el) continue;
+          if (!el.dataset.hrText) el.dataset.hrText = el.textContent;
+          el.textContent = APP_LANG === "en" ? enTxt : el.dataset.hrText;
+        }
+        const srch = document.getElementById("homeSearchInput");
+        if (srch) {
+          if (!srch.dataset.hrPh) srch.dataset.hrPh = srch.placeholder;
+          srch.placeholder = APP_LANG === "en"
+            ? "Search route, place, gear or date (e.g. Sljeme, 11.2026)..."
+            : srch.dataset.hrPh;
+        }
+      }
+      if (!rerender) return;
+      if (typeof syncDemoBanner === "function") syncDemoBanner();
+      if (typeof renderCatButtons === "function") renderCatButtons();
+      if (typeof renderHomeView === "function") renderHomeView();
+      if (typeof applyFilters === "function") applyFilters(false);
+      if (selectedTrack && typeof selectTrack === "function") selectTrack(selectedTrack, false);
+      if (typeof appView !== "undefined" && appView === "stats" && typeof renderStatsBody === "function") renderStatsBody();
+      const hm = document.getElementById("helpModal");
+      if (hm && hm.classList.contains("open")) renderHelpModal();
+    }
+
+    function renderHelpModal() {
+      const body = document.getElementById("helpModalBody");
+      if (!body) return;
+      const docsUrl = APP_LANG === "en" ? "../docs/en/" : "../docs/";
+      const items = APP_LANG === "en" ? [
+        ["1. Where is my data stored?", "Without a server, routes are saved locally in your browser (IndexedDB). Signing in with Google syncs them via your personal hidden Google Drive app folder — we never have a server that sees your tracks."],
+        ["2. Importing routes (GPX / FIT / TCX / KML / ZIP)", "Click Upload (or drag & drop files). Garmin/Strava export .zip archives are supported directly. No file on hand? Use the 3-route sample pack button in the upload dialog."],
+        ["3. Privacy Zones & Work (Commute)", "Click 'Privacy zones & Work' in the Route Database card. Use 'Use map center' to mark your home or office and set a radius (e.g. 300 m). New imports are trimmed automatically; click 'Apply privacy zones' to trim existing routes. Work places also auto-tag commute rides."],
+        ["4. Map Layers, Heatmap, Squares & 3D", "Heatmap shows your own route density; Public GPS shows anonymous OpenStreetMap tracks to discover new trails. Squares highlights Explorer Tiles Z14 & Max Square. Click any route for ClimbPro grading, surface breakdown, 3D Cube and 3D Flyover."],
+        ["5. Units & Language", "Use the top-bar toggles (km / mi and HR / EN) at any time. All stored coordinates remain metric; conversion applies on display."]
+      ] : [
+        ["1. Gdje su spremljeni moji podaci?", "Bez poslužitelja rute se spremaju lokalno u tvom pregledniku (IndexedDB). Prijava s Googleom sinkronizira ih preko skrivene mape tvog osobnog Google Drivea — aplikacija nema naš poslužitelj koji vidi tuđe rute."],
+        ["2. Kako uvesti rute (GPX / FIT / TCX / KML / ZIP)", "Klikni Učitaj (ili povuci datoteke). Podržane su pojedinačne datoteke i cijele Garmin/Strava .zip arhive. Ako nemaš datoteku pri ruci, klikni gumb za ogledni paket (3 rute)."],
+        ["3. Kako rade Privacy zone & Posao", "U kartici Baza ruta otvori 'Privacy zone & Posao'. Pomakni kartu na kuću/posao i klikni 'Uzmi centar karte' (zadani radijus 300 m). Novi uvozi režu se automatski, a za stare klikni 'Primijeni privacy zone'. Mjesta za posao automatski označavaju i vožnje na posao."],
+        ["4. Karta, Heatmapa, Javni GPS, Kvadrati & 3D", "Heatmapa prikazuje gustoću tvojih prolazaka; Javni GPS prikazuje javne OpenStreetMap tragove za otkrivanje novih staza. Kvadrati crtaju osvojene Z14 kvadrate i Max Kvadrat. Klikom na rutu dobivaš 3D Kocku, Flyover, analizu uspona i podloge."],
+        ["5. Mjerne jedinice & Jezik", "U gornjoj traci možeš u svakom trenutku prebaciti km / mi (metričke i imperijalne jedinice) te HR / EN jezik."]
+      ];
+      body.innerHTML = items.map(([title, desc]) =>
+        `<div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-soft);">
+          <strong style="display:block;font-size:13px;color:var(--text);margin-bottom:3px;">${esc(title)}</strong>
+          <span style="font-size:12.5px;color:var(--muted);line-height:1.45;">${esc(desc)}</span>
+        </div>`
+      ).join("") +
+      `<div style="display:flex;justify-content:flex-end;padding-top:4px;">
+        <a class="pill-btn brand" href="${docsUrl}" target="_blank" rel="noopener">${tr("Otvori punu dokumentaciju", "Open full documentation")}</a>
+      </div>`;
+    }
+
+    const langToggleBtn = document.getElementById("langToggleBtn");
+    if (langToggleBtn) {
+      langToggleBtn.onclick = () => applyAppLanguage(APP_LANG === "en" ? "hr" : "en", true);
+    }
+    const helpBtn = document.getElementById("helpBtn");
+    const helpModalEl = document.getElementById("helpModal");
+    const closeHelpBtn = document.getElementById("closeHelpModalBtn");
+    if (helpBtn && helpModalEl) {
+      helpBtn.onclick = () => {
+        renderHelpModal();
+        helpModalEl.classList.add("open");
+      };
+    }
+    if (closeHelpBtn && helpModalEl) {
+      closeHelpBtn.onclick = () => helpModalEl.classList.remove("open");
+    }
+    applyAppLanguage(APP_LANG, false);
+
     function openTrackAction(t, mode) {
       if (mode === "map") {
         setAppView("map", { mode: t.c === "planned" ? "planned" : "completed", skipViewportRestore: true });
@@ -7717,8 +7932,8 @@
       };
       const fmtVal = (r) => {
         if (homeStatMetric === "time") return fmtDur(r.time);
-        if (homeStatMetric === "cal") return `${Math.round(r.cal).toLocaleString("hr-HR")} kcal`;
-        return `${r.dist.toFixed(1)} km`;
+        if (homeStatMetric === "cal") return `${Math.round(r.cal).toLocaleString(APP_LANG === "en" ? "en-US" : "hr-HR")} kcal`;
+        return fmtDist(r.dist, 1);
       };
       const renderBlock = (label, rows) => {
         const keys = COMPLETED_CAT_KEYS.filter(k => rows[k]);
@@ -7729,7 +7944,7 @@
             <span class="stat-row-r">${fmtVal(rows[k])}</span>
           </div>`).join("")}</div></div>`;
       };
-      box.innerHTML = renderBlock("Ovaj tjedan", calcBucket(weekStart)) + renderBlock("Ovaj mjesec", calcBucket(monthStart)) + renderBlock(`Godina ${now.getFullYear()}.`, calcBucket(yearStart));
+      box.innerHTML = renderBlock(tr("Ovaj tjedan", "This week"), calcBucket(weekStart)) + renderBlock(tr("Ovaj mjesec", "This month"), calcBucket(monthStart)) + renderBlock(`${tr("Godina", "Year")} ${now.getFullYear()}.`, calcBucket(yearStart));
     }
 
     function renderHomeGoals() {
@@ -7748,25 +7963,25 @@
         ? GEAR.filter(g => g.status !== "retired").slice().sort((a, b) => (b.last_used || "").localeCompare(a.last_used || "") || (b.km || 0) - (a.km || 0)).slice(0, 4)
         : [];
       const gearHtml = activeGear.length
-        ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);"><div class="e-cap" style="margin-bottom:7px;">Aktivna oprema</div>${activeGear.map(g => `
+        ? `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);"><div class="e-cap" style="margin-bottom:7px;">${tr("Aktivna oprema", "Active gear")}</div>${activeGear.map(g => `
           <div class="goal-item" style="padding:5px 0;">
-            <div class="goal-top"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(g.name || g.n || "Oprema")}</span><span style="color:var(--m-dist);">${Math.round(g.km || 0).toLocaleString("hr-HR")} km</span></div>
-            <div style="font-size:11px;color:var(--muted);">${g.activities ?? g.cnt ?? 0} aktivnosti${g.last_used ? ` · zadnje ${esc(String(g.last_used).slice(0, 10))}` : ""}</div>
+            <div class="goal-top"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(g.name || g.n || tr("Oprema", "Gear"))}</span><span style="color:var(--m-dist);">${fmtDist(g.km || 0, 0)}</span></div>
+            <div style="font-size:11px;color:var(--muted);">${g.activities ?? g.cnt ?? 0} ${tr("aktivnosti", "activities")}${g.last_used ? ` · ${tr("zadnje", "last")} ${esc(String(g.last_used).slice(0, 10))}` : ""}</div>
           </div>`).join("")}</div>`
         : "";
 
       box.innerHTML = `
         <div class="goal-item">
-          <div class="goal-top"><span>Godišnji cilj (${curYear}.)</span><span style="color:var(--m-dist);">${pct}%</span></div>
+          <div class="goal-top"><span>${tr("Godišnji cilj", "Annual goal")} (${curYear}.)</span><span style="color:var(--m-dist);">${pct}%</span></div>
           <div class="goal-track"><div class="goal-fill" style="width:${pct}%"></div></div>
           <div style="font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;">
-            <span>${Math.round(ytdKm).toLocaleString("hr-HR")} / ${goalKm.toLocaleString("hr-HR")} km</span>
-            <span>+${Math.round(ytdEle).toLocaleString("hr-HR")} m</span>
+            <span>${Math.round(distVal(ytdKm)).toLocaleString(APP_LANG === "en" ? "en-US" : "hr-HR")} / ${fmtDist(goalKm, 0)}</span>
+            <span>${fmtEle(ytdEle, true)}</span>
           </div>
         </div>
         <div class="goal-item">
-          <div class="goal-top"><span>Bicikl Eddington broj</span><span style="color:var(--m-cal);">E${edd}</span></div>
-          <div style="font-size:11.5px;color:var(--muted);">${edd} dana s najmanje ${edd} km na biciklu</div>
+          <div class="goal-top"><span>${tr("Bicikl Eddington broj", "Bike Eddington number")}</span><span style="color:var(--m-cal);">E${edd}</span></div>
+          <div style="font-size:11.5px;color:var(--muted);">${edd} ${tr(`dana s najmanje ${edd} km na biciklu`, `days with at least ${edd} km by bike`)}</div>
         </div>
         ${gearHtml}
       `;
@@ -7984,17 +8199,17 @@
       if (!slice.length) {
         if (TRACKS.length === 0 && PLANNED.length === 0 && !rawQ && !dFrom && !dTo && !activePlaceFilter) {
           listEl.innerHTML = `<div class="e-card" style="padding:24px;text-align:center;color:var(--muted);font-size:13.5px;display:flex;flex-direction:column;align-items:center;gap:10px;">
-            <strong style="color:var(--text);font-size:15px;">Još nemaš ruta — Učitaj GPX / FIT / TCX / ZIP</strong>
-            <span>Dodaj svoje rute s Garmin Connecta, Strave, Komoota ili uređaja izravno u preglednik.</span>
+            <strong style="color:var(--text);font-size:15px;">${tr("Još nemaš ruta — Učitaj GPX / FIT / TCX / ZIP", "No routes yet — Upload GPX / FIT / TCX / ZIP")}</strong>
+            <span>${tr("Dodaj svoje rute s Garmin Connecta, Strave, Komoota ili uređaja izravno u preglednik.", "Add your routes from Garmin Connect, Strava, Komoot or your device directly in the browser.")}</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
-              <button type="button" id="emptyUploadBtn" class="pill-btn brand">Učitaj GPX / FIT / TCX / ZIP</button>
-              <a class="pill-btn" href="../docs/korisnicki-vodic/" target="_blank" rel="noopener">Kako izvesti GPX/FIT?</a>
+              <button type="button" id="emptyUploadBtn" class="pill-btn brand">${tr("Učitaj GPX / FIT / TCX / ZIP", "Upload GPX / FIT / TCX / ZIP")}</button>
+              <a class="pill-btn" href="${APP_LANG === "en" ? "../docs/en/korisnicki-vodic/" : "../docs/korisnicki-vodic/"}" target="_blank" rel="noopener">${tr("Kako izvesti GPX/FIT?", "How to export GPX/FIT?")}</a>
             </div>
             <div style="width:100%;border-top:1px dashed var(--border);padding-top:10px;margin-top:4px;display:flex;flex-direction:column;gap:6px;align-items:center;font-size:12px;">
-              <span>Nemaš GPX datoteku pri ruci?</span>
+              <span>${tr("Nemaš GPX datoteku pri ruci?", "Don't have a GPX file on hand?")}</span>
               <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;">
-                <button type="button" id="loadSamplesHomeBtn" class="mini-btn" style="border-color:var(--accent);color:var(--accent);">Učitaj ogledni paket (3 rute)</button>
-                <a href="./primjeri.zip" download="primjeri.zip" style="color:var(--accent);text-decoration:underline;text-underline-offset:2px;font-weight:600;">ili preuzmi primjeri.zip</a>
+                <button type="button" id="loadSamplesHomeBtn" class="mini-btn" style="border-color:var(--accent);color:var(--accent);">${tr("Učitaj ogledni paket (3 rute)", "Load sample pack (3 routes)")}</button>
+                <a href="./primjeri.zip" download="primjeri.zip" style="color:var(--accent);text-decoration:underline;text-underline-offset:2px;font-weight:600;">${tr("ili preuzmi primjeri.zip", "or download primjeri.zip")}</a>
               </div>
             </div>
           </div>`;
@@ -8021,22 +8236,22 @@
         const hasEle = Array.isArray(t.ep) && t.ep.length >= 2;
         const authorTxt = t.g ? esc(t.g) : (t.local ? "Lokalni uvoz" : "Garmin Connect");
         const dtTxt = isPlan ? esc(t.src || "Planirano") : `${esc(t.d || "")}${t.t ? ` · ${esc(t.t)}` : ""}`;
-        const wxTag = (t.wx && !t.cm && (CATS[t.c]?.group === "bike" || t.c === "hike")) ? `<span class="src-pill neutral">${wxIc(t.wx.ic)} ${Number(t.wx.t1)}°C</span>` : "";
+        const wxTag = (t.wx && !t.cm && (CATS[t.c]?.group === "bike" || t.c === "hike")) ? `<span class="src-pill neutral">${wxIc(t.wx.ic)} ${fmtTemp(t.wx.t1)}</span>` : "";
 
-        const spdVal = isPlan
+        const spdValStr = isPlan
           ? `${Number(t.pts || 0) || "–"}`
-          : (CATS[t.c]?.group === "foot" ? fmtPace(t.km, t.dur) : (t.spd ? `${Number(t.spd)}` : "–"));
-        const spdUnit = isPlan ? "točaka" : (CATS[t.c]?.group === "foot" ? "" : (t.spd ? "km/h" : ""));
-        const spdLbl = isPlan ? "GPS Točaka" : (CATS[t.c]?.group === "foot" ? "Tempo" : "Prosječna brzina");
+          : (CATS[t.c]?.group === "foot" ? fmtPace(t.km, t.dur) : (t.spd ? `${spdVal(t.spd).toFixed(1)}` : "–"));
+        const spdUnitStr = isPlan ? tr("točaka", "pts") : (CATS[t.c]?.group === "foot" ? "" : (t.spd ? spdUnit() : ""));
+        const spdLbl = isPlan ? tr("GPS Točaka", "GPS Points") : (CATS[t.c]?.group === "foot" ? tr("Tempo", "Pace") : tr("Prosječna brzina", "Avg Speed"));
 
-        const hrOrAltLbl = t.hr ? "Prosječni puls" : "Maks. visina";
-        const hrOrAltVal = t.hr ? `${Number(t.hr)}` : (Number.isFinite(t.maxe) ? `${t.maxe}` : "–");
-        const hrOrAltUnit = t.hr ? "bpm" : (Number.isFinite(t.maxe) ? "m" : "");
+        const hrOrAltLbl = t.hr ? tr("Prosječni puls", "Avg HR") : tr("Maks. visina", "Max Elev.");
+        const hrOrAltVal = t.hr ? `${Number(t.hr)}` : (Number.isFinite(t.maxe) ? `${eleVal(t.maxe)}` : "–");
+        const hrOrAltUnit = t.hr ? "bpm" : (Number.isFinite(t.maxe) ? eleUnit() : "");
         const hrOrAltCls = t.hr ? "hr" : "ele";
 
-        const calOrEleLbl = t.cal ? "Kalorije" : (isPlan ? "Izvor" : "Min. visina");
-        const calOrEleVal = t.cal ? `${Number(t.cal)}` : (isPlan ? esc((t.src || "GPX").slice(0, 12)) : (Number.isFinite(t.mine) ? `${t.mine}` : "–"));
-        const calOrEleUnit = t.cal ? "kcal" : (isPlan ? "" : (Number.isFinite(t.mine) ? "m" : ""));
+        const calOrEleLbl = t.cal ? tr("Kalorije", "Calories") : (isPlan ? tr("Izvor", "Source") : tr("Min. visina", "Min Elev."));
+        const calOrEleVal = t.cal ? `${Number(t.cal)}` : (isPlan ? esc((t.src || "GPX").slice(0, 12)) : (Number.isFinite(t.mine) ? `${eleVal(t.mine)}` : "–"));
+        const calOrEleUnit = t.cal ? "kcal" : (isPlan ? "" : (Number.isFinite(t.mine) ? eleUnit() : ""));
 
         return `
           <article class="e-card feed-card" data-tid="${esc(t.id)}">
@@ -8061,10 +8276,10 @@
             </div>
             <div class="feed-title" data-act="map">${esc(t.n)}</div>
             <div class="feed-metrics">
-              <div class="fm-box"><div class="fm-lbl">Udaljenost</div><div class="fm-val dist">${Number(t.km || 0).toFixed(2)}<span class="fm-unit">km</span></div></div>
-              <div class="fm-box"><div class="fm-lbl">${isPlan ? "Smjer" : "Trajanje"}</div><div class="fm-val">${isPlan ? "Ruta" : fmtDur(t.dur)}</div></div>
-              <div class="fm-box"><div class="fm-lbl">Uspon</div><div class="fm-val ele">${Number(t.ele || 0)}<span class="fm-unit">m</span></div></div>
-              <div class="fm-box"><div class="fm-lbl">${spdLbl}</div><div class="fm-val spd">${spdVal}${spdUnit ? `<span class="fm-unit">${spdUnit}</span>` : ""}</div></div>
+              <div class="fm-box"><div class="fm-lbl">${tr("Udaljenost", "Distance")}</div><div class="fm-val dist">${distVal(t.km || 0).toFixed(2)}<span class="fm-unit">${distUnit()}</span></div></div>
+              <div class="fm-box"><div class="fm-lbl">${isPlan ? tr("Smjer", "Type") : tr("Trajanje", "Duration")}</div><div class="fm-val">${isPlan ? tr("Ruta", "Route") : fmtDur(t.dur)}</div></div>
+              <div class="fm-box"><div class="fm-lbl">${tr("Uspon", "Ascent")}</div><div class="fm-val ele">${eleVal(t.ele || 0)}<span class="fm-unit">${eleUnit()}</span></div></div>
+              <div class="fm-box"><div class="fm-lbl">${spdLbl}</div><div class="fm-val spd">${spdValStr}${spdUnitStr ? `<span class="fm-unit">${spdUnitStr}</span>` : ""}</div></div>
               <div class="fm-box"><div class="fm-lbl">${hrOrAltLbl}</div><div class="fm-val ${hrOrAltCls}">${hrOrAltVal}${hrOrAltUnit ? `<span class="fm-unit">${hrOrAltUnit}</span>` : ""}</div></div>
               <div class="fm-box"><div class="fm-lbl">${calOrEleLbl}</div><div class="fm-val cal">${calOrEleVal}${calOrEleUnit ? `<span class="fm-unit">${calOrEleUnit}</span>` : ""}</div></div>
             </div>
