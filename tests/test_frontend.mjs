@@ -1624,4 +1624,9 @@ test("fix/i18n-2: guard za prijevode u index.html, fmtNum bez hardkodiranog hr-H
     assert.ok(siteHtml.includes("Key app features"), "site/index.html mora imati EN prijevod za #mogucnosti");
     assert.ok(siteHtml.includes("footAuthor:"), "site/index.html mora imati EN prijevod za footer");
   }
+
+  assert.ok(script.includes("function updateSidebarModeCounts("), "Nedostaje updateSidebarModeCounts u www/app.js");
+  assert.ok(script.includes('tr("na karti", "on map")'), "Oznake na karti moraju koristiti tr()");
+  assert.ok(script.includes('tr("Dostupna je nova verzija, osvježi", "A new version is available, refresh")'), "SW toast mora koristiti tr()");
+  assert.ok(script.includes('_tr(" (samo self-hosted)", " (self-hosted only)")'), "uploadTargetSel self-hosted oznaka mora koristiti _tr()");
 });

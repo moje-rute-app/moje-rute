@@ -104,7 +104,9 @@
       if (!db) return;
       if (!showDemo) { db.style.display = "none"; return; }
       if (dbl) {
-        dbl.textContent = IS_OFFLINE_MISSING ? "Offline / nema veze s poslužiteljem" : "Demo podaci";
+        dbl.textContent = IS_OFFLINE_MISSING
+          ? (typeof tr === "function" ? tr("Offline / nema veze s poslužiteljem", "Offline / no server connection") : "Offline / nema veze s poslužiteljem")
+          : (typeof tr === "function" ? tr("Demo podaci", "Demo data") : "Demo podaci");
       }
       if (dbr) {
         dbr.style.display = IS_OFFLINE_MISSING ? "inline-block" : "none";
@@ -230,7 +232,7 @@
     }
 
     function finalizeParsedRoute({ name, pts, eles, hrs, times, sportRaw, srcName, targetMode, fallbackDateMs = null }) {
-      if (!pts || pts.length < 2) throw new Error("Datoteka nema dovoljno GPS koordinata");
+      if (!pts || pts.length < 2) throw new Error(typeof tr === "function" ? tr("Datoteka nema dovoljno GPS koordinata", "File does not have enough GPS coordinates") : "Datoteka nema dovoljno GPS koordinata");
       let totalM = 0;
       const toRad = Math.PI / 180;
       for (let i = 1; i < pts.length; i++) {
@@ -594,7 +596,7 @@
       for (let i = dv.byteLength - 22; i >= Math.max(0, dv.byteLength - 65560); i--) {
         if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
       }
-      if (eocd < 0) throw new Error("Neispravna ZIP/KMZ arhiva");
+      if (eocd < 0) throw new Error(typeof tr === "function" ? tr("Neispravna ZIP/KMZ arhiva", "Invalid ZIP/KMZ archive") : "Neispravna ZIP/KMZ arhiva");
       const totalEntries = Math.min(MAX_ZIP_ENTRIES, dv.getUint16(eocd + 10, true));
       let cdOff = dv.getUint32(eocd + 16, true);
       const decoder = new TextDecoder();
@@ -2109,9 +2111,15 @@
         yFrom.value = (prevF && years.includes(+prevF)) ? prevF : years[0];
         yTo.value = (prevT && years.includes(+prevT)) ? prevT : years[years.length - 1];
       }
-      document.getElementById("totalBadge").textContent = `(${TRACKS.length} + ${PLANNED.length} pl.)`;
-      document.getElementById("modeCompletedBtn").textContent = `Odrađene (${TRACKS.length})`;
-      document.getElementById("modePlannedBtn").textContent = `Planirane (${PLANNED.length})`;
+      updateSidebarModeCounts();
+    }
+    function updateSidebarModeCounts() {
+      const tb = document.getElementById("totalBadge");
+      const cb = document.getElementById("modeCompletedBtn");
+      const pb = document.getElementById("modePlannedBtn");
+      if (tb) tb.textContent = `(${TRACKS.length} + ${PLANNED.length} ${tr("pl.", "plan.")})`;
+      if (cb) cb.textContent = `${tr("Odrađene", "Completed")} (${TRACKS.length})`;
+      if (pb) pb.textContent = `${tr("Planirane", "Planned")} (${PLANNED.length})`;
     }
     refreshYearSelects();
 
@@ -2949,7 +2957,7 @@
       renderList();
       updateMapPlaceBadge();
       const homeBadge = document.getElementById("homeMapCountBadge");
-      if (homeBadge) homeBadge.textContent = `${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} na karti`;
+      if (homeBadge) homeBadge.textContent = `${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} ${tr("na karti", "on map")}`;
     }
 
     document.getElementById("revDirBtn").onclick = () => {
@@ -3143,7 +3151,7 @@
       if (cached) { out.innerHTML = cached.html; plotPois(cached.pois); return; }
       const coords = getFlatCoords(t);
       if (coords.length < 2) return;
-      out.textContent = "Dohvaćam mjesta i zanimljive lokacije duž rute...";
+      out.textContent = tr("Dohvaćam mjesta i zanimljive lokacije duž rute...", "Fetching places and points of interest along the route...");
 
       const pts3 = samplePoints(coords, 3);
       const pts7 = samplePoints(coords, 7);
@@ -4328,7 +4336,7 @@
 
         // Eddingtonov broj (biciklizam)
         const bikeByDay = {};
-        bikes.forEach(t => { bikeByDay[t.d] = (bikeByDay[t.d] || 0) + t.km; });
+        bikes.forEach(t => { bikeByDay[t.d] = (bikeByDay[t.d] || 0) + distVal(t.km || 0); });
         const dayKms = Object.values(bikeByDay).sort((a, b) => b - a);
         let eddington = 0;
         for (let i = 0; i < dayKms.length; i++) {
@@ -4383,7 +4391,7 @@
             ${bestMonth ? `<div class="sk-card"><b style="color:var(--m-dist);">${fmtDist(bestMonth[1], 0)}</b><span>${tr("Najbolji mjesec:", "Best month:")} ${esc(bestMonth[0])}</span></div>` : ""}
             ${bestWeek ? `<div class="sk-card"><b style="color:var(--m-dist);">${fmtDist(bestWeek[1], 0)}</b><span>${tr("Najbolji tjedan:", "Best week:")} ${esc(bestWeek[0])}</span></div>` : ""}
             <div class="sk-card"><b style="color:var(--wx-hot);">${maxDayStreak} ${tr("dana", "days")}</b><span>${tr("Najdulji dnevni niz aktivnosti", "Longest daily streak")}</span></div>
-            <div class="sk-card"><b style="color:var(--m-cal);">E = ${eddington}</b><span>${tr(`Eddingtonov broj (još ${needNext} dana ≥${eddington + 1} km za E+1)`, `Eddington number (${needNext} more days ≥${eddington + 1} km for E+1)`)}</span></div>
+            <div class="sk-card"><b style="color:var(--m-cal);">E = ${eddington}</b><span>${tr(`Eddingtonov broj (još ${needNext} dana ≥${eddington + 1} ${distUnit()} za E+1)`, `Eddington number (${needNext} more days ≥${eddington + 1} ${distUnit()} for E+1)`)}</span></div>
             <div class="sk-card"><b style="color:var(--accent);">${fmtNum(exp.total)} ${tr("kv.", "sq.")}</b><span>${tr("Osvojeni kvadrati", "Explorer tiles")} (Z14 · Max cluster ${exp.maxClusterSize})</span></div>
             <div class="sk-card"><b style="color:var(--highlight);">${exp.maxSq.size} × ${exp.maxSq.size}</b><span>${tr("Max kvadrat (Explorer Tiles)", "Max square (Explorer Tiles)")}</span></div>
           </div>
@@ -4714,10 +4722,10 @@
       navigator.geolocation.getCurrentPosition(pos => {
         const ll = [pos.coords.latitude, pos.coords.longitude];
         if (myLocMarker) map.removeLayer(myLocMarker);
-        myLocMarker = L.circleMarker(ll, { renderer: hiRenderer, interactive: false, radius: 8, color: "#fff", fillColor: "#38bdf8", fillOpacity: 1, weight: 2.5 }).bindTooltip("Moja lokacija").addTo(map);
+        myLocMarker = L.circleMarker(ll, { renderer: hiRenderer, interactive: false, radius: 8, color: "#fff", fillColor: "#38bdf8", fillOpacity: 1, weight: 2.5 }).bindTooltip(tr("Moja lokacija", "My location")).addTo(map);
         map.setView(ll, 15);
       }, () => {
-        if (!isAuto) alert("Geolokacija nije dostupna u ovom pregledniku (HTTP ili uskraćeno dopuštenje).");
+        if (!isAuto) alert(tr("Geolokacija nije dostupna u ovom pregledniku (HTTP ili uskraćeno dopuštenje).", "Geolocation is not available in this browser (HTTP or permission denied)."));
       }, { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 });
     }
     document.getElementById("locateBtn").onclick = () => locateDevice(false);
@@ -5581,9 +5589,9 @@
         if (navigator.serviceWorker && navigator.serviceWorker.controller) {
           navigator.serviceWorker.controller.postMessage({ type: "PRUNE_TILES" });
         }
-        btn.innerHTML = `${ic("check")} Offline (${ok} pločica)`;
+        btn.innerHTML = `${ic("check")} ${tr(`Offline (${ok} pločica)`, `Offline (${ok} tiles)`)}`;
       } catch (_) {
-        btn.innerHTML = `${ic("x")} Greška cachea`;
+        btn.innerHTML = `${ic("x")} ${tr("Greška cachea", "Cache error")}`;
       } finally {
         btn.disabled = false;
       }
@@ -5610,7 +5618,8 @@
           refreshYearSelects();
     renderCatButtons();
           applyFilters(false);
-          if (typeof renderHomeView === "function") renderHomeView();
+          if (typeof renderCatButtons === "function") renderCatButtons();
+      if (typeof renderHomeView === "function") renderHomeView();
           if (selectId) {
             const target = trackById.get(selectId);
             if (target) {
@@ -5640,6 +5649,7 @@
       refreshYearSelects();
       renderCatButtons();
       applyFilters(false);
+      if (typeof renderCatButtons === "function") renderCatButtons();
       if (typeof renderHomeView === "function") renderHomeView();
       if (selectId) {
         const target = trackById.get(selectId);
@@ -5664,8 +5674,10 @@
       const serverOpt = Array.from(uploadTargetSel.options || []).find(o => o.value === "server_planned");
       if (serverOpt) {
         serverOpt.disabled = !serverApiAvailable;
-        const baseTxt = serverOpt.textContent.replace(/\s*\(samo self-hosted\)\s*$/, "");
-        serverOpt.textContent = serverApiAvailable ? baseTxt : `${baseTxt} (samo self-hosted)`;
+        const baseTxt = serverOpt.textContent.replace(/\s*\((?:samo self-hosted|self-hosted only)\)\s*$/, "");
+        const _tr = typeof tr === "function" ? tr : (h) => h;
+        const suffix = _tr(" (samo self-hosted)", " (self-hosted only)");
+        serverOpt.textContent = serverApiAvailable ? baseTxt : `${baseTxt}${suffix}`;
       }
       if (!serverApiAvailable && uploadTargetSel.value === "server_planned") {
         uploadTargetSel.value = "idb_planned";
@@ -6121,10 +6133,10 @@
         await reloadDataScript(null);
         const plannedCnt = Number((finalSummary && finalSummary.planned_count) || 0);
         showSyncToastHtml(`${ic("check")} ${esc(formatSyncDoneToast(finalSummary))}`, "ok", 5500);
-        btn.innerHTML = `${ic("check")} (${plannedCnt} pl.)`;
+        btn.innerHTML = `${ic("check")} (${plannedCnt} ${tr("pl.", "plan.")})`;
         setTimeout(() => { btn.innerHTML = oldHtml; }, 2500);
       } catch (err) {
-        showSyncToast(`Sync nije uspio: ${err.message}`, "err", 8000);
+        showSyncToast(`${tr("Sync nije uspio:", "Sync failed:")} ${err.message}`, "err", 8000);
         btn.innerHTML = oldHtml;
       } finally {
         btn.disabled = false;
@@ -6134,7 +6146,7 @@
     document.getElementById("delPlanBtn").onclick = async () => {
       if (!selectedTrack) return;
       if (selectedTrack.local) {
-        if (!confirm(`Obrisati lokalnu rutu "${selectedTrack.n}" iz preglednika?`)) return;
+        if (!confirm(tr(`Obrisati lokalnu rutu "${selectedTrack.n}" iz preglednika?`, `Delete local route "${selectedTrack.n}" from browser?`))) return;
         const delId = selectedTrack.id;
         recordDriveTombstone(delId);
         await MojeRuteDB.remove(delId);
@@ -6144,7 +6156,7 @@
         return;
       }
       if (!selectedTrack.id.startsWith("plan_")) return;
-      if (!confirm(`Obrisati lokalnu planiranu rutu "${selectedTrack.n}"?`)) return;
+      if (!confirm(tr(`Obrisati lokalnu planiranu rutu "${selectedTrack.n}"?`, `Delete local planned route "${selectedTrack.n}"?`))) return;
       try {
         const resp = await apiFetch("/api/delete-planned", {
           method: "POST",
@@ -6156,7 +6168,7 @@
         closeDetailCard();
         await reloadDataScript(null);
       } catch (err) {
-        alert(`Brisanje nije uspjelo: ${err.message}`);
+        alert(`${tr("Brisanje nije uspjelo:", "Delete failed:")} ${err.message}`);
       }
     };
 
@@ -6857,7 +6869,7 @@
 
         const { lonLatSegs } = buildTrackData(selectedTrack);
         if (flatPts.length < 2) {
-          m3dErr.textContent = "Ruta nema dovoljno GPS točaka za 3D prikaz.";
+          m3dErr.textContent = tr("Ruta nema dovoljno GPS točaka za 3D prikaz.", "Route does not have enough GPS points for 3D view.");
           m3dErr.style.display = "flex";
           return;
         }
@@ -7746,6 +7758,7 @@
         if (sp) sp.textContent = placeRadiusTxt;
       }
       if (!rerender) return;
+      if (typeof renderCatButtons === "function") renderCatButtons();
       if (typeof renderHomeView === "function") renderHomeView();
       if (typeof applyFilters === "function") applyFilters(false);
       if (selectedTrack && typeof selectTrack === "function") selectTrack(selectedTrack, false);
@@ -7870,8 +7883,10 @@
           if (sp) sp.textContent = placeRadiusTxt;
         }
       }
-      if (!rerender) return;
       if (typeof syncDemoBanner === "function") syncDemoBanner();
+      if (typeof syncUploadTargetUi === "function") syncUploadTargetUi();
+      if (typeof updateSidebarModeCounts === "function") updateSidebarModeCounts();
+      if (!rerender) return;
       if (typeof renderCatButtons === "function") renderCatButtons();
       if (typeof renderHomeView === "function") renderHomeView();
       if (typeof applyFilters === "function") applyFilters(false);
@@ -7944,7 +7959,7 @@
       for (let i = 0; i < TRACKS.length; i++) {
         const t = TRACKS[i];
         if (!t.d || CATS[t.c]?.group !== "bike") continue;
-        byDay.set(t.d, (byDay.get(t.d) || 0) + (t.km || 0));
+        byDay.set(t.d, (byDay.get(t.d) || 0) + distVal(t.km || 0));
       }
       const vals = Array.from(byDay.values()).sort((a, b) => b - a);
       let edd = 0;
@@ -8080,7 +8095,7 @@
         </div>
         <div class="goal-item">
           <div class="goal-top"><span>${tr("Bicikl Eddington broj", "Bike Eddington number")}</span><span style="color:var(--m-cal);">E${edd}</span></div>
-          <div style="font-size:11.5px;color:var(--muted);">${edd} ${tr(`dana s najmanje ${edd} km na biciklu`, `days with at least ${edd} km by bike`)}</div>
+          <div style="font-size:11.5px;color:var(--muted);">${edd} ${tr(`dana s najmanje ${edd} ${distUnit()} na biciklu`, `days with at least ${edd} ${distUnit()} by bike`)}</div>
         </div>
         ${gearHtml}
       `;
@@ -8533,7 +8548,7 @@
       renderHomeGoals();
       renderHomeFeed();
       const mapBadge = document.getElementById("homeMapCountBadge");
-      if (mapBadge) mapBadge.textContent = `${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} na karti`;
+      if (mapBadge) mapBadge.textContent = `${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} ${tr("na karti", "on map")}`;
     }
 
     function setAppView(view, opts = {}) {
@@ -9289,6 +9304,7 @@
       applyMergedTracks();
       decodedCache.clear(); lodCache.clear(); endpointCache = null; explorerStatsCache = null;
       refreshYearSelects(); renderCatButtons(); applyFilters(false);
+      if (typeof renderCatButtons === "function") renderCatButtons();
       if (typeof renderHomeView === "function") renderHomeView();
       const _tr = typeof tr === "function" ? tr : (h) => h;
       showSyncToastHtml(
@@ -9304,7 +9320,8 @@
           applyMergedTracks();
           decodedCache.clear(); lodCache.clear(); endpointCache = null; explorerStatsCache = null;
           refreshYearSelects(); renderCatButtons(); applyFilters(false);
-          if (typeof renderHomeView === "function") renderHomeView();
+          if (typeof renderCatButtons === "function") renderCatButtons();
+      if (typeof renderHomeView === "function") renderHomeView();
           showSyncToast("Demo ture su vraćene.", "");
         };
       }
@@ -9406,7 +9423,7 @@
         }
         updateToastShown = true;
         showSyncToastHtml(
-          `Dostupna je nova verzija, osvježi <button id="swReloadBtn" type="button" class="mini-btn" style="margin-left:8px;padding:2px 8px;">Osvježi</button>`,
+          `${tr("Dostupna je nova verzija, osvježi", "A new version is available, refresh")} <button id="swReloadBtn" type="button" class="mini-btn" style="margin-left:8px;padding:2px 8px;">${tr("Osvježi", "Refresh")}</button>`,
           "ok",
           15000
         );
