@@ -92,11 +92,13 @@ htpasswd -B -c deploy/.htpasswd korisnik   # ili: docker run --rm httpd:2.4-alpi
 printf 'MOJE_RUTE_API_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env && chmod 600 .env
 ./deploy/preflight.sh && docker compose up --build -d
 
-# Opcionalno jednokratno povezivanje Garmin Connecta:
+# Opcionalno jednokratno povezivanje Garmin Connecta i prvi puni sync (traje nekoliko minuta po 100 aktivnosti):
 docker compose run --rm -it api python /app/sync_garmin_map.py --login --base-dir /data
+docker compose run --rm -T api python /app/sync_garmin_map.py --base-dir /data --incremental
+# Kasniji "Sync" i "Sync zadnje" u UI-ju su brzi. Ako preflight javi grešku nakon krivog starta, očisti s: docker compose down
 ```
 
-Aplikacija se otvara na `http://127.0.0.1:8080/` (ili tvojoj HTTPS domeni iza reverse proxyja) uz obaveznu HTTP Basic autentifikaciju (`deploy/.htpasswd`). Napomena o vidljivosti podataka: **self-hosted instanca je jednokorisnička (*single-tenant*)** — svi prijavljeni korisnici vide zajedničke rute u `tracks_data.js`, dok u Demo / Google Drive načinu svaki korisnik vidi isključivo svoje rute.
+Aplikacija se otvara na `http://127.0.0.1:8080/` (ili tvojoj HTTPS domeni iza reverse proxyja) uz obaveznu HTTP Basic autentifikaciju (`deploy/.htpasswd`). Napomena o vidljivosti podataka: **self-hosted instanca je jednokorisnička (*single-tenant*)** — svi prijavljeni korisnici vide zajedničke rute u `tracks_data.js`, dok u Demo / Google Drive načinu svaki korisnik vidi isključivo svoje rute. Za pristup s LAN-a ili domene u `.env` dodaj `MOJE_RUTE_ALLOWED_HOSTS` s tim hostom (npr. `moje-rute.example.com` ili `<LAN-IP>:8080`, npr. `10.0.1.50:8080`), a port po želji promijeni preko `compose.override.yml`.
 
 ### Redoslijed konfiguracije ruta i varijable okruženja
 Konfiguracija ruta (`routes_config`) učitava se iz prve pronađene datoteke: `MOJE_RUTE_ROUTES_CONFIG` → `<base_dir>/routes_config.json` → `config/routes.local.json`.
@@ -104,16 +106,18 @@ Konfiguracija ruta (`routes_config`) učitava se iz prve pronađene datoteke: `M
 * `MOJE_RUTE_BASE_DIR` — bazna mapa podataka (zadano `/opt/garmin-map`; sadrži `planned_gpx/`, `courses_gpx/`, `archive_gpx/`, `.garminconnect/`, `www/`).
 * `MOJE_RUTE_API_TOKEN` — **obavezan** token (`>= 32` znaka, `X-API-Token` ili `Authorization: Bearer`) za sve `/api/*` endpointe (`--insecure-no-auth` dopušten samo na `127.0.0.1`/`::1`).
 * `MOJE_RUTE_ALLOWED_HOSTS` — lista dopuštenih `Host`/`Origin` unosa (`host` ili `host:port`, zadano loopback + bind host).
-* `MOJE_RUTE_TRUSTED_PROXY` — `1` samo iza pouzdanog lokalnog proxyja koji čisti `X-Forwarded-Host` (podržan i `MOJE_RUTE_TRUST_PROXY`).
+* `MOJE_RUTE_TRUSTED_PROXY` — `1` samo iza pouzdanog lokalnog proxyja koji čisti `X-Forwarded-Host`.
+* `MOJE_RUTE_SYNC_TIMEOUT` — maksimalno trajanje sync skripte u sekundama (zadano `900` za puni/--incremental, `180` za `MOJE_RUTE_SHORT_SYNC_TIMEOUT`).
 * `MOJE_RUTE_ROUTES_CONFIG` — eksplicitna putanja do JSON konfiguracije ruta i `privacy_zones`.
 * `MOJE_RUTE_API_HOST` / `MOJE_RUTE_API_PORT` — adresa i port API-ja (zadano `127.0.0.1:8089`).
 * `MOJE_RUTE_PYTHON` / `MOJE_RUTE_SYNC_SCRIPT` — putanje do Python interpretera i `sync_garmin_map.py`.
 
 ### API endpointi (`api_server.py`)
 * `GET /api/health` — provjera stanja servisa
+* `GET /api/sync-status` — stanje i napredak (`running` / `done` / `error`) asinkronog sync posla
 * `GET /api/track-telemetry?id=<id>` — brzina po udaljenosti, vršna brzina i HR distribucija (`hr_dist`) iz GPX zapisa
 * `POST /api/upload-planned` — parsiranje GPX/KML/KMZ/TCX/FIT i spremanje (+ Garmin Course)
-* `POST /api/sync-garmin` / `POST /api/sync-latest` — inkrementalna sinkronizacija ili dohvat zadnje aktivnosti
+* `POST /api/sync-garmin` / `POST /api/sync-latest` — asinkroni (`202` + `job_id`) Garmin sync ili dohvat zadnje aktivnosti
 * `POST /api/delete-planned` — brisanje lokalnih planiranih ruta (`plan_*`)
 * `POST /api/update-activity` — preimenovanje rute i promjena kategorije uz Garmin Connect sync
 

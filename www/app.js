@@ -5269,9 +5269,6 @@
       document.getElementById("uploadFileName").textContent = uploadFiles.length === 1
         ? `Odabrano: ${uploadFiles[0].name} (${totalKb.toFixed(1)} KB)`
         : `Odabrano ${uploadFiles.length} datoteka (${totalKb.toFixed(1)} KB)`;
-      if (uploadFiles.length === 1 && !document.getElementById("uploadNameInput").value.trim()) {
-        document.getElementById("uploadNameInput").value = uploadFiles[0].name.replace(/\.(gpx|kml|kmz|tcx|fit|zip|json)$/i, "");
-      }
     }
     document.getElementById("openUploadBtn").onclick = () => openUploadModal("server_planned");
     document.getElementById("openUploadQuickBtn").onclick = () => openUploadModal();
@@ -5321,6 +5318,23 @@
       return resp;
     }
 
+    function presentServerUploadOutcome(res, wantedGarmin, statusEl) {
+      if ((wantedGarmin && res && res.garmin_error) || (res && res.warning)) {
+        const msg = (res && res.warning)
+          ? String(res.warning)
+          : `Spremljeno samo na poslužitelj (${res.km} km) · ${res.garmin_error}`;
+        statusEl.style.color = "var(--amber)";
+        statusEl.textContent = msg;
+        showSyncToast(msg, "err", 6500);
+        return { shouldAutoClose: false };
+      }
+      statusEl.style.color = "var(--m-dist)";
+      statusEl.textContent = res.garmin_synced
+        ? `Dodano (${res.km} km) i spremljeno na Garmin Connect (Course #${res.garmin_course_id}).`
+        : `Dodano na poslužitelj (${res.km} km).`;
+      return { shouldAutoClose: true };
+    }
+
     let uploadAutoCloseTimer = null;
     document.getElementById("uploadSubmitBtn").onclick = async () => {
       clearTimeout(uploadAutoCloseTimer);
@@ -5332,10 +5346,12 @@
       btn.disabled = true;
       uploadStatus.style.color = "var(--accent)";
       uploadStatus.textContent = "Obrađujem datoteke...";
+      let shouldClose = true;
       try {
         if (mode === "server_planned") {
           const fileObj = uploadFiles[0];
           const data_b64 = await readBase64(fileObj);
+          const wantedGarmin = document.getElementById("uploadGarminChk").checked;
           const resp = await apiFetch("/api/upload-planned", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -5344,7 +5360,7 @@
               data_b64,
               name: customName,
               activity_type: sportType,
-              sync_garmin: document.getElementById("uploadGarminChk").checked,
+              sync_garmin: wantedGarmin,
             })
           });
           if (!resp.ok) {
@@ -5354,10 +5370,7 @@
           }
           const res = await resp.json();
           await reloadDataScript(res.id);
-          uploadStatus.style.color = "var(--m-dist)";
-          uploadStatus.textContent = res.garmin_synced
-            ? `Dodano (${res.km} km) i spremljeno na Garmin Connect (Course #${res.garmin_course_id}).`
-            : `Dodano na poslužitelj (${res.km} km)${res.garmin_error ? ` · Garmin upozorenje: ${res.garmin_error}` : "."}`;
+          shouldClose = presentServerUploadOutcome(res, wantedGarmin, uploadStatus).shouldAutoClose;
         } else {
           const targetMode = mode === "idb_planned" ? "planned" : "completed";
           const nowIso = new Date().toISOString();
@@ -5381,7 +5394,9 @@
         uploadFiles = [];
         document.getElementById("uploadNameInput").value = "";
         uploadInput.value = "";
-        uploadAutoCloseTimer = setTimeout(() => uploadModal.classList.remove("open"), 1100);
+        if (shouldClose) {
+          uploadAutoCloseTimer = setTimeout(() => uploadModal.classList.remove("open"), 1100);
+        }
       } catch (err) {
         uploadStatus.style.color = "var(--m-hr)";
         uploadStatus.textContent = `Greška: ${err.message}`;
@@ -5451,6 +5466,7 @@
       const oldHtml = btn.innerHTML;
       btn.disabled = true;
       btn.innerHTML = `${ic("loader", "spin")} Sinkroniziram...`;
+      showSyncToastHtml(`${ic("loader", "spin")} Pokrećem sinkronizaciju s Garmin Connectom…`, "", 0);
       try {
         const resp = await apiFetch("/api/sync-garmin", { method: "POST" });
         const res = await resp.json();
@@ -5461,11 +5477,33 @@
           btn.innerHTML = oldHtml;
           return;
         }
+        let finalSummary = res.summary || null;
+        if (resp.status === 202 || res.status === "running") {
+          const jobQs = res.job_id ? `?job_id=${encodeURIComponent(res.job_id)}` : "";
+          while (true) {
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            const stResp = await apiFetch(`/api/sync-status${jobQs}`);
+            const st = await stResp.json();
+            if (!stResp.ok || !st.ok) throw new Error(st.error || `HTTP ${stResp.status}`);
+            if (st.status === "running") {
+              const pr = st.progress || {};
+              const detail = pr.total > 0 ? ` (${Number(pr.done || 0)}/${Number(pr.total)})` : "";
+              const stage = pr.stage ? esc(pr.stage) : "Sinkronizacija u tijeku";
+              showSyncToastHtml(`${ic("loader", "spin")} ${stage}${detail}…`, "", 0);
+              continue;
+            }
+            if (st.status === "error") throw new Error(st.error || "Sinkronizacija nije uspjela");
+            finalSummary = st.summary || {};
+            break;
+          }
+        }
         await reloadDataScript(null);
-        btn.innerHTML = `${ic("check")} (${res.summary.planned_count} pl.)`;
+        const plannedCnt = Number((finalSummary && finalSummary.planned_count) || 0);
+        showSyncToastHtml(`${ic("check")} Sinkronizirano (${plannedCnt} pl.)`, "ok", 5000);
+        btn.innerHTML = `${ic("check")} (${plannedCnt} pl.)`;
         setTimeout(() => { btn.innerHTML = oldHtml; }, 2500);
       } catch (err) {
-        alert(`Sync nije uspio: ${err.message}`);
+        showSyncToast(`Sync nije uspio: ${err.message}`, "err", 8000);
         btn.innerHTML = oldHtml;
       } finally {
         btn.disabled = false;

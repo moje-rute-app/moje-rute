@@ -8,6 +8,7 @@ services:
       MOJE_RUTE_BASE_DIR: /data
       MOJE_RUTE_API_HOST: 0.0.0.0
       MOJE_RUTE_API_PORT: "8089"
+      MOJE_RUTE_PYTHON: /usr/local/bin/python
       MOJE_RUTE_SYNC_SCRIPT: /app/sync_garmin_map.py
       MOJE_RUTE_API_TOKEN: ${MOJE_RUTE_API_TOKEN:?Postavi MOJE_RUTE_API_TOKEN (min. 32 znaka)}
       MOJE_RUTE_ALLOWED_HOSTS: ${MOJE_RUTE_ALLOWED_HOSTS:-localhost,127.0.0.1,127.0.0.1:8080,localhost:8080,::1,api,moje-rute-api}

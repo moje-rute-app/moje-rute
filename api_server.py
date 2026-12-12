@@ -8,6 +8,7 @@ import base64
 import binascii
 import datetime as dt
 import hashlib
+import inspect
 import io
 import json
 import math
@@ -18,6 +19,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 import urllib.parse
 import xml.etree.ElementTree as ET
 import zipfile
@@ -43,9 +45,10 @@ except ImportError:  # pragma: no cover - test/CI bez FIT biblioteke
     fitdecode = None  # type: ignore[assignment]
 
 try:
-    from garminconnect import Garmin
+    from garminconnect import Garmin, GarminConnectConnectionError
 except ImportError:  # pragma: no cover - test/CI bez Garmin biblioteke
     Garmin = None  # type: ignore[assignment]
+    GarminConnectConnectionError = RuntimeError  # type: ignore[assignment,misc]
 
 BASE_DIR = Path("/opt/garmin-map")
 PLANNED_DIR = BASE_DIR / "planned_gpx"
@@ -129,22 +132,10 @@ def configure_paths(base_dir: Path) -> None:
     TRACKS_JS_FILE = BASE_DIR / "www" / "tracks_data.js"
 
     env_py = os.environ.get("MOJE_RUTE_PYTHON", "").strip()
-    if env_py:
-        SYNC_PY = Path(env_py)
-    elif (BASE_DIR / ".venv" / "bin" / "python").exists():
-        SYNC_PY = BASE_DIR / ".venv" / "bin" / "python"
-    elif (BASE_DIR / ".venv" / "Scripts" / "python.exe").exists():
-        SYNC_PY = BASE_DIR / ".venv" / "Scripts" / "python.exe"
-    else:
-        SYNC_PY = Path(sys.executable)
+    SYNC_PY = Path(env_py) if env_py else Path(sys.executable)
 
     env_script = os.environ.get("MOJE_RUTE_SYNC_SCRIPT", "").strip()
-    if env_script:
-        SYNC_SCRIPT = Path(env_script)
-    elif (BASE_DIR / "sync_garmin_map.py").exists():
-        SYNC_SCRIPT = BASE_DIR / "sync_garmin_map.py"
-    else:
-        SYNC_SCRIPT = Path(__file__).resolve().parent / "sync_garmin_map.py"
+    SYNC_SCRIPT = Path(env_script) if env_script else (Path(__file__).resolve().parent / "sync_garmin_map.py")
 
 
 configure_paths(Path(os.environ.get("MOJE_RUTE_BASE_DIR", "/opt/garmin-map")))
@@ -310,7 +301,21 @@ def parse_gpx_bytes(raw: bytes) -> tuple[list[tuple[float, float, float | None]]
             f"GPX datoteka sadrži {len(top_tracks)} različitih ruta/tragova (npr. grupni izvoz s Garmin Explorea). Učitaj pojedinačnu rutu."
         )
     pts: list[tuple[float, float, float | None]] = []
-    name: str | None = None
+    trk_name: str | None = None
+    meta_name: str | None = None
+    for el in rt:
+        tl = ln(el.tag)
+        if tl == "metadata":
+            for ch in el:
+                if ln(ch.tag) == "name" and ch.text and ch.text.strip():
+                    meta_name = ch.text.strip()
+                    break
+        elif tl in ("trk", "rte"):
+            for ch in el:
+                if ln(ch.tag) == "name" and ch.text and ch.text.strip():
+                    trk_name = ch.text.strip()
+                    break
+    name = trk_name or meta_name
     for el in rt.iter():
         t = ln(el.tag)
         if t == "name" and name is None and el.text and el.text.strip():
@@ -620,16 +625,109 @@ def build_course_payload(name: str, pts: list[tuple[float, float, float | None]]
         "coordinateSystem": "WGS84",
         "targetCoordinateSystem": "WGS84",
         "originalCoordinateSystem": "WGS84",
+        "sourceTypeId": 3,
         "hasTurnDetectionDisabled": False,
         "geoPoints": geo_pts,
     }
 
 
+class GarminPushError(RuntimeError):
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def _sanitize_error_body(raw_text: str) -> str:
+    txt = re.sub(r'"geoPoints"\s*:\s*\[[^\]]*\]', '"geoPoints":"[redacted]"', raw_text or "")
+    txt = re.sub(
+        r'"(access_token|refresh_token|authorization|Authorization|token)"\s*:\s*"[^"]*"',
+        r'"\1":"[redacted]"',
+        txt,
+    )
+    txt = re.sub(r"\s+", " ", txt).strip()
+    return txt[:500]
+
+
+def _extract_http_error_summary(exc: BaseException) -> tuple[int | None, str]:
+    status_code: int | None = None
+    body_text = ""
+    for candidate in (exc, getattr(exc, "__cause__", None), getattr(exc, "__context__", None)):
+        if candidate is None:
+            continue
+        resp = getattr(candidate, "response", None)
+        if resp is not None:
+            sc = getattr(resp, "status_code", None)
+            if isinstance(sc, int):
+                status_code = sc
+            rt = getattr(resp, "text", None)
+            if isinstance(rt, str) and rt.strip():
+                body_text = rt
+                break
+    if status_code is None:
+        m = re.search(r"\b(4\d\d|5\d\d)\b", str(exc))
+        if m:
+            status_code = int(m.group(1))
+    detail = _sanitize_error_body(body_text or str(exc))
+    return status_code, detail
+
+
+def prepare_course_payload_from_import(
+    imported: dict[str, Any],
+    name: str,
+    pts: list[tuple[float, float, float | None]],
+    act_type_pk: int,
+) -> dict[str, Any]:
+    """Očisti None ključeve iz import_course odgovora i popuni obavezna polja za create_course."""
+    fallback = build_course_payload(name, pts, act_type_pk)
+    cleaned: dict[str, Any] = {k: v for k, v in imported.items() if v is not None}
+
+    raw_geo = cleaned.get("geoPoints")
+    clean_geo: list[dict[str, Any]] = []
+    if isinstance(raw_geo, list) and raw_geo:
+        for pt in raw_geo:
+            if isinstance(pt, dict):
+                clean_pt = {pk: pv for pk, pv in pt.items() if pv is not None}
+                if clean_pt:
+                    clean_geo.append(clean_pt)
+    if not clean_geo:
+        clean_geo = fallback["geoPoints"]
+
+    last_dist = clean_geo[-1].get("distance") if isinstance(clean_geo[-1], dict) else None
+    dist_meter = cleaned.get("distanceMeter")
+    if dist_meter is None:
+        dist_meter = round(float(last_dist), 2) if isinstance(last_dist, (int, float)) else fallback["distanceMeter"]
+
+    cleaned["courseName"] = name
+    cleaned["activityTypePk"] = act_type_pk
+    cleaned["rulePK"] = cleaned.get("rulePK") or 2
+    cleaned["distanceMeter"] = dist_meter
+    cleaned.setdefault("elevationGainMeter", fallback["elevationGainMeter"])
+    cleaned.setdefault("elevationLossMeter", fallback["elevationLossMeter"])
+    cleaned.setdefault("description", fallback["description"])
+    cleaned["startPoint"] = (
+        {sk: sv for sk, sv in cleaned["startPoint"].items() if sv is not None}
+        if isinstance(cleaned.get("startPoint"), dict)
+        else dict(clean_geo[0])
+    )
+    cleaned.setdefault("boundingBox", fallback["boundingBox"])
+    cleaned["coordinateSystem"] = cleaned.get("coordinateSystem") or "WGS84"
+    cleaned.setdefault("targetCoordinateSystem", cleaned["coordinateSystem"])
+    cleaned.setdefault("originalCoordinateSystem", cleaned["coordinateSystem"])
+    cleaned["sourceTypeId"] = cleaned.get("sourceTypeId") or 3
+    cleaned["geoPoints"] = clean_geo
+    return cleaned
+
+
 def push_to_garmin_connect(name: str, gpx_bytes: bytes, pts: list[tuple[float, float, float | None]], act_type: str) -> str:
     if Garmin is None:
-        raise RuntimeError("Garmin Connect biblioteka nije instalirana na poslužitelju")
+        raise GarminPushError("network_error", "Garmin Connect biblioteka nije instalirana na poslužitelju")
     client = Garmin()
-    client.login(tokenstore=str(TOKENSTORE))
+    try:
+        client.login(tokenstore=str(TOKENSTORE))
+    except Exception as exc:
+        st, detail = _extract_http_error_summary(exc)
+        print(f"[api] Garmin login greška (status={st}): {detail}", file=sys.stderr, flush=True)
+        raise GarminPushError("network_error", "Garmin nedostupan / mrežna greška") from exc
     act_pk = ACTIVITY_TYPE_PKS.get(act_type, 5)
 
     cid = None
@@ -643,25 +741,40 @@ def push_to_garmin_connect(name: str, gpx_bytes: bytes, pts: list[tuple[float, f
                 if res.get("courseId"):
                     cid = str(res["courseId"])
                 elif res.get("geoPoints"):
-                    res["courseName"] = name
-                    res["activityTypePk"] = act_pk
-                    res["rulePK"] = res.get("rulePK") or 2
-                    saved = client.create_course(res)
+                    payload_imp = prepare_course_payload_from_import(res, name, pts, act_pk)
+                    saved = client.create_course(payload_imp)
                     if isinstance(saved, dict) and saved.get("courseId"):
                         cid = str(saved["courseId"])
-        except Exception:
+        except Exception as exc1:
+            st1, detail1 = _extract_http_error_summary(exc1)
+            print(
+                f"[api] Garmin import_course/create_course greška (status={st1}): {detail1}",
+                file=sys.stderr,
+                flush=True,
+            )
             cid = None
 
         if not cid:
             payload = build_course_payload(name, pts, act_pk)
-            saved = client.create_course(payload)
+            try:
+                saved = client.create_course(payload)
+            except Exception as exc2:
+                st2, detail2 = _extract_http_error_summary(exc2)
+                print(
+                    f"[api] Garmin fallback create_course greška (status={st2}): {detail2}",
+                    file=sys.stderr,
+                    flush=True,
+                )
+                if st2 is not None and 400 <= st2 < 500:
+                    raise GarminPushError("rejected_400", f"Garmin je odbio rutu (HTTP {st2})") from exc2
+                raise GarminPushError("network_error", "Garmin nedostupan / mrežna greška") from exc2
             if isinstance(saved, dict) and saved.get("courseId"):
                 cid = str(saved["courseId"])
     finally:
         tmp_path.unlink(missing_ok=True)
 
     if not cid or not re.fullmatch(r"[A-Za-z0-9_-]+", cid):
-        raise RuntimeError("Garmin Connect je vratio neispravan courseId")
+        raise GarminPushError("network_error", "Garmin Connect je vratio neispravan courseId")
 
     COURSES_DIR.mkdir(parents=True, exist_ok=True)
     _atomic_write_bytes(COURSES_DIR / f"course_{cid}.gpx", gpx_bytes)
@@ -674,7 +787,56 @@ def push_to_garmin_connect(name: str, gpx_bytes: bytes, pts: list[tuple[float, f
     return cid
 
 
-def run_sync_script(incremental: bool = False, planned_only: bool = False, latest: bool = False) -> dict[str, Any]:
+def _find_duplicate_course_id(target_digest: bytes) -> str | None:
+    """Vrati postojeći Garmin course_id iz courses_gpx/ ako je GPX sadržaj identičan."""
+    if not COURSES_DIR.exists():
+        return None
+    for cand in sorted(COURSES_DIR.glob("course_*.gpx")):
+        if not cand.is_file():
+            continue
+        try:
+            if hashlib.sha256(cand.read_bytes()).digest() == target_digest:
+                cid = cand.stem[7:]
+                if cid and re.fullmatch(r"[A-Za-z0-9_-]+", cid):
+                    return cid
+        except OSError:
+            continue
+    return None
+
+
+def _rollback_planned_write(
+    created_gpx: Path | None,
+    meta_file: Path,
+    prev_meta_bytes: bytes | None,
+    had_meta_file: bool,
+) -> None:
+    if created_gpx is not None:
+        created_gpx.unlink(missing_ok=True)
+        if prev_meta_bytes is not None:
+            _atomic_write_bytes(meta_file, prev_meta_bytes)
+        elif not had_meta_file:
+            meta_file.unlink(missing_ok=True)
+
+
+def _sync_timeout_seconds(incremental: bool, latest: bool, planned_only: bool) -> int:
+    if latest or planned_only:
+        raw = os.environ.get("MOJE_RUTE_SHORT_SYNC_TIMEOUT", "180").strip()
+        default = 180
+    else:
+        raw = os.environ.get("MOJE_RUTE_SYNC_TIMEOUT", "900").strip()
+        default = 900
+    try:
+        return max(30, int(raw or default))
+    except ValueError:
+        return default
+
+
+def run_sync_script(
+    incremental: bool = False,
+    planned_only: bool = False,
+    latest: bool = False,
+    progress_cb: Any | None = None,
+) -> dict[str, Any]:
     cmd = [str(SYNC_PY), str(SYNC_SCRIPT), "--base-dir", str(BASE_DIR)]
     if latest:
         cmd.append("--latest")
@@ -684,14 +846,88 @@ def run_sync_script(incremental: bool = False, planned_only: bool = False, lates
         cmd.append("--incremental" if incremental else "--skip-download")
     env = dict(os.environ)
     env["MOJE_RUTE_LOCK_HELD"] = "1"
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180, env=env)
-    if proc.returncode != 0:
-        raise RuntimeError(proc.stderr.strip() or proc.stdout.strip() or f"sync exited {proc.returncode}")
-    txt = proc.stdout.strip()
+    timeout_s = _sync_timeout_seconds(incremental, latest, planned_only)
+
+    proc = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        bufsize=1,
+        env=env,
+    )
+    out_lines: list[str] = []
+
+    def _consume_output() -> None:
+        if proc.stdout is None:
+            return
+        for raw_line in proc.stdout:
+            out_lines.append(raw_line)
+            if progress_cb is not None:
+                m_start = re.search(r"Preuzimanje\s+(\d+)\s+GPX datoteka", raw_line)
+                if m_start:
+                    progress_cb({"done": 0, "total": int(m_start.group(1)), "stage": "Preuzimanje GPX datoteka"})
+                    continue
+                m_prog = re.search(r"Napredak:\s*(\d+)/(\d+)", raw_line)
+                if m_prog:
+                    progress_cb({"done": int(m_prog.group(1)), "total": int(m_prog.group(2)), "stage": "Preuzimanje GPX datoteka"})
+
+    reader = threading.Thread(target=_consume_output, daemon=True)
+    reader.start()
+    try:
+        rc = proc.wait(timeout=timeout_s)
+    except subprocess.TimeoutExpired as exc:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        reader.join(timeout=1.0)
+        raise RuntimeError(
+            "Sync traje predugo (prvi puni sync). Pokreni ga jednokratno iz terminala: "
+            "docker compose run --rm -T api python /app/sync_garmin_map.py --base-dir /data --incremental "
+            "(Docker) ili sudo -u garmin-map /opt/garmin-map/.venv/bin/python "
+            "/opt/garmin-map/sync_garmin_map.py --base-dir /var/lib/garmin-map --incremental (systemd)."
+        ) from exc
+    reader.join(timeout=2.0)
+    txt = "".join(out_lines).strip()
+    if rc != 0:
+        raise RuntimeError(txt or f"sync exited {rc}")
     m = re.search(r"(?m)^\{", txt)
     if m:
         return json.loads(txt[m.start():])
     return {"status": "ok"}
+
+
+_SYNC_STATUS_LOCK = threading.Lock()
+_SYNC_JOB: dict[str, Any] = {
+    "job_id": "",
+    "status": "idle",
+    "progress": {"done": 0, "total": 0, "stage": ""},
+    "summary": None,
+    "error": None,
+}
+
+
+def _get_sync_status_snapshot() -> dict[str, Any]:
+    with _SYNC_STATUS_LOCK:
+        return {
+            "job_id": _SYNC_JOB["job_id"],
+            "status": _SYNC_JOB["status"],
+            "progress": dict(_SYNC_JOB["progress"]),
+            "summary": _SYNC_JOB["summary"],
+            "error": _SYNC_JOB["error"],
+        }
+
+
+def _call_sync_with_optional_progress(progress_cb: Any) -> dict[str, Any]:
+    sig = inspect.signature(run_sync_script)
+    if "progress_cb" in sig.parameters or any(
+        p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
+    ):
+        return run_sync_script(incremental=True, progress_cb=progress_cb)
+    return run_sync_script(incremental=True)
 
 
 class ApiHandler(BaseHTTPRequestHandler):
@@ -810,7 +1046,11 @@ class ApiHandler(BaseHTTPRequestHandler):
             parsed = urllib.parse.urlsplit(self.path)
             req_path = parsed.path
             if req_path == "/api/health":
-                self._send_json(200, {"ok": True, "features": ["upload", "sync", "sync_latest", "delete_planned", "update_activity", "track_telemetry"]})
+                self._send_json(200, {"ok": True, "features": ["upload", "sync", "sync_status", "sync_latest", "delete_planned", "update_activity", "track_telemetry"]})
+                return
+            if req_path == "/api/sync-status":
+                snap = _get_sync_status_snapshot()
+                self._send_json(200, {"ok": True, **snap})
                 return
             if req_path == "/api/track-telemetry":
                 qs = urllib.parse.parse_qs(parsed.query)
@@ -930,68 +1170,84 @@ class ApiHandler(BaseHTTPRequestHandler):
         route_name = custom_name or parsed_name or Path(filename).stem
         km = round(sum(hav((pts[i][0], pts[i][1]), (pts[i + 1][0], pts[i + 1][1])) for i in range(len(pts) - 1)) / 1000.0, 2)
         gpx_bytes = to_gpx_bytes(route_name, pts)
+        target_digest = hashlib.sha256(gpx_bytes).digest()
 
         with acquire_sync_lock():
             garmin_cid = None
             garmin_err = None
+            garmin_err_code = None
+            warning_msg = None
             if sync_garmin:
-                if not has_garmin_tokenstore():
-                    garmin_err = "Garmin nije povezan"
+                dup_cid = _find_duplicate_course_id(target_digest)
+                if dup_cid:
+                    garmin_cid = dup_cid
+                    warning_msg = f"Identična ruta već postoji na Garmin Connectu (Course #{dup_cid})."
+                elif not has_garmin_tokenstore():
+                    garmin_err_code = "not_connected"
+                    garmin_err = "Garmin nije povezan (pokreni --login)"
                 else:
                     try:
                         garmin_cid = push_to_garmin_connect(route_name, gpx_bytes, pts, act_type)
+                    except GarminPushError as exc:
+                        print(f"[api] Garmin upload greška ({exc.code}): {exc}", file=sys.stderr, flush=True)
+                        garmin_err_code = exc.code
+                        garmin_err = str(exc)
                     except Exception as exc:
-                        print(f"[api] Garmin upload greška: {exc}", file=sys.stderr, flush=True)
-                        garmin_err = "Sinkronizacija s Garmin Connectom nije uspjela"
+                        st, detail = _extract_http_error_summary(exc)
+                        print(f"[api] Garmin upload greška (status={st}): {detail}", file=sys.stderr, flush=True)
+                        if st is not None and 400 <= st < 500:
+                            garmin_err_code = "rejected_400"
+                            garmin_err = f"Garmin je odbio rutu (HTTP {st})"
+                        else:
+                            garmin_err_code = "network_error"
+                            garmin_err = "Garmin nedostupan / mrežna greška"
 
             created_gpx: Path | None = None
             meta_file = PLANNED_DIR / "meta.json"
             prev_meta_bytes: bytes | None = None
             had_meta_file = False
-            if not garmin_cid:
-                PLANNED_DIR.mkdir(parents=True, exist_ok=True)
-                base_stem = safe_stem(route_name)
-                target_digest = hashlib.sha256(gpx_bytes).digest()
-                reused_stem = None
-                candidates = [PLANNED_DIR / f"{base_stem}.gpx", *sorted(PLANNED_DIR.glob(f"{base_stem}_*.gpx"))]
-                for cand in candidates:
-                    if cand.is_file() and hashlib.sha256(cand.read_bytes()).digest() == target_digest:
-                        reused_stem = cand.stem
-                        break
-                if reused_stem:
-                    stem = reused_stem
-                else:
-                    stem = base_stem
-                    suffix = 2
-                    while (PLANNED_DIR / f"{stem}.gpx").exists():
-                        stem = f"{base_stem}_{suffix}"
-                        suffix += 1
-                    had_meta_file = meta_file.exists()
-                    if had_meta_file:
-                        prev_meta_bytes = meta_file.read_bytes()
-                    created_gpx = PLANNED_DIR / f"{stem}.gpx"
-                    _atomic_write_bytes(created_gpx, gpx_bytes)
-                    meta = json.loads(prev_meta_bytes.decode("utf-8")) if prev_meta_bytes is not None else {}
-                    meta[stem] = {"n": route_name, "src": "Upload / Planirano"}
-                    _atomic_write_text(meta_file, json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
-                new_id = f"plan_{stem}"
-            else:
-                new_id = f"course_{garmin_cid}"
-
+            summary: dict[str, Any] | None = None
             try:
+                if not garmin_cid:
+                    PLANNED_DIR.mkdir(parents=True, exist_ok=True)
+                    base_stem = safe_stem(route_name)
+                    reused_stem = None
+                    candidates = [PLANNED_DIR / f"{base_stem}.gpx", *sorted(PLANNED_DIR.glob(f"{base_stem}_*.gpx"))]
+                    for cand in candidates:
+                        if cand.is_file() and hashlib.sha256(cand.read_bytes()).digest() == target_digest:
+                            reused_stem = cand.stem
+                            break
+                    if reused_stem:
+                        stem = reused_stem
+                    else:
+                        stem = base_stem
+                        suffix = 2
+                        while (PLANNED_DIR / f"{stem}.gpx").exists():
+                            stem = f"{base_stem}_{suffix}"
+                            suffix += 1
+                        had_meta_file = meta_file.exists()
+                        if had_meta_file:
+                            prev_meta_bytes = meta_file.read_bytes()
+                        created_gpx = PLANNED_DIR / f"{stem}.gpx"
+                        _atomic_write_bytes(created_gpx, gpx_bytes)
+                        meta = json.loads(prev_meta_bytes.decode("utf-8")) if prev_meta_bytes is not None else {}
+                        meta[stem] = {"n": route_name, "src": "Upload / Planirano"}
+                        _atomic_write_text(meta_file, json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
+                    new_id = f"plan_{stem}"
+                else:
+                    new_id = f"course_{garmin_cid}"
+
                 summary = run_sync_script(planned_only=True)
             except Exception as exc:
-                if created_gpx is not None:
-                    created_gpx.unlink(missing_ok=True)
-                    if prev_meta_bytes is not None:
-                        _atomic_write_bytes(meta_file, prev_meta_bytes)
-                    elif not had_meta_file:
-                        meta_file.unlink(missing_ok=True)
-                print(f"[api] Sync nakon uploada greška: {exc}", file=sys.stderr, flush=True)
-                self._send_json(500, {"ok": False, "error": "Regeneracija karte nije uspjela; prijenos je poništen"})
-                return
+                print(f"[api] Upload/sync greška: {exc}", file=sys.stderr, flush=True)
+                if garmin_cid:
+                    warning_msg = f"Spremljeno na Garmin (Course #{garmin_cid}), regeneracija karte nije uspjela, pokreni Sync"
+                else:
+                    _rollback_planned_write(created_gpx, meta_file, prev_meta_bytes, had_meta_file)
+                    self._send_json(500, {"ok": False, "error": "Regeneracija karte nije uspjela; prijenos je poništen"})
+                    return
 
-        self._send_json(200, {
+        payload_out: dict[str, Any] = {
             "ok": True,
             "id": new_id,
             "name": route_name,
@@ -1000,8 +1256,12 @@ class ApiHandler(BaseHTTPRequestHandler):
             "garmin_synced": bool(garmin_cid),
             "garmin_course_id": garmin_cid,
             "garmin_error": garmin_err,
+            "garmin_error_code": garmin_err_code,
             "summary": summary,
-        })
+        }
+        if warning_msg:
+            payload_out["warning"] = warning_msg
+        self._send_json(200, payload_out)
 
     def _sync_without_garmin(self) -> None:
         summary: dict[str, Any] = {"total": 0, "planned_count": 0}
@@ -1011,6 +1271,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                     summary = run_sync_script(planned_only=True)
                 except Exception as exc:
                     print(f"[api] Lokalni sync bez Garmina greška: {exc}", file=sys.stderr, flush=True)
+                    self._send_json(500, {
+                        "ok": False,
+                        "garmin": "not_connected",
+                        "error": "Lokalna regeneracija karte nije uspjela",
+                    })
+                    return
         self._send_json(200, {
             "ok": True,
             "garmin": "not_connected",
@@ -1022,14 +1288,47 @@ class ApiHandler(BaseHTTPRequestHandler):
         if not has_garmin_tokenstore():
             self._sync_without_garmin()
             return
-        with acquire_sync_lock():
+        with _SYNC_STATUS_LOCK:
+            if _SYNC_JOB["status"] == "running" and _SYNC_JOB["job_id"]:
+                self._send_json(202, {
+                    "ok": True,
+                    "job_id": _SYNC_JOB["job_id"],
+                    "status": "running",
+                })
+                return
+            job_id = secrets.token_hex(8)
+            _SYNC_JOB.update({
+                "job_id": job_id,
+                "status": "running",
+                "progress": {"done": 0, "total": 0, "stage": "Pokretanje sinkronizacije..."},
+                "summary": None,
+                "error": None,
+            })
+
+        def _update_progress(prog: dict[str, Any]) -> None:
+            with _SYNC_STATUS_LOCK:
+                if _SYNC_JOB["job_id"] == job_id and _SYNC_JOB["status"] == "running":
+                    _SYNC_JOB["progress"] = prog
+
+        def _worker() -> None:
             try:
-                summary = run_sync_script(incremental=True)
+                with acquire_sync_lock():
+                    summary = _call_sync_with_optional_progress(_update_progress)
+                with _SYNC_STATUS_LOCK:
+                    if _SYNC_JOB["job_id"] == job_id:
+                        _SYNC_JOB["status"] = "done"
+                        _SYNC_JOB["summary"] = summary
+                        _SYNC_JOB["error"] = None
             except Exception as exc:
                 print(f"[api] Garmin sync greška: {exc}", file=sys.stderr, flush=True)
-                self._send_json(500, {"ok": False, "error": "Sinkronizacija nije uspjela"})
-                return
-        self._send_json(200, {"ok": True, "summary": summary})
+                err_msg = str(exc) if "Sync traje predugo" in str(exc) else "Sinkronizacija nije uspjela"
+                with _SYNC_STATUS_LOCK:
+                    if _SYNC_JOB["job_id"] == job_id:
+                        _SYNC_JOB["status"] = "error"
+                        _SYNC_JOB["error"] = err_msg
+
+        threading.Thread(target=_worker, daemon=True).start()
+        self._send_json(202, {"ok": True, "job_id": job_id, "status": "running"})
 
     def _handle_sync_latest(self) -> None:
         if not has_garmin_tokenstore():

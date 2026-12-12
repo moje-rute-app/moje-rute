@@ -15,6 +15,8 @@ WorkingDirectory=/opt/garmin-map
 StateDirectory=garmin-map
 StateDirectoryMode=0750
 Environment=MOJE_RUTE_BASE_DIR=/var/lib/garmin-map
+Environment=MOJE_RUTE_PYTHON=/opt/garmin-map/.venv/bin/python
+Environment=MOJE_RUTE_SYNC_SCRIPT=/opt/garmin-map/sync_garmin_map.py
 EnvironmentFile=-/opt/garmin-map/.env
 ExecStart=/opt/garmin-map/.venv/bin/python /opt/garmin-map/api_server.py --base-dir /var/lib/garmin-map
 Restart=on-failure

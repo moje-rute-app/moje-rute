@@ -485,4 +485,48 @@ test("UI prepoznaje garmin: not_connected i prikazuje poruku umjesto 0 aktivnost
   assert.ok(script.includes('res.garmin === "not_connected"'), "Nedostaje provjera res.garmin === not_connected u UI");
 });
 
+test("UI podrzava asinkroni Garmin sync (202 + /api/sync-status)", () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("/api/sync-status"), "Nedostaje polling na /api/sync-status");
+  assert.ok(script.includes("resp.status === 202"), "Nedostaje obrada HTTP 202 u syncGarminBtn");
+});
+
+test("upload UI s garmin_error ne koristi zelenu boju i ne pokrece auto-close", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("function presentServerUploadOutcome(");
+  const i1 = script.indexOf("let uploadAutoCloseTimer = null;", i0);
+  assert.ok(i0 !== -1 && i1 !== -1, "Nedostaje presentServerUploadOutcome helper");
+
+  const toastCalls = [];
+  const statusEl = { style: { color: "" }, textContent: "" };
+  const ctx = {
+    showSyncToast: (msg, variant, dur) => toastCalls.push({ msg, variant, dur }),
+    String,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+
+  const resWarn = { id: "plan_a", km: 3.4, garmin_synced: false, garmin_error: "Garmin je odbio rutu (HTTP 400)" };
+  const outWarn = ctx.presentServerUploadOutcome(resWarn, true, statusEl);
+  assert.equal(outWarn.shouldAutoClose, false);
+  assert.notEqual(statusEl.style.color, "var(--m-dist)");
+  assert.ok(toastCalls.length === 1 && toastCalls[0].dur >= 6000);
+
+  const resOk = { id: "plan_b", km: 3.4, garmin_synced: true, garmin_course_id: "42" };
+  const outOk = ctx.presentServerUploadOutcome(resOk, true, statusEl);
+  assert.equal(outOk.shouldAutoClose, true);
+  assert.equal(statusEl.style.color, "var(--m-dist)");
+});
+
+test("setUploadFiles ne popunjava uploadNameInput imenom datoteke kako bi backend koristio <name>", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("function setUploadFiles(");
+  const i1 = script.indexOf('document.getElementById("openUploadBtn").onclick', i0);
+  assert.ok(i0 !== -1 && i1 !== -1, "Nedostaje setUploadFiles");
+  assert.ok(!script.slice(i0, i1).includes('uploadNameInput").value ='), "setUploadFiles ne smije prepisivati uploadNameInput.value imenom datoteke");
+});
+
+
+
+
 
