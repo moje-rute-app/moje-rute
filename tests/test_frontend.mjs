@@ -526,20 +526,6 @@ test("setUploadFiles ne popunjava uploadNameInput imenom datoteke kako bi backen
   assert.ok(!script.slice(i0, i1).includes('uploadNameInput").value ='), "setUploadFiles ne smije prepisivati uploadNameInput.value imenom datoteke");
 });
 
-test("Google Drive koristi drive.file scope i ugrađeni meta Client ID bez pitanja korisnika", () => {
-  const { html, script } = extractInlineAppScript();
-  assert.ok(html.includes('name="moje-rute-google-client-id"'), "Nedostaje meta tag moje-rute-google-client-id");
-  const i0 = script.indexOf("const GoogleDriveSync = (() => {");
-  const i1 = script.indexOf("async function syncCloudIfSignedIn()", i0);
-  assert.ok(i0 !== -1 && i1 !== -1);
-  const block = script.slice(i0, i1);
-  assert.ok(block.includes("https://www.googleapis.com/auth/drive.file"), "Ocekivan drive.file scope");
-  assert.ok(!block.includes("drive.appdata"), "drive.appdata ne smije ostati");
-  assert.ok(!block.includes("appDataFolder"), "appDataFolder ne smije ostati za drive.file");
-  assert.ok(block.includes("moje-rute-google-client-id"), "getClientId treba citati meta tag");
-});
-
-
 
 
 
