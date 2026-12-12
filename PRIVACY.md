@@ -10,6 +10,7 @@
 - **Postavke u pregledniku:** oprema, pragovi pulsa (`HRmax`/`HRrest`), zadnji viewport i opcijski API token spremaju se lokalno u `localStorage` / `sessionStorage`, a offline pločice u `Cache API` (`moje-rute-tiles-v1`).
 
 ## Vanjski servisi koji se pozivaju izravno iz preglednika
+- **Cloudflare Web Analytics (samo javni GitHub Pages portal):** anonimno mjerenje broja posjeta bez kolačića (*cookie-less*), bez praćenja korisnika između stranica i bez prikupljanja osobnih podataka ili GPS tragova (`static.cloudflareinsights.com` / `cloudflareinsights.com`). Na *self-hosted* instalacijama ova opcija nije aktivna.
 - **Google OAuth & Drive (`appDataFolder`, samo ako uključite Cloud Sync):** `accounts.google.com`, `oauth2.googleapis.com` i `www.googleapis.com` koriste se isključivo za prijavu i pohranu rute u vašu privatnu aplikacijsku mapu.
 - **Kartografske pločice i javni slojevi:** Google Maps, Esri, OpenTopoMap, CyclOSM (`tile-cyclosm.openstreetmap.fr`), Waymarked Trails i OpenStreetMap javni GPS tragovi (`gps-*.tile.openstreetmap.org`) primaju standardne HTTP zahtjeve za pločice unutar trenutnog prikaza.
 - **Visine i reljef (3D Kocka / Flyover / DEM):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).

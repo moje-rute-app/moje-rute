@@ -33,6 +33,7 @@ Kada aplikaciju koristiš u **Demo / GitHub Pages načinu**:
 
 ## 3. Koje se vanjske usluge pozivaju iz preglednika
 
+* **Cloudflare Web Analytics (samo na javnom GitHub Pages portalu):** agregirani broj posjeta stranicama bez kolačića i bez osobnih ili GPS podataka. Self-hosted instalacije ne pozivaju Cloudflare.
 * **Kartografske pločice i javni slojevi:** Google Maps, Esri, OpenTopoMap, CyclOSM, Waymarked Trails i OpenStreetMap javni GPS tragovi primaju isključivo HTTP zahtjeve za pločice vidljivog dijela karte.
 * **Visinski podaci (3D Kocka / Flyover):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).
 * **Analiza podloge i zanimljivosti (isključivo na klik korisnika):** Overpass API, Nominatim i Wikipedia GeoSearch primaju uzorkovane koordinate odabrane rute tek kad klikneš **Podloga (OSM)** ili **Otkrij mjesta**.
