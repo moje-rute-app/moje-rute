@@ -4,9 +4,12 @@ import base64
 import io
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -766,7 +769,8 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertTrue(res["ok"])
         self.assertFalse(res["garmin_synced"])
-        self.assertEqual(res["garmin_error"], "Garmin nije povezan")
+        self.assertEqual(res["garmin_error_code"], "not_connected")
+        self.assertEqual(res["garmin_error"], "Garmin nije povezan (pokreni --login)")
 
     def test_sync_garmin_without_tokenstore_returns_not_connected(self) -> None:
         with mock.patch.object(api_server, "run_sync_script", return_value={"total": 0, "planned_count": 0}) as mocked:
@@ -818,6 +822,343 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(code_dup, 200)
         self.assertEqual(res_dup["id"], "plan_Test_Rollback")
         self.assertFalse((api_server.PLANNED_DIR / "Test_Rollback_2.gpx").exists())
+
+    def test_preflight_script_fails_on_missing_htpasswd_env_and_data_dirs(self) -> None:
+        script_path = ROOT / "deploy" / "preflight.sh"
+        self.assertTrue(script_path.is_file(), "Nedostaje deploy/preflight.sh")
+        self.assertGreater(script_path.stat().st_size, 100, "deploy/preflight.sh ne smije biti prazan")
+        if (ROOT / ".git").exists():
+            idx = subprocess.run(["git", "ls-files", "-s", "deploy/preflight.sh"], cwd=ROOT, capture_output=True, text=True, check=True)
+            self.assertIn("100755", idx.stdout, f"deploy/preflight.sh mora imati exec bit 100755: {idx.stdout}")
+        bash_bin = shutil.which("bash") or (
+            r"C:\Program Files\Git\bin\bash.exe" if Path(r"C:\Program Files\Git\bin\bash.exe").exists() else None
+        )
+        self.assertIsNotNone(bash_bin, "Potreban je bash za provjeru deploy/preflight.sh")
+        syntax = subprocess.run([bash_bin, "-n", str(script_path)], capture_output=True, text=True)
+        self.assertEqual(syntax.returncode, 0, syntax.stderr)
+        with tempfile.TemporaryDirectory() as td:
+            env = dict(os.environ, MOJE_RUTE_PREFLIGHT_DIR=Path(td).as_posix())
+            proc = subprocess.run([bash_bin, str(script_path)], cwd=td, env=env, capture_output=True, text=True)
+            out = (proc.stdout or "") + "\n" + (proc.stderr or "")
+            self.assertNotEqual(proc.returncode, 0, "preflight.sh mora pasti u praznoj mapi")
+            self.assertIn(".htpasswd", out)
+            self.assertIn("MOJE_RUTE_API_TOKEN", out)
+            self.assertIn("data/www", out)
+
+    def test_async_sync_garmin_returns_202_and_status_transitions_to_done(self) -> None:
+        tok_dir = self.base / ".garminconnect"
+        tok_dir.mkdir(parents=True, exist_ok=True)
+        (tok_dir / "oauth1_token.json").write_text("{}", encoding="utf-8")
+
+        gate = threading.Event()
+        fake_sum = {"total": 12, "planned_count": 2}
+
+        def slow_sync(**_kwargs):
+            gate.wait(timeout=2.0)
+            return fake_sum
+
+        with mock.patch.object(api_server, "run_sync_script", side_effect=slow_sync):
+            code, res = self._req("POST", "/api/sync-garmin", {})
+            self.assertEqual(code, 202)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["status"], "running")
+            self.assertTrue(res.get("job_id"))
+
+            code_s1, st1 = self._req("GET", f"/api/sync-status?job_id={res['job_id']}")
+            self.assertEqual(code_s1, 200)
+            self.assertEqual(st1["status"], "running")
+
+            gate.set()
+            st2 = {}
+            for _ in range(40):
+                _, st2 = self._req("GET", f"/api/sync-status?job_id={res['job_id']}")
+                if st2.get("status") != "running":
+                    break
+                time.sleep(0.05)
+            self.assertEqual(st2.get("status"), "done")
+            self.assertEqual(st2.get("summary"), fake_sum)
+
+    def test_run_sync_script_timeout_has_cli_hint(self) -> None:
+        with mock.patch.object(api_server.subprocess, "Popen") as mock_popen:
+            proc = mock_popen.return_value
+            proc.stdout = io.StringIO("")
+            proc.stderr = io.StringIO("")
+            proc.wait.side_effect = api_server.subprocess.TimeoutExpired(cmd="sync", timeout=900)
+            proc.kill = mock.Mock()
+            with self.assertRaises(RuntimeError) as ctx:
+                api_server.run_sync_script(incremental=True)
+        msg = str(ctx.exception)
+        self.assertIn("Sync traje predugo", msg)
+        self.assertIn("docker compose run", msg)
+        self.assertIn("sync_garmin_map.py", msg)
+
+    def test_incremental_skips_nonempty_gpx_and_redownloads_zero_byte(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            cat_dir = base / "archive_catalog"
+            gpx_dir = base / "archive_gpx"
+            cat_dir.mkdir(parents=True)
+            gpx_dir.mkdir(parents=True)
+            (base / ".garminconnect").mkdir()
+            (base / ".garminconnect" / "oauth1_token.json").write_text("{}", encoding="utf-8")
+
+            api_cat = {
+                "101": {"id": "101", "c": "bike_commute", "d": "2026-12-01", "t": "08:00", "n": "Postojeća", "ty": "cycling", "km": 10.0, "dur": 1800, "ele": 100, "hr": 130, "maxhr": 160, "cal": 300},
+                "102": {"id": "102", "c": "bike_commute", "d": "2026-12-02", "t": "08:00", "n": "Prazna", "ty": "cycling", "km": 10.0, "dur": 1800, "ele": 100, "hr": 130, "maxhr": 160, "cal": 300},
+            }
+            (cat_dir / "api_catalog.json").write_text(json.dumps(api_cat), encoding="utf-8")
+            good_gpx = '<?xml version="1.0"?><gpx version="1.1"><trk><trkseg><trkpt lat="45.8" lon="15.9"/><trkpt lat="45.81" lon="15.91"/></trkseg></trk></gpx>'
+            (gpx_dir / "activity_101.gpx").write_text(good_gpx, encoding="utf-8")
+            (gpx_dir / "activity_102.gpx").write_bytes(b"")
+
+            downloaded_ids: list[str] = []
+
+            def fake_dl(_client, aid, out_path, _nogps):
+                downloaded_ids.append(aid)
+                out_path.write_text(good_gpx, encoding="utf-8")
+                return aid, "downloaded"
+
+            ns = sync_garmin_map.argparse.Namespace(
+                skip_download=False,
+                since="",
+                workers=1,
+                no_osrm=True,
+                no_dem=True,
+                no_weather=True,
+            )
+            fake_client = mock.MagicMock()
+            with mock.patch.object(sync_garmin_map, "Garmin", return_value=fake_client), \
+                 mock.patch.object(sync_garmin_map, "fetch_api_catalog", return_value=api_cat), \
+                 mock.patch.object(sync_garmin_map, "fetch_api_gear", return_value=[]), \
+                 mock.patch.object(sync_garmin_map, "download_one_gpx", side_effect=fake_dl):
+                sync_garmin_map.build_completed_data(ns, base, cat_dir, gpx_dir, base / ".garminconnect", {})
+            self.assertEqual(downloaded_ids, ["102"])
+
+    def test_push_to_garmin_connect_strips_none_and_fills_required_course_fields(self) -> None:
+        tok_dir = self.base / ".garminconnect"
+        tok_dir.mkdir(parents=True, exist_ok=True)
+        (tok_dir / "oauth1_token.json").write_text("{}", encoding="utf-8")
+
+        pts = [(45.0, 15.0, 100.0), (45.01, 15.01, 160.0)]
+        gpx_bytes = api_server.to_gpx_bytes("Sintetički Course", pts)
+        imported = {
+            "courseId": None,
+            "courseName": None,
+            "rulePK": None,
+            "distanceMeter": None,
+            "elevationGainMeter": None,
+            "elevationLossMeter": None,
+            "description": None,
+            "startPoint": None,
+            "boundingBox": None,
+            "coordinateSystem": None,
+            "sourceTypeId": None,
+            "geoPoints": [
+                {"latitude": 45.0, "longitude": 15.0, "elevation": 100.0, "distance": 0.0, "timestamp": None},
+                {"latitude": 45.01, "longitude": 15.01, "elevation": 160.0, "distance": 1358.4, "timestamp": None},
+            ],
+        }
+        fake_client = mock.MagicMock()
+        fake_client.import_course.return_value = imported
+        fake_client.create_course.return_value = {"courseId": "987654"}
+        fake_client.get_courses.return_value = []
+
+        with mock.patch.object(api_server, "Garmin", return_value=fake_client):
+            cid = api_server.push_to_garmin_connect("Sintetički Course", gpx_bytes, pts, "mountain_biking")
+
+        self.assertEqual(cid, "987654")
+        sent = fake_client.create_course.call_args[0][0]
+        self.assertFalse(any(v is None for v in sent.values()), f"Payload ne smije imati None polja: {sent}")
+        self.assertFalse(any(v is None for pt in sent["geoPoints"] for v in pt.values()))
+        self.assertEqual(sent["courseName"], "Sintetički Course")
+        self.assertEqual(sent["rulePK"], 2)
+        self.assertEqual(sent["activityTypePk"], api_server.ACTIVITY_TYPE_PKS["mountain_biking"])
+        self.assertAlmostEqual(sent["distanceMeter"], 1358.4, places=1)
+        self.assertEqual(sent["coordinateSystem"], "WGS84")
+        self.assertIn("sourceTypeId", sent)
+        self.assertIn("startPoint", sent)
+        self.assertIn("boundingBox", sent)
+
+    def test_push_to_garmin_connect_logs_http_400_and_uses_fallback(self) -> None:
+        tok_dir = self.base / ".garminconnect"
+        tok_dir.mkdir(parents=True, exist_ok=True)
+        (tok_dir / "oauth1_token.json").write_text("{}", encoding="utf-8")
+
+        pts = [(45.0, 15.0, 100.0), (45.01, 15.01, 160.0)]
+        gpx_bytes = api_server.to_gpx_bytes("Fallback Course", pts)
+        err_resp = mock.Mock(status_code=400, text='{"message":"Invalid course payload","geoPoints":[1,2,3]}')
+        http_err = RuntimeError("API Error 400")
+        http_err.response = err_resp
+
+        fake_client = mock.MagicMock()
+        fake_client.import_course.return_value = {
+            "geoPoints": [{"latitude": 45.0, "longitude": 15.0, "elevation": 100.0, "distance": 0.0}],
+        }
+        fake_client.create_course.side_effect = [http_err, {"courseId": "555111"}]
+        fake_client.get_courses.return_value = []
+
+        stderr_buf = io.StringIO()
+        with mock.patch.object(api_server, "Garmin", return_value=fake_client), \
+             mock.patch.object(sys, "stderr", stderr_buf):
+            cid = api_server.push_to_garmin_connect("Fallback Course", gpx_bytes, pts, "mountain_biking")
+
+        self.assertEqual(cid, "555111")
+        self.assertEqual(fake_client.create_course.call_count, 2)
+        log_out = stderr_buf.getvalue()
+        self.assertIn("400", log_out)
+        self.assertIn("Invalid course payload", log_out)
+        self.assertNotIn("[1,2,3]", log_out)
+
+    def test_upload_garmin_error_codes_distinguish_400_network_and_not_connected(self) -> None:
+        gpx = """<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>Kodovi Gresaka</name><trkseg>
+    <trkpt lat="45.0" lon="15.0"><ele>100</ele></trkpt>
+    <trkpt lat="45.01" lon="15.01"><ele>120</ele></trkpt>
+  </trkseg></trk>
+</gpx>"""
+        with mock.patch.object(api_server, "run_sync_script", return_value={"planned_count": 1}):
+            code0, res0 = self._req(
+                "POST",
+                "/api/upload-planned",
+                {"filename": "err0.gpx", "data_b64": encode_b64(gpx), "sync_garmin": True},
+            )
+            self.assertEqual(code0, 200)
+            self.assertEqual(res0.get("garmin_error_code"), "not_connected")
+            self.assertIn("pokreni --login", res0.get("garmin_error", ""))
+
+            tok_dir = self.base / ".garminconnect"
+            tok_dir.mkdir(parents=True, exist_ok=True)
+            (tok_dir / "oauth1_token.json").write_text("{}", encoding="utf-8")
+
+            with mock.patch.object(api_server, "push_to_garmin_connect", side_effect=api_server.GarminPushError("rejected_400", "Garmin je odbio rutu (HTTP 400)")):
+                code4, res4 = self._req(
+                    "POST",
+                    "/api/upload-planned",
+                    {"filename": "err4.gpx", "data_b64": encode_b64(gpx), "sync_garmin": True},
+                )
+            self.assertEqual(code4, 200)
+            self.assertEqual(res4.get("garmin_error_code"), "rejected_400")
+            self.assertIn("HTTP 400", res4.get("garmin_error", ""))
+
+            with mock.patch.object(api_server, "push_to_garmin_connect", side_effect=ConnectionError("DNS fail")):
+                code5, res5 = self._req(
+                    "POST",
+                    "/api/upload-planned",
+                    {"filename": "err5.gpx", "data_b64": encode_b64(gpx), "sync_garmin": True},
+                )
+            self.assertEqual(code5, 200)
+            self.assertEqual(res5.get("garmin_error_code"), "network_error")
+            self.assertIn("nedostupan", res5.get("garmin_error", ""))
+
+    def test_upload_garmin_succeeds_even_when_sync_fails_and_dedups_courses_gpx(self) -> None:
+        tok_dir = self.base / ".garminconnect"
+        tok_dir.mkdir(parents=True, exist_ok=True)
+        (tok_dir / "oauth1_token.json").write_text("{}", encoding="utf-8")
+
+        gpx = """<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>Garmin Course Rollback Test</name><trkseg>
+    <trkpt lat="45.0" lon="15.0"><ele>100</ele></trkpt>
+    <trkpt lat="45.01" lon="15.01"><ele>140</ele></trkpt>
+  </trkseg></trk>
+</gpx>"""
+        pts = [(45.0, 15.0, 100.0), (45.01, 15.01, 140.0)]
+        canonical = api_server.to_gpx_bytes("Garmin Course Rollback Test", pts)
+
+        def fake_push(*_args, **_kwargs):
+            api_server.COURSES_DIR.mkdir(parents=True, exist_ok=True)
+            (api_server.COURSES_DIR / "course_777888.gpx").write_bytes(canonical)
+            return "777888"
+
+        # 1) Push uspije, ali regeneracija karte padne -> 200 ok:true, garmin_synced:true, warning
+        with mock.patch.object(api_server, "push_to_garmin_connect", side_effect=fake_push), \
+             mock.patch.object(api_server, "run_sync_script", side_effect=RuntimeError("boom")):
+            code, res = self._req(
+                "POST",
+                "/api/upload-planned",
+                {"filename": "c1.gpx", "data_b64": encode_b64(gpx), "sync_garmin": True},
+            )
+        self.assertEqual(code, 200)
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["garmin_synced"])
+        self.assertEqual(res["garmin_course_id"], "777888")
+        self.assertIn("Course #777888", res.get("warning", ""))
+        self.assertTrue((api_server.COURSES_DIR / "course_777888.gpx").exists())
+
+        # 2) Ponovljen upload istog GPX-a -> SHA dedup na courses_gpx/ bez novog pusha
+        with mock.patch.object(api_server, "push_to_garmin_connect") as mocked_push, \
+             mock.patch.object(api_server, "run_sync_script", return_value={"planned_count": 1}):
+            code2, res2 = self._req(
+                "POST",
+                "/api/upload-planned",
+                {"filename": "c1.gpx", "data_b64": encode_b64(gpx), "sync_garmin": True},
+            )
+        mocked_push.assert_not_called()
+        self.assertEqual(code2, 200)
+        self.assertTrue(res2["garmin_synced"])
+        self.assertEqual(res2["garmin_course_id"], "777888")
+
+    def test_configure_paths_ignores_untrusted_code_inside_base_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            untrusted = Path(td)
+            (untrusted / "sync_garmin_map.py").write_text("print('pwned')\n", encoding="utf-8")
+            (untrusted / ".venv" / "bin").mkdir(parents=True)
+            (untrusted / ".venv" / "Scripts").mkdir(parents=True)
+            (untrusted / ".venv" / "bin" / "python").write_text("x", encoding="utf-8")
+            (untrusted / ".venv" / "Scripts" / "python.exe").write_text("x", encoding="utf-8")
+            try:
+                api_server.configure_paths(untrusted)
+                self.assertEqual(api_server.SYNC_SCRIPT, Path(api_server.__file__).resolve().parent / "sync_garmin_map.py")
+                self.assertEqual(api_server.SYNC_PY, Path(sys.executable))
+            finally:
+                api_server.configure_paths(self.base)
+
+    def test_corrupt_meta_json_triggers_gpx_rollback(self) -> None:
+        api_server.PLANNED_DIR.mkdir(parents=True, exist_ok=True)
+        (api_server.PLANNED_DIR / "meta.json").write_text("{corrupt-json", encoding="utf-8")
+        gpx = """<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>Koruptirani Meta</name><trkseg>
+    <trkpt lat="45.0" lon="15.0"><ele>100</ele></trkpt>
+    <trkpt lat="45.01" lon="15.01"><ele>110</ele></trkpt>
+  </trkseg></trk>
+</gpx>"""
+        code, res = self._req(
+            "POST",
+            "/api/upload-planned",
+            {"filename": "meta_err.gpx", "data_b64": encode_b64(gpx), "sync_garmin": False},
+        )
+        self.assertEqual(code, 500)
+        self.assertFalse(res.get("ok"))
+        self.assertFalse((api_server.PLANNED_DIR / "Koruptirani_Meta.gpx").exists(), "Korumpirani meta.json ne smije ostaviti .gpx siroče")
+
+    def test_sync_without_garmin_reports_error_when_planned_only_fails(self) -> None:
+        api_server.PLANNED_DIR.mkdir(parents=True, exist_ok=True)
+        (api_server.PLANNED_DIR / "lokalna.gpx").write_text("<gpx/>", encoding="utf-8")
+        with mock.patch.object(api_server, "run_sync_script", side_effect=RuntimeError("boom")):
+            code, res = self._req("POST", "/api/sync-garmin", {})
+        self.assertNotEqual(code, 200)
+        self.assertFalse(res.get("ok"))
+        self.assertTrue(res.get("error") or res.get("warning"))
+
+    def test_upload_uses_internal_name_from_gpx_tcx_kml_when_custom_name_empty(self) -> None:
+        gpx = """<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>Meta GPX Naziv</name></metadata>
+  <trk><name>Unutarnji GPX Naziv</name><trkseg>
+    <trkpt lat="45.0" lon="15.0"><ele>100</ele></trkpt>
+    <trkpt lat="45.01" lon="15.01"><ele>110</ele></trkpt>
+  </trkseg></trk>
+</gpx>"""
+        with mock.patch.object(api_server, "run_sync_script", return_value={"planned_count": 1}):
+            code, res = self._req(
+                "POST",
+                "/api/upload-planned",
+                {"filename": "pogresno_ime_datoteke.gpx", "data_b64": encode_b64(gpx), "name": "", "sync_garmin": False},
+            )
+        self.assertEqual(code, 200)
+        self.assertEqual(res["name"], "Unutarnji GPX Naziv")
 
 
 if __name__ == "__main__":

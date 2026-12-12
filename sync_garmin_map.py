@@ -663,19 +663,37 @@ def build_description(act: dict[str, Any], pts: list[tuple[float, float]], eles:
     return " ".join(parts), is_loop
 
 
+def _find_existing_gpx(gpx_dir: Path, aid: str) -> Path | None:
+    """Vrati nepraznu GPX datoteku u archive_gpx/ ako već postoji (po activity_<id> ili <id>)."""
+    for cand in (gpx_dir / f"activity_{aid}.gpx", gpx_dir / f"{aid}.gpx"):
+        try:
+            if cand.is_file() and cand.stat().st_size > 0:
+                return cand
+        except OSError:
+            continue
+    return None
+
+
 def download_one_gpx(client: Garmin, aid: str, out_path: Path, nogps_path: Path) -> tuple[str, str]:
+    tmp_gpx = out_path.with_suffix(".gpx.tmp")
+    tmp_nogps = nogps_path.with_suffix(".nogps.tmp")
     for attempt in range(4):
         try:
             raw = client.download_activity(aid, dl_fmt=client.ActivityDownloadFormat.GPX)
             if not raw or (b"<trkpt" not in raw and b"<rtept" not in raw):
-                nogps_path.write_text("no_gps", encoding="utf-8")
+                tmp_nogps.write_text("no_gps", encoding="utf-8")
+                tmp_nogps.replace(nogps_path)
                 return aid, "no_gps"
-            out_path.write_bytes(raw)
+            tmp_gpx.write_bytes(raw)
+            tmp_gpx.replace(out_path)
             return aid, "downloaded"
         except Exception as exc:
+            tmp_gpx.unlink(missing_ok=True)
+            tmp_nogps.unlink(missing_ok=True)
             msg = str(exc).lower()
             if "404" in msg or "204" in msg:
-                nogps_path.write_text("no_gps", encoding="utf-8")
+                tmp_nogps.write_text("no_gps", encoding="utf-8")
+                tmp_nogps.replace(nogps_path)
                 return aid, "no_gps"
             if attempt < 3:
                 time.sleep(2.0 * (2 ** attempt))
@@ -899,12 +917,16 @@ def build_completed_data(
             archive_catalog_dir.mkdir(parents=True, exist_ok=True)
             api_cache_file.write_text(json.dumps(cached_api, ensure_ascii=False), encoding="utf-8")
 
-    # Pronađi što treba skinuti
+    # Pronađi što treba skinuti (preskoči već postojeće neprazne GPX-ove po activityId)
     to_download: list[str] = []
     for aid in sorted(catalog.keys(), key=lambda k: (catalog[k]["d"], catalog[k]["t"])):
         gpx_file = gpx_dir / f"activity_{aid}.gpx"
         nogps_file = gpx_dir / f"activity_{aid}.nogps"
-        if not gpx_file.exists() and not nogps_file.exists():
+        existing_gpx = _find_existing_gpx(gpx_dir, aid)
+        has_nogps = nogps_file.is_file() and nogps_file.stat().st_size > 0
+        if existing_gpx is None and not has_nogps:
+            if gpx_file.is_file() and gpx_file.stat().st_size == 0:
+                gpx_file.unlink(missing_ok=True)
             to_download.append(aid)
 
     dl_stats = {"downloaded": 0, "no_gps": 0, "errors": 0}
@@ -1030,8 +1052,8 @@ def build_completed_data(
             segs = all_segs
             eles = all_eles
         else:
-            gpx_file = gpx_dir / f"activity_{aid}.gpx"
-            if not gpx_file.exists():
+            gpx_file = _find_existing_gpx(gpx_dir, aid)
+            if gpx_file is None:
                 continue
             pts, raw_eles = parse_gpx(gpx_file)
             keep_n = KEEP_SEGMENTS.get(aid)

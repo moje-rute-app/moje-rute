@@ -23,6 +23,10 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Provjera deploy/preflight.sh (sadrzaj, exec bit, sintaksa)
+        run: |
+          test -s deploy/preflight.sh && test -x deploy/preflight.sh && bash -n deploy/preflight.sh
+
       - name: Python sintaksa i unit/integracijski testovi
         run: |
           python -m py_compile api_server.py sync_garmin_map.py

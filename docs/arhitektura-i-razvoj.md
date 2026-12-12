@@ -24,7 +24,27 @@ Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanill
 
 ## Sigurnosne mjere u kodu
 
-* **CSP i SRI:** stroga *Content-Security-Policy* meta oznaka bez `'unsafe-inline'` u `script-src` (JS je izdvojen u `www/app.js`), `unpkg.com` sužen na točne putanje (`leaflet@1.9.4/`, `maplibre-gl@4.7.1/`, `three@0.147.0/`), bez `cloudflareinsights.com` unutar same aplikacije (`/demo/` i *self-hosted* — Cloudflare Web Analytics beacon učitava se isključivo na landing stranici `/` i u `/docs/`), te `sha384` Subresource Integrity (SRI) za sve vanjske CDN resurse.
+* **CSP i SRI:** stroga *Content-Security-Policy* meta oznaka bez `'unsafe-inline'` u `script-src` (JS je izdvojen u `www/app.js`), `unpkg.com` sužen na točne putanje (`leaflet@1.9.4/`, `maplibre-gl@4.7.1/`, `three@0.147.0/`), bez `cloudflareinsights.com` unutar same aplikacije (`/demo/` i *self-hosted* — Cloudflare Web Analytics beacon svjesno se učitava isključivo na landing stranici `/` i u `/docs/`, uz preporuku budućeg izdvajanja `/demo/` na zasebnu poddomenu), te `sha384` Subresource Integrity (SRI) za sve vanjske CDN resurse.
+* **Asinkroni sync i slanje ruta na Garmin (`Course` payload):** `POST /api/sync-garmin` vraća `202 Accepted` s `job_id`, dok `GET /api/sync-status` vraća živi napredak (`running` / `done` / `error`). Kod slanja planirane rute (`push_to_garmin_connect`), iz `import_course()` odgovora uklanjaju se sva `None` polja i dopunjuju obavezna Garmin Connect polja:
+
+```json
+{
+  "courseName": "Sintetička ruta",
+  "activityTypePk": 5,
+  "rulePK": 2,
+  "distanceMeter": 1358.4,
+  "elevationGainMeter": 60.0,
+  "elevationLossMeter": 0.0,
+  "coordinateSystem": "WGS84",
+  "sourceTypeId": 3,
+  "startPoint": { "latitude": 45.0, "longitude": 15.0, "elevation": 100.0, "distance": 0.0 },
+  "boundingBox": {
+    "lowerLeft": { "latitude": 45.0, "longitude": 15.0 },
+    "upperRight": { "latitude": 45.01, "longitude": 15.01 }
+  },
+  "geoPoints": [{ "latitude": 45.0, "longitude": 15.0, "elevation": 100.0, "distance": 0.0 }]
+}
+```
 * **Fail-closed API, Host/Origin provjera & CSRF:** `api_server.py` zahtijeva `MOJE_RUTE_API_TOKEN` (`≥ 32` znaka, blokira zadane slabe stringove; `--insecure-no-auth` samo na `127.0.0.1`/`::1`), provjerava `Host` i `Origin` (`host:port`) protiv `MOJE_RUTE_ALLOWED_HOSTS` (DNS rebinding zaštita), ignorira `X-Forwarded-Host` bez `MOJE_RUTE_TRUSTED_PROXY=1` te provjerava `Sec-Fetch-Site`.
 * **Docker izolacija (`.dockerignore`):** kontejner radi kao neprivilegirani `10001:10001`, a `.dockerignore` sprječava ulazak osobnih podataka (`tracks_data.js`, `.garminconnect/`, `.env`, `routes.local.json`, `deploy/.htpasswd`) u image.
 * **XXE i Path Traversal zaštita:** blokiranje XML vanjskih entiteta (`DOCTYPE` / `ENTITY`), sigurno raspakiravanje `.kmz` / `.zip` arhiva s ograničenjem veličine i provjera putanja unutar dopuštenih direktorija.

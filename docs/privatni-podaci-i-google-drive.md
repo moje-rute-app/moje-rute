@@ -61,4 +61,4 @@ Kada aplikaciju koristiš u **Demo / GitHub Pages načinu**:
 ```
 
 * **Izolacija korisnika (Demo vs Self-Hosted):** u Demo načinu svaki korisnik u svom pregledniku (`IndexedDB`) i svom Google Drive `appDataFolder`-u vidi **isključivo svoje rute**. Nasuprot tome, Self-Hosted instalacija nema višekorisničku izolaciju baze — svi prijavljeni korisnici na istoj instanci dijele zajednički `tracks_data.js`.
-* **Dijeljeni origin na GitHub Pagesu:** ako samostalno hostaš na `<org>.github.io`, zapamti da svi Pages projekti iste organizacije dijele `IndexedDB`/`localStorage` — za produkcijsko samohostanje koristi vlastitu domenu ili jedan Pages repo po organizaciji.
+* **Dijeljeni origin na GitHub Pagesu:** ako samostalno hostaš na `<org>.github.io`, zapamti da svi Pages projekti iste organizacije dijele `IndexedDB`/`localStorage` — za produkcijsko samohostanje koristi vlastitu domenu ili jedan Pages repo po organizaciji. Na javnom portalu Cloudflare Web Analytics svjesno ostaje samo na landingu (`/`) i dokumentaciji (`/docs/`), nikad u `/demo/`, uz preporuku izdvajanja `/demo/` na zasebnu poddomenu/origin za potpunu izolaciju origina.

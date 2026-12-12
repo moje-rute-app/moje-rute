@@ -21,7 +21,7 @@
 - **Zanimljivosti i analiza podloge (na zahtjev korisnika):** Nominatim, Overpass API (`overpass.openstreetmap.fr`, `overpass-api.de`, `overpass.private.coffee`) i Wikipedia GeoSearch primaju uzorkovane koordinate rute tek klikom na pripadni gumb.
 
 ## Napomena za javni GitHub Pages demo
-- Ako koristiš javni demo na `https://moje-rute-app.github.io`, `IndexedDB` (`moje_rute_local_db`) i `localStorage` dijele origin organizacije — stoga unutar iste GitHub organizacije nije dopušteno objavljivati druge nepovezane Pages projekte (ili koristi vlastiti fork/domenu).
+- Ako koristiš javni demo na `https://moje-rute-app.github.io`, `IndexedDB` (`moje_rute_local_db`) i `localStorage` dijele origin organizacije — stoga unutar iste GitHub organizacije nije dopušteno objavljivati druge nepovezane Pages projekte (ili koristi vlastiti fork/domenu). Cloudflare Web Analytics beacon svjesno se učitava samo na landingu (`/`) i dokumentaciji (`/docs/`), nikad u `/demo/`, uz preporuku izdvajanja `/demo/` na zasebnu poddomenu/origin za potpunu izolaciju origina.
 
 ## Preporuka za javno samohostanje
 Ako izlažete vlastitu instancu na internetu, **obavezno** koristite HTTPS reverse proxy s autentifikacijom na **cijelom vhostu** (uključujući `/` i `tracks_data.js`, ne samo `/api/`), postavite snažan `MOJE_RUTE_API_TOKEN` (`>= 32` znaka) te `MOJE_RUTE_ALLOWED_HOSTS`.

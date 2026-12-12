@@ -33,15 +33,32 @@ htpasswd -B -c deploy/.htpasswd korisnik
 printf 'MOJE_RUTE_API_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
 chmod 600 .env
 
-# 5. Pokreni preflight provjeru i servise (sluša na http://127.0.0.1:8080 iza TLS reverse proxyja)
+# 5. OBAVEZNO pokreni preflight prije docker compose up (bez deploy/.htpasswd web kontejner pada, a api kreće):
 ./deploy/preflight.sh
 docker compose up --build -d
+# Ako si ranije pokrenuo compose bez .htpasswd ili s krivim dozvolama, očisti kontejnere prije novog starta:
+# docker compose down
 
-# 6. (Opcionalno) Jednokratna prijava na Garmin Connect (sprema tokene u data/.garminconnect)
+# 6. (Opcionalno) Jednokratna prijava na Garmin Connect i PRVI PUNI SYNC
+#    Prvi puni sync traje nekoliko minuta po stotinu aktivnosti (skidanje GPX-ova, OSRM i DEM);
+#    kasniji "Sync" i "Sync zadnje" iz UI-ja su brzi i rade asinkrono (POST /api/sync-garmin -> 202 + GET /api/sync-status).
 docker compose run --rm -it api python /app/sync_garmin_map.py --login --base-dir /data
+docker compose run --rm -T api python /app/sync_garmin_map.py --base-dir /data --incremental
 ```
 
 Aplikaciju otvori na `http://127.0.0.1:8080/` (ili preko svog TLS reverse proxyja poput Caddyja/Nginxa). Zbog `.env` datoteke sve naknadne naredbe (`docker compose logs`, `docker compose ps`, `docker compose down`) rade izravno u novoj ljusci bez ponovnog izvoza varijable. Ako preskočiš korak 6 (`--login`), aplikacija i dalje radi za upload i prikaz lokalnih planiranih ruta u `data/planned_gpx/`.
+
+!!! note "Napomena za `gid 101` na hostu, pristup s LAN-a / domene i promjenu porta"
+    * **`ls -l data/www` na hostu:** `gid 101` na Linux hostu često već pripada nekoj sistemskoj grupi (npr. `ssl-cert`, `_ssh` ili `systemd-journal`), pa `ls -l` ispisuje njezino ime. To je čista kozmetika prikaza na hostu i nije sigurnosni problem, jer pristup čitanju daje primarni `gid 101` (`nginx` workera) unutar kontejnera.
+    * **Pristup preko LAN IP-a ili domene:** `compose.yml` veže web samo na `127.0.0.1:8080`, a `MOJE_RUTE_ALLOWED_HOSTS` zadano dopušta samo loopback (inače `/api/*` vraća `403`). Za pristup preko LAN-a ili domene u `.env` dodaj npr.:
+      `MOJE_RUTE_ALLOWED_HOSTS=localhost,127.0.0.1,127.0.0.1:8080,localhost:8080,moje-rute.example.com` (ili `<LAN-IP>:8080`, npr. `10.0.1.50:8080`).
+    * **Promjena porta (`compose.override.yml`):** umjesto uređivanja `compose.yml`, napravi `compose.override.yml` uz preporuku da ispred njega ostaviš TLS reverse proxy:
+      ```yaml
+      services:
+        web:
+          ports: !override
+            - "127.0.0.1:8443:80"
+      ```
 
 Primjer konfiguracije u repozitoriju: [`compose.yml`](https://github.com/moje-rute-app/moje-rute/blob/main/compose.yml), [`Dockerfile`](https://github.com/moje-rute-app/moje-rute/blob/main/Dockerfile), [`deploy/preflight.sh`](https://github.com/moje-rute-app/moje-rute/blob/main/deploy/preflight.sh) i `deploy/nginx_docker.conf`.
 
@@ -67,7 +84,8 @@ sudo mkdir -p /var/lib/garmin-map
 sudo chown garmin-map:garmin-map /var/lib/garmin-map
 sudo chmod 750 /var/lib/garmin-map
 
-# 3. (Opcionalno) Prilagodi routes_config.json i jednokratno poveži Garmin Connect
+# 3. (Opcionalno) Prilagodi routes_config.json, jednokratno poveži Garmin Connect i pokreni PRVI PUNI SYNC
+#    Prvi puni sync traje nekoliko minuta po stotinu aktivnosti; kasniji UI "Sync" i "Sync zadnje" su brzi.
 sudo cp config/routes.example.json /var/lib/garmin-map/routes_config.json
 sudo chown garmin-map:garmin-map /var/lib/garmin-map/routes_config.json
 sudo chmod 640 /var/lib/garmin-map/routes_config.json
@@ -124,7 +142,8 @@ U `routes_config.json` možeš definirati jednu ili više kružnih zona privatno
 | `MOJE_RUTE_BASE_DIR` | `/opt/garmin-map` | Bazna mapa podataka (`archive_gpx/`, `planned_gpx/`, `courses_gpx/`, `.garminconnect/`, `www/`). U systemd jedinicama postavljena je na `/var/lib/garmin-map`. |
 | `MOJE_RUTE_API_TOKEN` | *(obavezno, ≥ 32 znaka)* | Obavezan token za `/api/*` (`X-API-Token` / `Authorization: Bearer`). Server odbija start bez snažnog tokena (osim s `--insecure-no-auth` na `127.0.0.1`/`::1`). |
 | `MOJE_RUTE_ALLOWED_HOSTS` | `127.0.0.1,localhost,::1` | Allowlista dopuštenih `Host`/`Origin` unosa (`host` ili `host:port`, npr. `moje-rute.example.com,127.0.0.1:8080`) protiv DNS rebindinga |
-| `MOJE_RUTE_TRUSTED_PROXY` | `0` | Postavi `1` samo iza lokalnog reverse proxyja koji pouzdano postavlja `X-Forwarded-Host` (podržan i `MOJE_RUTE_TRUST_PROXY`) |
+| `MOJE_RUTE_TRUSTED_PROXY` | `0` | Postavi `1` samo iza lokalnog reverse proxyja koji pouzdano postavlja `X-Forwarded-Host` |
+| `MOJE_RUTE_SYNC_TIMEOUT` | `900` | Timeout sync skripte u sekundama (`900` s za puni/`--incremental`; `180` s za `MOJE_RUTE_SHORT_SYNC_TIMEOUT`) |
 | `MOJE_RUTE_ROUTES_CONFIG` | *(vidi redoslijed iznad)* | Eksplicitna putanja do JSON konfiguracije poznatih ruta i `privacy_zones` |
 | `MOJE_RUTE_SINCE` | *(zadnjih 60 dana)* | Početni `YYYY-MM-DD` datum za inkrementalni sync (`--since`) |
 | `MOJE_RUTE_DATA_FILE_MODE` | `0640` | Dozvole za generirani `tracks_data.js` (`0640` i u Dockeru putem `umask 0027` + `setgid 101` na `data/www`) |
