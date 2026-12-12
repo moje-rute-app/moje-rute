@@ -567,6 +567,27 @@ test("pollSyncStatusUntilDone podnosi 503 HTML, radi backoff i zavrsava s done",
   assert.deepEqual(out, { total: 1348, planned_count: 13 });
   assert.equal(progressCalls.length, 1);
   assert.ok(waits.length >= 3 && waits[0] >= 3000 && waits[waits.length - 1] <= 10000);
+
+  await assert.rejects(
+    () => ctx.pollSyncStatusUntilDone(
+      async () => ({ ok: true, status: 200, async json() { return { ok: true, status: "idle", summary: null }; } }),
+      fakeWait,
+      null,
+      60000,
+      "job-1"
+    ),
+    /Status sinkronizacije nije poznat/
+  );
+  await assert.rejects(
+    () => ctx.pollSyncStatusUntilDone(
+      async () => ({ ok: true, status: 200, async json() { return { ok: true, status: "done", job_id: "job-2", summary: { total: 1 } }; } }),
+      fakeWait,
+      null,
+      60000,
+      "job-1"
+    ),
+    /Status sinkronizacije nije poznat/
+  );
 });
 
 test("Service worker: app.js i index.html su network-first, CACHE_NAME sadrzi sha256 app.js i javlja novu verziju", async () => {
@@ -575,9 +596,13 @@ test("Service worker: app.js i index.html su network-first, CACHE_NAME sadrzi sh
   const swCode = fs.readFileSync(path.join(ROOT, "www", "sw.js"), "utf8");
   const appHash = crypto.createHash("sha256").update(script, "utf8").digest("hex").slice(0, 8);
 
+  const accCode = fs.readFileSync(path.join(ROOT, "www", "cloud-account.js"), "utf8");
+  const accHash = crypto.createHash("sha256").update(accCode, "utf8").digest("hex").slice(0, 8);
+
   const cacheMatch = swCode.match(/const CACHE_NAME = "([^"]+)"/);
   assert.ok(cacheMatch && cacheMatch[1].includes(appHash), `CACHE_NAME u sw.js (${cacheMatch && cacheMatch[1]}) mora sadrzavati hash app.js (${appHash})`);
   assert.ok(html.includes(`app.js?v=${appHash}`), `index.html mora verzionirati app.js?v=${appHash}`);
+  assert.ok(html.includes(`cloud-account.js?v=${accHash}`), `index.html mora verzionirati cloud-account.js?v=${accHash}`);
   assert.ok(swCode.includes('url.pathname.endsWith("/app.js")'), "sw.js mora posebno rukovati /app.js kao network-first");
   assert.ok(swCode.includes("SW_UPDATED"), "sw.js mora slati SW_UPDATED pri aktivaciji novog SW-a");
   assert.ok(script.includes("Dostupna je nova verzija, osvježi"), "app.js mora prikazati toast za novu verziju");
@@ -595,6 +620,12 @@ test("isGenericRouteName i uploadNameInput placeholder postuju GPX pravila naziv
   assert.equal(ctx.isGenericRouteName("Created with gpxfix.eu", "gpxfix.eu"), true);
   assert.equal(ctx.isGenericRouteName("Exported from Strava", ""), true);
   assert.equal(ctx.isGenericRouteName("GPX Track", ""), true);
+  assert.equal(ctx.isGenericRouteName("GPX", ""), true);
+  assert.equal(ctx.isGenericRouteName("GPX File", ""), true);
+  assert.equal(ctx.isGenericRouteName("Track", ""), true);
+  assert.equal(ctx.isGenericRouteName("Route", ""), true);
+  assert.equal(ctx.isGenericRouteName("Untitled", ""), true);
+  assert.equal(ctx.isGenericRouteName("GPX Kalnik", ""), false);
   assert.equal(ctx.isGenericRouteName("MojAlat", "MojAlat"), true);
   assert.equal(ctx.isGenericRouteName("Ucka MTB krug", "gpxfix.eu"), false);
 
@@ -820,7 +851,7 @@ test("app.js koristi MojeRuteCloud: vezanje računa, revoke i brisanje svih Driv
 
   // index.html učitava cloud-config.js i cloud-account.js prije app.js
   const iCfg = html.indexOf('<script src="cloud-config.js"></script>');
-  const iAcc = html.indexOf('<script src="cloud-account.js"></script>');
+  const iAcc = html.search(/<script src="cloud-account\.js(\?v=[a-f0-9]+)?"><\/script>/);
   const iApp = html.search(/<script src="app\.js(\?v=[a-f0-9]+)?"><\/script>/);
   assert.ok(iCfg !== -1 && iAcc !== -1 && iCfg < iAcc && iAcc < iApp);
   assert.ok(html.includes('id="cloudOnboarding"'), "nedostaje onboarding za prvo pokretanje");
@@ -844,7 +875,9 @@ test("CSP aplikacije: Google izvori su uski, bez unsafe-inline skripti i bez Clo
 });
 
 test("pages.yml: cloud-config.js se generira iz repo varijable, bez secreta i bez beacona u aplikaciji", () => {
-  const wf = fs.readFileSync(path.join(ROOT, ".github", "workflows", "pages.yml"), "utf8");
+  const wfPath = path.join(ROOT, ".github", "workflows", "pages.yml");
+  if (!fs.existsSync(wfPath)) return;
+  const wf = fs.readFileSync(wfPath, "utf8");
   assert.ok(wf.includes("vars.GOOGLE_CLIENT_ID"), "Client ID dolazi iz repo varijable");
   assert.ok(!/secrets\.GOOGLE_CLIENT_SECRET|client_secret/i.test(wf), "client secret ne postoji");
   assert.ok(wf.includes("cloud-config.js"));

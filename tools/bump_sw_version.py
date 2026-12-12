@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_JS = ROOT / "www" / "app.js"
+CLOUD_ACCOUNT_JS = ROOT / "www" / "cloud-account.js"
 SW_JS = ROOT / "www" / "sw.js"
 INDEX_HTML = ROOT / "www" / "index.html"
 
@@ -16,6 +17,7 @@ INDEX_HTML = ROOT / "www" / "index.html"
 def main() -> int:
     app_bytes = APP_JS.read_bytes()
     h8 = hashlib.sha256(app_bytes).hexdigest()[:8]
+    acc8 = hashlib.sha256(CLOUD_ACCOUNT_JS.read_bytes()).hexdigest()[:8] if CLOUD_ACCOUNT_JS.exists() else ""
 
     sw_txt = SW_JS.read_text(encoding="utf-8")
     new_sw = re.sub(
@@ -34,10 +36,17 @@ def main() -> int:
         idx_txt,
         count=1,
     )
+    if acc8:
+        new_idx = re.sub(
+            r'<script src="cloud-account\.js(?:\?v=[a-f0-9]+)?"></script>',
+            f'<script src="cloud-account.js?v={acc8}"></script>',
+            new_idx,
+            count=1,
+        )
     if new_idx != idx_txt:
         INDEX_HTML.write_bytes(new_idx.encode("utf-8"))
 
-    print(f"app.js sha256={h8} -> sw.js & index.html updated")
+    print(f"app.js sha256={h8}, cloud-account.js sha256={acc8} -> sw.js & index.html updated")
     return 0
 
 

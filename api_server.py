@@ -324,7 +324,9 @@ def is_generic_route_name(name: str | None, creator: str = "") -> bool:
     if not s:
         return True
     low = s.lower()
-    if low.startswith("created with") or low.startswith("exported from") or low.startswith("gpx"):
+    if low.startswith("created with") or low.startswith("exported from"):
+        return True
+    if re.fullmatch(r"(?:gpx|gpx track|gpx file|track|route|untitled)", low):
         return True
     cr = (creator or "").strip().lower()
     return bool(cr and low == cr)
@@ -677,13 +679,14 @@ class GarminPushError(RuntimeError):
 
 def _sanitize_error_body(raw_text: str) -> str:
     txt = re.sub(r'"geoPoints"\s*:\s*\[(?:[^\]]*\]|[\s\S]*$)', '"geoPoints":"[redacted]"', raw_text or "")
+    txt = re.sub(r'"coordinates"\s*:\s*\[[0-9.,\[\]\s-]*', '"coordinates":"[redacted]"', txt, flags=re.IGNORECASE)
     txt = re.sub(
         r'"(startPoint|boundingBox)"\s*:\s*\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}?',
         r'"\1":"[redacted]"',
         txt,
     )
     txt = re.sub(
-        r'"((?:lat|lon)[^"]*)"\s*:\s*-?\d+(?:\.\d+)?',
+        r'"((?:lat|lon)[^"]*)"\s*:\s*(?:-?\d+(?:\.\d+)?|"-?\d+(?:\.\d+)?")',
         r'"\1":"[redacted]"',
         txt,
         flags=re.IGNORECASE,
@@ -1406,7 +1409,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             _SYNC_JOB.update({
                 "job_id": job_id,
                 "status": "running",
-                "progress": {"done": 0, "total": 0, "stage": "Pokretanje sinkronizacije..."},
+                "progress": {"done": 0, "total": 0, "stage": "Pokretanje sinkronizacije"},
                 "summary": None,
                 "error": None,
             })

@@ -879,6 +879,7 @@ class ApiIntegrationTests(unittest.TestCase):
             code_s1, st1 = self._req("GET", f"/api/sync-status?job_id={res['job_id']}")
             self.assertEqual(code_s1, 200)
             self.assertEqual(st1["status"], "running")
+            self.assertEqual(st1["progress"]["stage"], "Pokretanje sinkronizacije")
 
             gate.set()
             st2 = {}
@@ -1190,6 +1191,9 @@ class ApiIntegrationTests(unittest.TestCase):
             )
         self.assertEqual(c_gen, 200)
         self.assertEqual(r_gen["name"], "Benkovac Fuzinski - Tuhobic")
+        self.assertFalse(api_server.is_generic_route_name("GPX Kalnik"))
+        for gen_name in ("GPX", "GPX Track", "GPX File", "Track", "Route", "Untitled"):
+            self.assertTrue(api_server.is_generic_route_name(gen_name), gen_name)
 
         # 3) Samo <wpt><name>START</name> bez trk/meta name -> ime datoteke, nikad waypoint!
         gpx_wpt = """<?xml version="1.0" encoding="UTF-8"?>
@@ -1275,6 +1279,19 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertNotIn("15.88888", san)
         self.assertIn("[redacted]", san)
 
+        raw_geojson = (
+            '{"type":"LineString","lat":"45.81","longitude":"15.91",'
+            '"coordinates":[[15.92,45.82],[15.93,45.83]]}'
+        )
+        san_geo = api_server._sanitize_error_body(raw_geojson)
+        for leaked in ("45.81", "15.91", "15.92", "45.82", "15.93", "45.83"):
+            self.assertNotIn(leaked, san_geo, san_geo)
+
+        raw_trunc_coords = '{"geometry":{"coordinates":[[15.94,45.84],[15.95,45.'
+        san_trunc = api_server._sanitize_error_body(raw_trunc_coords)
+        for leaked in ("15.94", "45.84", "15.95", "45."):
+            self.assertNotIn(leaked, san_trunc, san_trunc)
+
     def test_run_sync_script_reports_stage_transitions_to_progress_cb(self) -> None:
         stages: list[dict[str, object]] = []
         with mock.patch.object(api_server.subprocess, "Popen") as mock_popen:
@@ -1326,6 +1343,29 @@ class ApiIntegrationTests(unittest.TestCase):
         mocked_push.assert_called_once()
         self.assertEqual(code, 200)
         self.assertEqual(res["garmin_course_id"], "333444")
+
+    def test_nginx_configs_serve_cloud_config_js_and_404_missing_assets(self) -> None:
+        for rel in ("deploy/nginx_docker.conf", "deploy/nginx_rute.conf"):
+            txt = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn("location = /cloud-config.js", txt, rel)
+            self.assertIn("application/javascript", txt, rel)
+            self.assertIn("try_files $uri =404;", txt, rel)
+
+    def test_nginx_configs_no_cache_for_html_and_js_preserve_security_headers(self) -> None:
+        docker_txt = (ROOT / "deploy/nginx_docker.conf").read_text(encoding="utf-8")
+        for asset in ("index\\.html", "sw\\.js", "app\\.js", "cloud-account\\.js"):
+            self.assertIn(asset, docker_txt, f"nginx_docker.conf treba no-cache za {asset}")
+        self.assertIn("location = / {", docker_txt)
+        # Svaki location blok u nginx_docker.conf s add_header Cache-Control mora ponoviti sigurnosne headere
+        import re as _re
+        for block in _re.findall(r"location[^{]*\{[^}]*add_header\s+Cache-Control[^}]*\}", docker_txt, _re.S):
+            self.assertIn("X-Content-Type-Options", block, block)
+            self.assertIn("Content-Security-Policy", block, block)
+
+        rute_txt = (ROOT / "deploy/nginx_rute.conf").read_text(encoding="utf-8")
+        for asset in ("index\\.html", "app\\.js", "sw\\.js", "cloud-account\\.js"):
+            self.assertIn(asset, rute_txt, f"nginx_rute.conf treba expires -1 za {asset}")
+        self.assertIn("location = / {", rute_txt)
 
 
 if __name__ == "__main__":

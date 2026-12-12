@@ -277,7 +277,8 @@
       const s = String(name || "").trim();
       if (!s) return true;
       const low = s.toLowerCase();
-      if (low.startsWith("created with") || low.startsWith("exported from") || low.startsWith("gpx")) return true;
+      if (low.startsWith("created with") || low.startsWith("exported from")) return true;
+      if (/^(gpx|gpx track|gpx file|track|route|untitled)$/i.test(low)) return true;
       const cr = String(creator || "").trim().toLowerCase();
       return Boolean(cr && low === cr);
     }
@@ -5517,7 +5518,7 @@
       return `Sinkronizirano: ${tot.toLocaleString("hr-HR")} ruta, ${pl.toLocaleString("hr-HR")} planiranih`;
     }
 
-    async function pollSyncStatusUntilDone(fetchStatusFn, waitFn, onProgress, maxWaitMs = 960000) {
+    async function pollSyncStatusUntilDone(fetchStatusFn, waitFn, onProgress, maxWaitMs = 960000, expectedJobId = "") {
       const startedAt = Date.now();
       let intervalMs = 3000;
       const transientCodes = new Set([429, 502, 503, 504]);
@@ -5542,6 +5543,9 @@
         }
         if (!stResp.ok || !st || !st.ok) {
           throw new Error((st && st.error) || `HTTP ${stResp.status}`);
+        }
+        if (st.status === "idle" || (expectedJobId && st.job_id && st.job_id !== expectedJobId)) {
+          throw new Error("Status sinkronizacije nije poznat (poslužitelj je možda restartan). Osvježi stranicu za provjeru.");
         }
         if (st.status === "running") {
           if (onProgress) onProgress(st.progress || {});
@@ -5581,7 +5585,8 @@
               const stage = pr.stage ? esc(pr.stage) : "Sinkronizacija u tijeku";
               showSyncToastHtml(`${ic("loader", "spin")} ${stage}${detail}…`, "", 0);
             },
-            960000
+            960000,
+            res.job_id || ""
           );
         }
         await reloadDataScript(null);
