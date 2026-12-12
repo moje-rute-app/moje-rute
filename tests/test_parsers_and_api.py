@@ -358,6 +358,13 @@ class ParserTests(unittest.TestCase):
             self.assertEqual(len(pts2), 2)
             self.assertEqual(sync_garmin_map.interpolate_eles(raw2), [])
 
+    def test_zero_elevation_artifacts_ignored_when_above_50m_and_all_zero_empty(self) -> None:
+        eles = sync_garmin_map.interpolate_eles([400.0, 410.0, 0.0, 430.0, 0.0, 480.0])
+        self.assertEqual(len(eles), 6)
+        self.assertGreaterEqual(min(eles), 400.0)
+        self.assertLess(sync_garmin_map.calc_ele_gain(eles), 100)
+        self.assertEqual(sync_garmin_map.interpolate_eles([0.0, 0.0, 0.0]), [])
+
     def test_load_gear_data_merges_archive_and_api_gear(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             adir = Path(td)

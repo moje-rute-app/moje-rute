@@ -3,7 +3,7 @@
   "name": "Moje Rute",
   "short_name": "Moje Rute",
   "description": "Osobna karta svih biciklističkih, planinarskih i planiranih ruta",
-  "start_url": "./",
+  "start_url": "./?app=1",
   "scope": "./",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],

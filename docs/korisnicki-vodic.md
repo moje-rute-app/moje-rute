@@ -1,5 +1,10 @@
 # Korisnički vodič
 
+## Kako početi
+
+* **Otvori aplikaciju (`?app=1`):** pokreće aplikaciju bez ugrađenih demo ruta — možeš se prijaviti Google računom (tvoje rute se čuvaju u skrivenoj mapi tvog Google Drivea) ili nastaviti lokalno u pregledniku (`IndexedDB`). Izbor načina pamti se u pregledniku (`moje_rute_mode`).
+* **Demo (`?demo=1`):** prikazuje ugrađene ogledne rute za razgledavanje bez prijave.
+
 Sučelje aplikacije podijeljeno je na četiri glavna pogleda: **Pregled**, **Karta ruta**, **Planirano** i **Statistika** (uz tamnu i svijetlu temu te mobilnu navigaciju).
 
 ## 1. Pregled i pretraga

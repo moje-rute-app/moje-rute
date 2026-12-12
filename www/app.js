@@ -17,10 +17,18 @@
     }
     let HAD_LIVE = false;
     try { HAD_LIVE = localStorage.getItem("moje_rute_has_live") === "1"; } catch (_) {}
-    const WANT_DEMO = new URLSearchParams(location.search).get("demo") === "1";
+    const _urlParams = new URLSearchParams(location.search);
+    const WANT_DEMO = _urlParams.get("demo") === "1";
+    const WANT_APP_PARAM = _urlParams.get("app") === "1";
+    if (WANT_APP_PARAM) {
+      try { localStorage.setItem("moje_rute_mode", "app"); } catch (_) {}
+    }
+    let _savedMode = "";
+    try { _savedMode = localStorage.getItem("moje_rute_mode") || ""; } catch (_) {}
+    const WANT_APP = !WANT_DEMO && (WANT_APP_PARAM || _savedMode === "app");
     let HIDE_DEMO = false;
     try { HIDE_DEMO = localStorage.getItem("moje_rute_hide_demo") === "1"; } catch (_) {}
-    const IS_DEMO_MODE = WANT_DEMO || (!HAS_LIVE && !HAD_LIVE && !!window.GARMIN_MAP_DEMO_DATA);
+    const IS_DEMO_MODE = WANT_DEMO || (!WANT_APP && !HAS_LIVE && !HAD_LIVE && !!window.GARMIN_MAP_DEMO_DATA);
     const IS_OFFLINE_MISSING = !HAS_LIVE && HAD_LIVE && !WANT_DEMO;
     let BASE_DATA = (IS_DEMO_MODE && window.GARMIN_MAP_DEMO_DATA)
       ? window.GARMIN_MAP_DEMO_DATA
@@ -36,7 +44,7 @@
       const dbl = document.getElementById("demoBannerTxt");
       const dbr = document.getElementById("demoReloadBtn");
       const dbc = document.getElementById("demoCloseBtn");
-      const showDemo = (WANT_DEMO || !HAS_LIVE) && ((IS_DEMO_MODE && (!HIDE_DEMO || LOCAL_ROUTES.length === 0)) || IS_OFFLINE_MISSING);
+      const showDemo = !WANT_APP && (WANT_DEMO || !HAS_LIVE) && ((IS_DEMO_MODE && (!HIDE_DEMO || LOCAL_ROUTES.length === 0)) || IS_OFFLINE_MISSING);
       if (!db) return;
       if (!showDemo) { db.style.display = "none"; return; }
       if (dbl) {
@@ -177,7 +185,12 @@
       }
       const km = +(totalM / 1000).toFixed(2);
       let eleGain = 0, mine = null, maxe = null, ep = [];
-      const validEles = eles.filter(e => e !== null && Number.isFinite(e) && e > -500 && e < 9000);
+      const rawFiniteEles = eles.map(e => (e !== null && Number.isFinite(e) && e > -500 && e < 9000) ? e : null);
+      const hasHighEle = rawFiniteEles.some(e => e !== null && e > 50);
+      const allZeroEle = rawFiniteEles.some(e => e !== null) && rawFiniteEles.every(e => e === null || e === 0);
+      const validEles = allZeroEle
+        ? []
+        : rawFiniteEles.filter(e => e !== null && !(hasHighEle && e === 0));
       if (validEles.length >= 2) {
         mine = Math.round(Math.min(...validEles));
         maxe = Math.round(Math.max(...validEles));
@@ -2382,16 +2395,24 @@
 
     function drawElevationSvg(ep, mine, maxe, t, coords) {
       const box = document.getElementById("eleBox");
+      const wrap = document.getElementById("eleWrap");
       const tip = document.getElementById("eleTip");
       const climbsEl = document.getElementById("eleClimbs");
       tip.textContent = "";
       if (climbHiLayer) { highlightLayer.removeLayer(climbHiLayer); climbHiLayer = null; }
       if (!ep || ep.length < 2) {
-        box.style.display = "none";
+        if (wrap) wrap.style.display = "none";
         if (climbsEl) climbsEl.innerHTML = "";
         eleScrubState = null;
+        if (t && (!t.ele || t.ele === 0) && t.mine == null && t.maxe == null) {
+          box.style.display = "block";
+          document.getElementById("eleRange").textContent = "Datoteka nema podatke o visini";
+        } else {
+          box.style.display = "none";
+        }
         return;
       }
+      if (wrap) wrap.style.display = "";
       box.style.display = "block";
       const mn = Math.min(...ep), mx = Math.max(...ep), span = Math.max(5, mx - mn);
       let maxGrade = 0;
@@ -2723,6 +2744,13 @@
       } else {
         gcBtn.style.display = t.extra ? "none" : "";
         gcBtn.href = `https://connect.garmin.com/modern/activity/${encodeURIComponent(t.id)}`;
+      }
+      const demoLocked = isDemoTrack(t);
+      const editBtn = document.getElementById("editTrackBtn");
+      if (editBtn) {
+        editBtn.disabled = demoLocked;
+        editBtn.style.display = demoLocked ? "none" : "";
+        editBtn.title = demoLocked ? "Demo rute se ne mogu uređivati" : "Preimenuj ili promijeni kategoriju";
       }
       document.getElementById("delPlanBtn").style.display = (t.local || (isPlan && t.id.startsWith("plan_"))) ? "" : "none";
       document.getElementById("webSearchBtn").href = `https://www.google.com/search?q=${encodeURIComponent(t.n + " gpx ruta")}`;
@@ -3641,8 +3669,20 @@
       const totalEle = TRACKS.reduce((s, t) => s + (t.ele || 0), 0);
       const totalHrs = TRACKS.reduce((s, t) => s + (t.dur || 0), 0) / 3600;
 
-      document.getElementById("statsSub").textContent =
-        `Razdoblje ${DATA.summary.min_date || ""} – ${DATA.summary.max_date || ""} · Ukupno ${TRACKS.length} GPS aktivnosti`;
+      document.getElementById("statsSub").textContent = TRACKS.length
+        ? `Razdoblje ${DATA.summary.min_date || ""} – ${DATA.summary.max_date || ""} · Ukupno ${TRACKS.length} GPS aktivnosti`
+        : "Nema učitanih ruta";
+
+      if (!TRACKS.length) {
+        body.innerHTML = `<div class="e-card" style="padding:26px;text-align:center;color:var(--muted);font-size:13.5px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <strong style="color:var(--text);font-size:15px;">Još nemaš ruta za statistiku</strong>
+          <span>Učitaj svoje GPX, FIT, TCX ili ZIP datoteke u Pregledu kako bi se prikazali grafikoni, rekordi i trening opterećenje.</span>
+          <button type="button" id="statsEmptyUploadBtn" class="pill-btn brand">Učitaj GPX / FIT / TCX / ZIP</button>
+        </div>`;
+        const sb = document.getElementById("statsEmptyUploadBtn");
+        if (sb) sb.onclick = () => openUploadModal();
+        return;
+      }
 
       if (activeTab === "ytd") activeTab = "records";
       if (activeTab === "summary") {
@@ -5408,7 +5448,16 @@
     const uploadGarminRow = document.getElementById("uploadGarminRow");
 
     function syncUploadTargetUi() {
-      const isServer = uploadTargetSel.value === "server_planned";
+      const serverOpt = Array.from(uploadTargetSel.options || []).find(o => o.value === "server_planned");
+      if (serverOpt) {
+        serverOpt.disabled = !serverApiAvailable;
+        const baseTxt = serverOpt.textContent.replace(/\s*\(samo self-hosted\)\s*$/, "");
+        serverOpt.textContent = serverApiAvailable ? baseTxt : `${baseTxt} (samo self-hosted)`;
+      }
+      if (!serverApiAvailable && uploadTargetSel.value === "server_planned") {
+        uploadTargetSel.value = "idb_planned";
+      }
+      const isServer = serverApiAvailable && uploadTargetSel.value === "server_planned";
       uploadGarminRow.style.display = isServer ? "flex" : "none";
     }
     uploadTargetSel.addEventListener("change", syncUploadTargetUi);
@@ -5416,7 +5465,8 @@
 
     function openUploadModal(defaultTarget = null) {
       uploadStatus.textContent = "";
-      if (defaultTarget) uploadTargetSel.value = defaultTarget;
+      const effTarget = (defaultTarget === "server_planned" && !serverApiAvailable) ? "idb_planned" : defaultTarget;
+      if (effTarget) uploadTargetSel.value = effTarget;
       else if (!serverApiAvailable && uploadTargetSel.value === "server_planned") uploadTargetSel.value = "idb_completed";
       syncUploadTargetUi();
       uploadModal.classList.add("open");
@@ -5512,6 +5562,26 @@
       return resp;
     }
 
+    async function readJsonSafe(resp) {
+      const ct = String((resp && resp.headers && typeof resp.headers.get === "function") ? (resp.headers.get("content-type") || "") : "").toLowerCase();
+      const raw = typeof resp.text === "function" ? await resp.text() : "";
+      const isJsonCt = ct.includes("application/json") || ct.includes("+json");
+      if (!isJsonCt) {
+        if (resp.status === 404 || resp.status === 405) {
+          throw new Error("Ova radnja treba vlastiti poslužitelj (self-hosted).");
+        }
+        throw new Error(`Poslužitelj je vratio neočekivan odgovor (HTTP ${resp.status}).`);
+      }
+      try {
+        return raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        if (resp.status === 404 || resp.status === 405) {
+          throw new Error("Ova radnja treba vlastiti poslužitelj (self-hosted).");
+        }
+        throw new Error(`Poslužitelj je vratio neispravan JSON (HTTP ${resp.status}).`);
+      }
+    }
+
     function presentServerUploadOutcome(res, wantedGarmin, statusEl) {
       if ((wantedGarmin && res && res.garmin_error) || (res && res.warning)) {
         const msg = (res && res.warning)
@@ -5559,7 +5629,7 @@
           });
           if (!resp.ok) {
             let errTxt = `HTTP ${resp.status}`;
-            try { const j = await resp.json(); if (j.error) errTxt = j.error; } catch (_) {}
+            try { const j = await readJsonSafe(resp); if (j.error) errTxt = j.error; } catch (e) { if (e && e.message) errTxt = e.message; }
             if (resp.status === 409) {
               uploadStatus.style.color = "var(--amber)";
               uploadStatus.textContent = errTxt;
@@ -5568,7 +5638,7 @@
             }
             throw new Error(errTxt);
           }
-          const res = await resp.json();
+          const res = await readJsonSafe(resp);
           await reloadDataScript(res.id);
           shouldClose = presentServerUploadOutcome(res, wantedGarmin, uploadStatus).shouldAutoClose;
         } else {
@@ -5633,7 +5703,7 @@
       showSyncToastHtml(`${ic("loader", "spin")} Provjeravam Garmin Connect…`, "", 0);
       try {
         const resp = await apiFetch("/api/sync-latest", { method: "POST" });
-        const res = await resp.json();
+        const res = await readJsonSafe(resp);
         if (!resp.ok || !res.ok) throw new Error(res.error || `HTTP ${resp.status}`);
         if (res.garmin === "not_connected") {
           await reloadDataScript(null);
@@ -5715,7 +5785,7 @@
       showSyncToastHtml(`${ic("loader", "spin")} Pokrećem sinkronizaciju s Garmin Connectom…`, "", 0);
       try {
         const resp = await apiFetch("/api/sync-garmin", { method: "POST" });
-        const res = await resp.json();
+        const res = await readJsonSafe(resp);
         if (!resp.ok || !res.ok) throw new Error(res.error || `HTTP ${resp.status}`);
         if (res.garmin === "not_connected") {
           await reloadDataScript(null);
@@ -5771,7 +5841,7 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id: selectedTrack.id })
         });
-        const res = await resp.json();
+        const res = await readJsonSafe(resp);
         if (!resp.ok || !res.ok) throw new Error(res.error || `HTTP ${resp.status}`);
         closeDetailCard();
         await reloadDataScript(null);
@@ -5804,8 +5874,30 @@
     const editCommuteWrap = document.getElementById("editCommuteWrap");
     const editCommuteChk = document.getElementById("editCommuteChk");
 
+    function isDemoTrack(t) {
+      if (!t || t.local) return false;
+      const id = String(t.id || "");
+      if (id.startsWith("demo_")) return true;
+      return !HAS_LIVE && IS_DEMO_MODE;
+    }
+
+    function buildEditedLocalTrack(rec, { name, activityType = "", cm = undefined } = {}) {
+      const out = { ...rec, n: String(name || rec.n || "").trim(), updated_at: new Date().toISOString(), local: true };
+      if (rec.c !== "planned") {
+        const mapped = mapSportToCat(activityType || rec.ty || "", Number(rec.km || 0), Number(rec.spd || 0), "completed");
+        const norm = normalizeCategory(mapped.c, mapped.ty, cm, "manual");
+        out.ty = mapped.ty;
+        out.c = norm.c;
+        if (cm !== undefined && cm !== null) {
+          out.cm = cm ? 1 : 0;
+          out.cm_src = "manual";
+        }
+      }
+      return out;
+    }
+
     document.getElementById("editTrackBtn").onclick = () => {
-      if (!selectedTrack) return;
+      if (!selectedTrack || isDemoTrack(selectedTrack)) return;
       const t = selectedTrack;
       const isPlan = t.c === "planned";
       const isGarminAct = !isPlan && /^\d+$/.test(t.id);
@@ -5832,8 +5924,14 @@
       clearTimeout(editAutoCloseTimer);
       if (!selectedTrack) return;
       const t = selectedTrack;
+      if (isDemoTrack(t)) {
+        editStatus.style.color = "#fca5a5";
+        editStatus.textContent = "Demo rute se ne mogu uređivati.";
+        return;
+      }
       const isPlan = t.c === "planned";
-      const isGarminAct = !isPlan && /^\d+$/.test(t.id);
+      const isLocalTarget = Boolean(t.local || String(t.id || "").startsWith("idb_") || String(t.id || "").startsWith("plan_idb_") || !serverApiAvailable);
+      const isGarminAct = !isLocalTarget && !isPlan && /^\d+$/.test(t.id);
       const newName = editNameInput.value.trim();
       if (!newName) {
         editStatus.style.color = "#fca5a5";
@@ -5846,6 +5944,24 @@
         ? "Spremam i sinkroniziram s Garmin Connectom..."
         : "Spremam promjene...";
       try {
+        if (isLocalTarget) {
+          const allLocal = await MojeRuteDB.getAll();
+          const existing = allLocal.find(r => r && r.id === t.id) || { ...t, local: true };
+          const updated = buildEditedLocalTrack(existing, {
+            name: newName,
+            activityType: isPlan ? "" : editTypeSel.value,
+            cm: (isPlan || !editCommuteChk) ? undefined : (editCommuteChk.checked ? 1 : 0)
+          });
+          await MojeRuteDB.putMany([updated]);
+          await refreshFromLocalDb(updated.id);
+          await syncCloudIfSignedIn();
+          editStatus.style.color = "#86efac";
+          editStatus.textContent = GoogleDriveSync.isSignedIn()
+            ? "Spremljeno i sinkronizirano s Google Driveom."
+            : "Spremljeno lokalno.";
+          editAutoCloseTimer = setTimeout(() => editTrackModal.classList.remove("open"), 750);
+          return;
+        }
         const resp = await apiFetch("/api/update-activity", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -5857,7 +5973,7 @@
             sync_garmin: isGarminAct && editGarminChk.checked
           })
         });
-        const res = await resp.json();
+        const res = await readJsonSafe(resp);
         if (!resp.ok || !res.ok) throw new Error(res.error || `HTTP ${resp.status}`);
         if (res.c && res.c !== "planned" && !activeCats.has(res.c)) {
           activeCats.add(res.c);
@@ -7344,12 +7460,19 @@
         badge.textContent = `IndexedDB (${localCnt})`;
         meta.textContent = `Koristiš lokalne podatke spremljene privatno u pregledniku (${TRACKS.length} aktivnosti, ${PLANNED.length} planiranih).${tokenNote}`;
       } else {
-        badge.textContent = serverApiAvailable ? "Server spreman" : "Demo način";
+        badge.textContent = serverApiAvailable ? "Server spreman" : (IS_DEMO_MODE ? "Demo način" : "Spreman za rute");
         meta.textContent = serverApiAvailable
           ? `Backend poslužitelj je aktivan.${tokenNote} Učitaj rute na poslužitelj ili u svoj preglednik.`
-          : "Prikazane su demo rute. Učitaj vlastite GPX, FIT, TCX, KML ili Garmin/Strava ZIP datoteke u svoj preglednik (bez servera).";
+          : (IS_DEMO_MODE
+              ? "Prikazane su demo rute. Učitaj vlastite GPX, FIT, TCX, KML ili Garmin/Strava ZIP datoteke u svoj preglednik (bez servera)."
+              : "Učitaj vlastite GPX, FIT, TCX, KML ili Garmin/Strava ZIP datoteke u svoj preglednik ili se prijavi s Googleom.");
       }
       syncBtn.style.display = serverApiAvailable ? "inline-flex" : "none";
+      const sgBtn = document.getElementById("syncGarminBtn");
+      if (sgBtn) sgBtn.style.display = serverApiAvailable ? "" : "none";
+      const slBtn = document.getElementById("syncLatestBtn");
+      if (slBtn) slBtn.style.display = serverApiAvailable ? "" : "none";
+      if (typeof syncUploadTargetUi === "function") syncUploadTargetUi();
       if (tokBtn) tokBtn.style.display = (serverApiAvailable && serverAuthRequired && !serverTokenValid) ? "inline-flex" : "none";
       localTools.style.display = localCnt > 0 ? "flex" : "none";
       if ((!HAS_LIVE || WANT_DEMO) && localCnt > 0 && window.GARMIN_MAP_DEMO_DATA) {
@@ -7653,6 +7776,20 @@
       homeFeedPage = Math.min(Math.max(1, homeFeedPage), totalPages);
       const slice = pool.slice((homeFeedPage - 1) * HOME_FEED_PER_PAGE, homeFeedPage * HOME_FEED_PER_PAGE);
       if (!slice.length) {
+        if (TRACKS.length === 0 && PLANNED.length === 0 && !rawQ && !dFrom && !dTo && !activePlaceFilter) {
+          listEl.innerHTML = `<div class="e-card" style="padding:24px;text-align:center;color:var(--muted);font-size:13.5px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+            <strong style="color:var(--text);font-size:15px;">Još nemaš ruta — Učitaj GPX / FIT / TCX / ZIP</strong>
+            <span>Dodaj svoje rute s Garmin Connecta, Strave, Komoota ili uređaja izravno u preglednik.</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+              <button type="button" id="emptyUploadBtn" class="pill-btn brand">Učitaj GPX / FIT / TCX / ZIP</button>
+              <a class="pill-btn" href="../docs/korisnicki-vodic/" target="_blank" rel="noopener">Kako izvesti GPX/FIT?</a>
+            </div>
+          </div>`;
+          const eub = document.getElementById("emptyUploadBtn");
+          if (eub) eub.onclick = () => openUploadModal();
+          moreWrap.innerHTML = "";
+          return;
+        }
         const placeSuggest = (rawQ && !activePlaceFilter)
           ? `<div style="margin-top:10px;"><button type="button" id="emptyPlaceSearchBtn" class="pill-btn active">${ic("locate")} Traži rute u blizini mjesta "${esc(rawQ)}" (10 km)</button></div>`
           : "";
@@ -8406,9 +8543,12 @@
         if (ob && ob.open) ob.close();
       }
       function maybeShowOnboarding() {
-        if (!embeddedClientId() || isSignedIn()) return;
-        if (HAS_LIVE && !WANT_DEMO) return;
-        try { if (localStorage.getItem(ONBOARD_KEY)) return; } catch (_) { return; }
+        if (!embeddedClientId() || isSignedIn() || owner.get()) return;
+        if (HAS_LIVE && !WANT_DEMO && !WANT_APP) return;
+        try { if (!WANT_APP && localStorage.getItem(ONBOARD_KEY)) return; } catch (_) { return; }
+        if (WANT_APP) {
+          try { if (localStorage.getItem(ONBOARD_KEY)) return; } catch (_) { return; }
+        }
         const ob = document.getElementById("cloudOnboarding");
         if (!ob || typeof ob.showModal !== "function") return;
         document.getElementById("cloudOnboardSignInBtn").onclick = () => signIn().catch(e => showSyncToast(e.message, "err"));
@@ -8432,17 +8572,19 @@
         const signed = isSignedIn();
         const reauth = !!(session && session.needsReauth());
         if (cid && !gisReady()) loadGsi().catch(() => {});
+        const hasBoundOwner = Boolean(owner.get());
         let status = "Samo na ovom uređaju";
         if (syncing) status = "Sinkroniziram…";
         else if (reauth) status = "Prijavi se ponovno";
         else if (signed) status = lastSyncAt ? `Sinkronizirano ${agoText(lastSyncAt)}` : "Prijavljen";
+        else if (hasBoundOwner) status = "Nastavi s Google Driveom — Prijavi se";
         else if (!cid) status = "Prijava nije postavljena";
         if (st) st.textContent = status;
         if (who) {
           who.textContent = signed && account.displayName ? account.displayName : "";
           who.style.display = signed && account.displayName ? "block" : "none";
         }
-        if (inLbl) inLbl.textContent = reauth ? "Prijavi se ponovno" : "Prijavi se s Googleom";
+        if (inLbl) inLbl.textContent = reauth ? "Prijavi se ponovno" : (hasBoundOwner ? "Prijavi se" : "Prijavi se s Googleom");
         if (inBtn) inBtn.style.display = signed ? "none" : "inline-flex";
         if (actRow) actRow.style.display = signed ? "flex" : "none";
         if (cfgToggle) cfgToggle.style.display = (embeddedClientId() || signed) ? "none" : "block";
