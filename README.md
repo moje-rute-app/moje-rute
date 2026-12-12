@@ -14,7 +14,7 @@ Može raditi na tri načina:
 ## Ključne funkcionalnosti
 
 ### 1. Pregled, Feed i 2D Karta svih ruta
-* **Garmin Connect inspirirana tema (Tamna i Svijetla):** čista tamnoplavo-ugljena podloga (`#10141a`) s Garmin plavim naglaskom (`#007cc3` / `#29a9f8`) i brzim prebacivanjem na svijetlu temu.
+* **Tamna i Svijetla tema:** čista tamnoplava podloga (`#10141a`) s plavim naglaskom (`#007cc3` / `#29a9f8`) i brzim prebacivanjem na svijetlu temu.
 * **Brzo renderiranje tisuća tragova:** prilagođeni Leaflet `Canvas` `L.GridLayer` s `Float32Array` Web Mercator LOD keširanjem i prostornom mrežom.
 * **Prava osobna termalna heatmapa (`Heatmapa`):** aditivni akumulator gustoće na canvas pločicama s 256-stupanjskom paletom (*indigo → plava → cijan → narančasta → crvena → žuto-bijela*), bez šavova među pločicama i uz poštivanje aktivnih filtera.
 * **Podloge i javni slojevi:** Google Karta/Satelit/Teren, **CyclOSM (Bicikl/MTB)**, Esri Tamna/Topografska/Satelit, OpenTopoMap, **Waymarked Trails** (`MTB staze`, `Planinarske`, `Ciklo`) te **Javni GPS tragovi (OpenStreetMap)**.
@@ -61,10 +61,12 @@ Za objavu vlastitog portala (Landing stranica + Live Demo na `/demo/` + MkDocs d
 
 > **Sigurnost:** `www/tracks_data.js` sadrži cjelovitu GPS povijest (start/cilj, opremu, puls). U produkciji **uvijek zaštiti cijeli vhost** (`/` i `/tracks_data.js`, ne samo `/api/`) pomoću `Basic Auth` ili forward-autha (Nginx/Caddy/Tailscale/Authelia) te po želji definiraj `privacy_zones` u konfiguraciji ruta.
 
-### Python + systemd (`/opt/garmin-map`)
+### Python + systemd (`/opt/garmin-map` + `/var/lib/garmin-map`)
+
+`api_server.py` (`127.0.0.1:8089`) poslužuje **isključivo `/api/*`** krajnje točke — za web sučelje (`www/`) u produkciji služe Nginx/Caddy (`deploy/nginx_rute.conf`, `deploy/Caddyfile.example`) ili Docker Compose, a za čisto statičko lokalno isprobavanje bez backend API-ja koristi `python3 -m http.server 8000 -d www` (`http://127.0.0.1:8000/`).
 
 ```bash
-# 1. Pripremi Python okruženje
+# 1. Pripremi kod i Python okruženje (u produkciji root:root 755)
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
@@ -75,26 +77,26 @@ cp config/routes.example.json config/routes.local.json
 .venv/bin/python sync_garmin_map.py --login --base-dir .
 .venv/bin/python sync_garmin_map.py --base-dir . --incremental
 
-# 4. Pokreni API poslužitelj (obavezan MOJE_RUTE_API_TOKEN >= 32 znaka)
+# 4. Lokalno pokretanje API poslužitelja (obavezan MOJE_RUTE_API_TOKEN >= 32 znaka)
 export MOJE_RUTE_API_TOKEN="$(openssl rand -hex 32)"
 MOJE_RUTE_BASE_DIR=. .venv/bin/python api_server.py
 ```
 
-Za sustavno pokretanje pod korisnikom `garmin-map`, koristi jedinice iz `deploy/` (`systemctl enable --now garmin-map-api.service garmin-map-sync.timer`) uz `chmod 600 /opt/garmin-map/.env` i `.htpasswd` zaštitu cijelog vhosta.
+Za sustavno pokretanje pod korisnikom `garmin-map` koristi jedinice iz `deploy/` (`StateDirectory=garmin-map` za podatke u `/var/lib/garmin-map`, `systemctl enable --now garmin-map-api.service garmin-map-sync.timer`) uz `chmod 600 /opt/garmin-map/.env` i `.htpasswd` zaštitu cijelog vhosta.
 
 ### Docker Compose
 
 ```bash
-mkdir -p data && sudo chown -R 10001:10001 data
-htpasswd -B -c deploy/.htpasswd korisnik
-export MOJE_RUTE_API_TOKEN="$(openssl rand -hex 32)"
-docker compose up --build -d
+mkdir -p data/www && sudo chown -R 10001:10001 data && sudo chown 10001:101 data/www && sudo chmod 751 data && sudo chmod 2750 data/www
+htpasswd -B -c deploy/.htpasswd korisnik   # ili: docker run --rm httpd:2.4-alpine htpasswd -nbB korisnik 'lozinka' > deploy/.htpasswd
+printf 'MOJE_RUTE_API_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env && chmod 600 .env
+./deploy/preflight.sh && docker compose up --build -d
 
 # Opcionalno jednokratno povezivanje Garmin Connecta:
 docker compose run --rm -it api python /app/sync_garmin_map.py --login --base-dir /data
 ```
 
-Aplikacija sluša na `http://127.0.0.1:8080/` iza obavezne HTTP Basic autentifikacije (`deploy/.htpasswd`).
+Aplikacija se otvara na `http://127.0.0.1:8080/` (ili tvojoj HTTPS domeni iza reverse proxyja) uz obaveznu HTTP Basic autentifikaciju (`deploy/.htpasswd`). Napomena o vidljivosti podataka: **self-hosted instanca je jednokorisnička (*single-tenant*)** — svi prijavljeni korisnici vide zajedničke rute u `tracks_data.js`, dok u Demo / Google Drive načinu svaki korisnik vidi isključivo svoje rute.
 
 ### Redoslijed konfiguracije ruta i varijable okruženja
 Konfiguracija ruta (`routes_config`) učitava se iz prve pronađene datoteke: `MOJE_RUTE_ROUTES_CONFIG` → `<base_dir>/routes_config.json` → `config/routes.local.json`.

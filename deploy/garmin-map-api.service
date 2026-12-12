@@ -5,14 +5,18 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-# Preporuka produkcije: kreiraj namjenskog korisnika garmin-map (`useradd -r -s /usr/sbin/nologin -d /opt/garmin-map garmin-map`)
-# i po potrebi dodaj nginx/www-data u grupu (`usermod -aG garmin-map www-data`) da moze citati 0640 tracks_data.js.
+# Kod i .venv u /opt/garmin-map pripadaju root:root (755, read-only za servis),
+# a promjenjivi podaci zive u StateDirectory (/var/lib/garmin-map).
+# Za citanje 0640 tracks_data.js dodaj web korisnika u grupu (`usermod -aG garmin-map www-data`).
 User=garmin-map
 Group=garmin-map
 UMask=0027
 WorkingDirectory=/opt/garmin-map
+StateDirectory=garmin-map
+StateDirectoryMode=0750
+Environment=MOJE_RUTE_BASE_DIR=/var/lib/garmin-map
 EnvironmentFile=-/opt/garmin-map/.env
-ExecStart=/opt/garmin-map/.venv/bin/python /opt/garmin-map/api_server.py
+ExecStart=/opt/garmin-map/.venv/bin/python /opt/garmin-map/api_server.py --base-dir /var/lib/garmin-map
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
@@ -20,7 +24,6 @@ PrivateTmp=true
 PrivateDevices=true
 ProtectHome=true
 ProtectSystem=strict
-ReadWritePaths=/opt/garmin-map
 CapabilityBoundingSet=
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 SystemCallFilter=@system-service

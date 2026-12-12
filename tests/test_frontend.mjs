@@ -217,15 +217,15 @@ test("trackMatchesQuery i trackMatchesDates podrzavaju dijakritike, datume i opr
     d: "2026-11-08",
     t: "10:15",
     c: "bike_mtb",
-    g: "Demo Bike",
-    desc: "Makadam preko šumske ceste",
+    g: "XC Hardtail",
+    desc: "Makadam preko Šestine",
     src: "Garmin"
   };
 
   assert.equal(ctx.trackMatchesQuery(r1, "zumberak kremsnite", cats), true);
   assert.equal(ctx.trackMatchesQuery(r1, "08.11.2026", cats), true);
   assert.equal(ctx.trackMatchesQuery(r1, "studeni 2026", cats), true);
-  assert.equal(ctx.trackMatchesQuery(r1, "demo bike sumske", cats), true);
+  assert.equal(ctx.trackMatchesQuery(r1, "xc hardtail sestin", cats), true);
   assert.equal(ctx.trackMatchesQuery(r1, "velebit", cats), false);
 
   assert.equal(ctx.trackMatchesDates(r1, "2026-11-01", "2026-11-30"), true);
@@ -264,6 +264,7 @@ test("sigurnost: SRI hashovi, CSP meta, revokeObjectURL i sanitizeImportedTrack"
   const cspMatch = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/);
   assert.ok(cspMatch, "Nedostaje CSP meta oznaka");
   assert.ok(!/script-src[^;]*'unsafe-inline'/.test(cspMatch[1]), "script-src ne smije sadrzavati unsafe-inline");
+  assert.ok(!cspMatch[1].includes("cloudflareinsights"), "CSP aplikacije ne smije dopustati cloudflareinsights");
   const cdnTags = html.match(/(?:href|src)="https:\/\/unpkg\.com\/[^"]+"/g) || [];
   assert.equal(cdnTags.length, 6, "Ocekivano 6 unpkg.com CDN resursa");
   const integrityTags = html.match(/integrity="sha384-[A-Za-z0-9+/=]+"/g) || [];
@@ -363,7 +364,7 @@ test("MojeRuteDB: putMany([r1, r2]) pa getAll() vraca 2 zapisa", async () => {
         return {
           objectStoreNames: { contains: (s) => storeNames.has(s) },
           createObjectStore: (s) => { storeNames.add(s); },
-          transaction() {
+          transaction(storeName) {
             const data = stores.get(name);
             const tx = {
               oncomplete: null,
@@ -411,11 +412,13 @@ test("Google Drive vault merge: import, tombstone brisanje i blokada praznog pus
   const mk = (id, u = "2026-12-10T10:00:00Z") => ({ id, p: "_p~iF~ps|U_ulLnnqC", n: `Ruta ${id}`, c: "bike_mtb", km: 10, updated_at: u });
   const remote3 = [mk("a"), mk("b"), mk("c")];
 
+  // (a) remote 3 rute, lokalno 0, uvoz 1 daje push s 4 rute
   const sA = ctx.mergeRouteVaultState([mk("d", "2026-12-12T10:00:00Z")], remote3, []);
   assert.equal(sA.activeRoutes.length, 4);
   assert.equal(sA.vaultItems.length, 4);
   assert.equal(ctx.canPushRouteVault(sA.vaultItems, remote3), true);
 
+  // (b) remote 3, lokalno brise 1 -> push ima 3 zapisa (2 aktivne + 1 tombstone)
   const sB = ctx.mergeRouteVaultState(
     [mk("a"), mk("c")],
     remote3,
@@ -428,9 +431,11 @@ test("Google Drive vault merge: import, tombstone brisanje i blokada praznog pus
   assert.equal(sB.vaultItems.length, 3);
   assert.equal(ctx.canPushRouteVault(sB.vaultItems, remote3), true);
 
+  // (c) pushana lista nikad nije prazna niti manja ako remote nije prazan
   assert.equal(ctx.canPushRouteVault([], remote3), false);
   assert.equal(ctx.canPushRouteVault([mk("a")], remote3), false);
 
+  // Očisti lokalno ne smije zvati syncCloudIfSignedIn
   const clearIdx = script.indexOf('document.getElementById("clearLocalBtn").onclick');
   const clearEnd = script.indexOf('document.getElementById("toggleDemoHideBtn").onclick', clearIdx);
   assert.ok(clearIdx !== -1 && clearEnd !== -1);
@@ -443,3 +448,41 @@ test("API health: 401 prikazuje gumb za unos tokena bez prompta pri ucitavanju",
   assert.ok(script.includes("serverAuthRequired"), "Nedostaje pracenje serverAuthRequired statusa");
   assert.ok(script.includes("homeApiTokenBtn"), "Nedostaje rukovatelj za homeApiTokenBtn");
 });
+
+test("showSyncToast koristi textContent i ne dopusta HTML injekciju u porukama gresaka", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("let syncToastTimer = null;");
+  const i1 = script.indexOf('document.getElementById("syncLatestBtn").onclick', i0);
+  assert.ok(i0 !== -1 && i1 !== -1, "Nije pronadjen showSyncToast blok");
+
+  let innerHtmlWrites = 0;
+  const fakeEl = {
+    className: "",
+    _text: "",
+    set textContent(v) { this._text = String(v); },
+    get textContent() { return this._text; },
+    set innerHTML(_v) { innerHtmlWrites += 1; },
+    get innerHTML() { return ""; }
+  };
+  const ctx = {
+    document: { getElementById: (id) => (id === "syncToast" ? fakeEl : null) },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    String
+  };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+
+  const payload = "<img src=x onerror=alert(1)>";
+  ctx.showSyncToast(payload, "err", 0);
+  assert.equal(innerHtmlWrites, 0, "showSyncToast ne smije pisati u innerHTML");
+  assert.equal(fakeEl.textContent, payload);
+  assert.equal(typeof ctx.showSyncToastHtml, "function", "Ocekivan odvojeni showSyncToastHtml za HTML poruke");
+});
+
+test("UI prepoznaje garmin: not_connected i prikazuje poruku umjesto 0 aktivnosti", () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes('res.garmin === "not_connected"'), "Nedostaje provjera res.garmin === not_connected u UI");
+});
+
+

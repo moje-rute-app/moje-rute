@@ -230,6 +230,39 @@ class ParserTests(unittest.TestCase):
         fully_inside = [[(45.8000, 15.9000), (45.8010, 15.9005)]]
         self.assertEqual(sync_garmin_map.apply_privacy_zones_to_segments(fully_inside, zones), [])
 
+    def test_planned_route_applies_privacy_zone_and_keeps_full_metrics(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            (base / "routes_config.json").write_text(
+                json.dumps({"privacy_zones": [{"lat": 45.90, "lon": 15.80, "radius_m": 400}]}),
+                encoding="utf-8",
+            )
+            pdir = base / "planned_gpx"
+            pdir.mkdir(parents=True, exist_ok=True)
+            pts_xml = "\n".join(
+                f'<trkpt lat="{45.90 + i * 0.0005:.6f}" lon="15.800000"><ele>{100 + i * 5}</ele></trkpt>'
+                for i in range(60)
+            )
+            (pdir / "jutro.gpx").write_text(
+                f'<?xml version="1.0"?><gpx version="1.1"><trk><name>Jutarnji Plan</name><trkseg>{pts_xml}</trkseg></trk></gpx>',
+                encoding="utf-8",
+            )
+            rc = sync_garmin_map.main_args(["--base-dir", str(base), "--planned-only"])
+            self.assertEqual(rc, 0)
+            raw_js = (base / "www" / "tracks_data.js").read_text(encoding="utf-8")
+            payload = json.loads(raw_js[raw_js.index("{"):raw_js.rindex("}") + 1])
+            self.assertEqual(len(payload["planned"]), 1)
+            pl = payload["planned"][0]
+            # Puna udaljenost (~3.28 km) i visina (100..395 m) ostaju iz punog traga
+            self.assertGreater(pl["km"], 3.0)
+            self.assertEqual(pl["mine"], 100)
+            self.assertEqual(pl["maxe"], 395)
+            # Dekodirani javni polyline nema točke unutar 400 m od (45.90, 15.80)
+            pub_pts = sync_garmin_map._decode_polyline_pts(pl["p"])
+            self.assertLess(len(pub_pts), 60)
+            for la, lo in pub_pts:
+                self.assertGreater(sync_garmin_map.dist_m((la, lo), (45.90, 15.80)), 400.0)
+
     def test_planned_only_works_without_garmin_or_catalog(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)
@@ -589,7 +622,8 @@ class ApiIntegrationTests(unittest.TestCase):
 
     def test_sync_latest_endpoint(self) -> None:
         fake_sum = {"total": 10, "added_count": 1, "added": [{"id": "123", "n": "Popodnevna", "d": "2026-12-09", "km": 4.0}]}
-        with mock.patch.object(api_server, "run_sync_script", return_value=fake_sum) as mocked:
+        with mock.patch.object(api_server, "has_garmin_tokenstore", return_value=True), \
+             mock.patch.object(api_server, "run_sync_script", return_value=fake_sum) as mocked:
             code, res = self._req("POST", "/api/sync-latest", {})
         self.assertEqual(code, 200)
         self.assertTrue(res["ok"])
@@ -700,6 +734,19 @@ class ApiIntegrationTests(unittest.TestCase):
         code_bad, _ = self._req("GET", "/api/track-telemetry?id=../secret")
         self.assertEqual(code_bad, 404)
 
+    def test_startup_writable_dir_check_fails_with_clear_chown_hint(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            with mock.patch("pathlib.Path.write_text", side_effect=PermissionError("denied")):
+                ok_api, msg_api = api_server.check_writable_dirs(base)
+                ok_sync, msg_sync = sync_garmin_map.check_writable_dirs(base)
+            self.assertFalse(ok_api)
+            self.assertIn("10001", msg_api)
+            self.assertIn("chown", msg_api)
+            self.assertFalse(ok_sync)
+            self.assertIn("10001", msg_sync)
+            self.assertIn("chown", msg_sync)
+
     def test_upload_without_garmin_tokenstore_succeeds_locally(self) -> None:
         gpx = """<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
@@ -720,6 +767,57 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertTrue(res["ok"])
         self.assertFalse(res["garmin_synced"])
         self.assertEqual(res["garmin_error"], "Garmin nije povezan")
+
+    def test_sync_garmin_without_tokenstore_returns_not_connected(self) -> None:
+        with mock.patch.object(api_server, "run_sync_script", return_value={"total": 0, "planned_count": 0}) as mocked:
+            code, res = self._req("POST", "/api/sync-garmin", {})
+            code_l, res_l = self._req("POST", "/api/sync-latest", {})
+        mocked.assert_not_called()
+        self.assertEqual(code, 200)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res.get("garmin"), "not_connected")
+        self.assertIn("Garmin nije povezan", res.get("message", ""))
+        self.assertEqual(code_l, 200)
+        self.assertEqual(res_l.get("garmin"), "not_connected")
+        self.assertIn("Garmin nije povezan", res_l.get("message", ""))
+
+    def test_failed_upload_rolls_back_file_and_deduplicates_identical_gpx(self) -> None:
+        gpx = """<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>Test Rollback</name><trkseg>
+    <trkpt lat="45.8000" lon="16.0000"><ele>120</ele></trkpt>
+    <trkpt lat="45.8100" lon="16.0100"><ele>150</ele></trkpt>
+  </trkseg></trk>
+</gpx>"""
+        with mock.patch.object(api_server, "run_sync_script", side_effect=RuntimeError("boom")):
+            code_fail, _ = self._req(
+                "POST",
+                "/api/upload-planned",
+                {"filename": "Test Rollback.gpx", "data_b64": encode_b64(gpx), "sync_garmin": False},
+            )
+        self.assertEqual(code_fail, 500)
+        self.assertFalse((api_server.PLANNED_DIR / "Test_Rollback.gpx").exists(), "Neuspjeli upload ne smije ostaviti GPX datoteku")
+        meta_file = api_server.PLANNED_DIR / "meta.json"
+        if meta_file.exists():
+            self.assertNotIn("Test_Rollback", json.loads(meta_file.read_text(encoding="utf-8")))
+
+        with mock.patch.object(api_server, "run_sync_script", return_value={"planned_count": 1}):
+            code_ok, res_ok = self._req(
+                "POST",
+                "/api/upload-planned",
+                {"filename": "Test Rollback.gpx", "data_b64": encode_b64(gpx), "sync_garmin": False},
+            )
+            code_dup, res_dup = self._req(
+                "POST",
+                "/api/upload-planned",
+                {"filename": "Test Rollback.gpx", "data_b64": encode_b64(gpx), "sync_garmin": False},
+            )
+        self.assertEqual(code_ok, 200)
+        self.assertEqual(res_ok["id"], "plan_Test_Rollback")
+        self.assertTrue((api_server.PLANNED_DIR / "Test_Rollback.gpx").exists())
+        self.assertEqual(code_dup, 200)
+        self.assertEqual(res_dup["id"], "plan_Test_Rollback")
+        self.assertFalse((api_server.PLANNED_DIR / "Test_Rollback_2.gpx").exists())
 
 
 if __name__ == "__main__":

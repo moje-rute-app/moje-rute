@@ -23,6 +23,11 @@ moje-rute.example.com {
         }
     }
 
+    handle /tracks_data.js {
+        root * /var/lib/garmin-map/www
+        file_server
+    }
+
     handle {
         root * /opt/garmin-map/www
         try_files {path} /index.html

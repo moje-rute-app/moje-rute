@@ -12,7 +12,7 @@
 
 ## Vanjski servisi koji se pozivaju izravno iz preglednika
 - **CDN biblioteke (`unpkg.com`):** JavaScript i CSS biblioteke (`leaflet@1.9.4`, `maplibre-gl@4.7.1`, `three@0.147.0`) učitavaju se s `unpkg.com` uz strogu `sha384` Subresource Integrity (SRI) provjeru.
-- **Cloudflare Web Analytics (samo javni GitHub Pages portal):** anonimno mjerenje broja posjeta bez kolačića (*cookie-less*), bez praćenja korisnika između stranica i bez prikupljanja osobnih podataka ili GPS tragova (`static.cloudflareinsights.com` / `cloudflareinsights.com`). Na *self-hosted* instalacijama ova opcija nije aktivna.
+- **Cloudflare Web Analytics (isključivo landing stranica i dokumentacija na GitHub Pagesu):** anonimno mjerenje broja posjeta bez kolačića (*cookie-less*), bez praćenja korisnika između stranica i bez prikupljanja osobnih podataka ili GPS tragova (`static.cloudflareinsights.com` / `cloudflareinsights.com`). Beacon se **nikada** ne učitava unutar same aplikacije (`/demo/` niti na *self-hosted* instalacijama).
 - **Google OAuth & Drive (`appDataFolder`, samo ako uključite Cloud Sync):** `accounts.google.com`, `oauth2.googleapis.com` i `www.googleapis.com` koriste se isključivo za prijavu i pohranu rute u vašu privatnu aplikacijsku mapu.
 - **Kartografske pločice i javni slojevi:** zadana podloga je **Google Karta** (`gmap`), a podržani su još Google Satelit/Teren, Esri, OpenTopoMap, CyclOSM (`tile-cyclosm.openstreetmap.fr`), Waymarked Trails i OpenStreetMap javni GPS tragovi (`gps-*.tile.openstreetmap.org`); oni primaju standardne HTTP zahtjeve za pločice unutar trenutnog prikaza.
 - **Visine i reljef (3D Kocka / Flyover / DEM):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).

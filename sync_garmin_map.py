@@ -2158,6 +2158,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 
 def main_args(argv: list[str] | None = None) -> int:
+    if hasattr(os, "umask"):
+        os.umask(0o027)
     parser = build_arg_parser()
     args = parser.parse_args(argv)
     if args.no_osrm:
@@ -2175,8 +2177,32 @@ def main() -> int:
     return main_args(None)
 
 
+def check_writable_dirs(base_dir: Path) -> tuple[bool, str]:
+    """Provjeri prava pisanja za baznu mapu, www/ i planned_gpx/ prije synca."""
+    uid = os.getuid() if hasattr(os, "getuid") else "?"
+    for d in (base_dir, base_dir / "www", base_dir / "planned_gpx"):
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            if hasattr(os, "geteuid") and not os.access(d, os.W_OK | os.X_OK):
+                raise PermissionError(f"Nema W_OK/X_OK za {d}")
+            probe = d / f".write_probe.{os.getpid()}"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink(missing_ok=True)
+        except OSError as exc:
+            return False, (
+                f"Nema prava pisanja u {d} (uid={uid}: {exc}). "
+                f"Za Docker pokreni: mkdir -p data/www && sudo chown -R 10001:10001 data && "
+                f"sudo chown 10001:101 data/www && sudo chmod 751 data && sudo chmod 2750 data/www"
+            )
+    return True, ""
+
+
 def _run_main(args: argparse.Namespace) -> int:
     base = args.base_dir
+    ok_wr, wr_msg = check_writable_dirs(base)
+    if not ok_wr:
+        print(f"[sync] GREŠKA: {wr_msg}", file=sys.stderr, flush=True)
+        return 2
     load_routes_config(base)
     archive_catalog_dir = base / "archive_catalog"
     gpx_dir = base / "archive_gpx"
@@ -2274,7 +2300,10 @@ def _run_main(args: argparse.Namespace) -> int:
             pact["ep"] = downsample_profile(eles, 24)
             pact["loop"] = is_loop
             pact["desc"] = desc
-            pact["p"] = encode_polyline(segs[0]) if len(segs) == 1 else [encode_polyline(s) for s in segs]
+            pub_segs = apply_privacy_zones_to_segments(segs)
+            if not pub_segs:
+                continue
+            pact["p"] = encode_polyline(pub_segs[0]) if len(pub_segs) == 1 else [encode_polyline(s) for s in pub_segs]
             planned_tracks.append(pact)
 
     courses_dir = base / "courses_gpx"
@@ -2336,7 +2365,10 @@ def _run_main(args: argparse.Namespace) -> int:
         pact["ep"] = downsample_profile(eles, 24)
         pact["loop"] = is_loop
         pact["desc"] = desc
-        pact["p"] = encode_polyline(segs[0]) if len(segs) == 1 else [encode_polyline(s) for s in segs]
+        pub_segs = apply_privacy_zones_to_segments(segs)
+        if not pub_segs:
+            continue
+        pact["p"] = encode_polyline(pub_segs[0]) if len(pub_segs) == 1 else [encode_polyline(s) for s in pub_segs]
         planned_tracks.append(pact)
 
     planned_tracks.sort(key=lambda t: (0 if "MTB Planning" in t.get("src", "") else (1 if "My Tracks" in t.get("src", "") else 2), t["n"].lower()))
