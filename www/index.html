@@ -93,6 +93,10 @@
       --input-border: rgba(148, 179, 214, 0.22);
       --text: #f1f5f9;
       --muted: #94a3b8;
+      --bike-road: #0284c7;
+      --bike-gravel: #d97706;
+      --bike-mtb: #0891b2;
+      --bike-ride: #1d4ed8;
       --bike-commute: #3b82f6;
       --bike-mtb: #29a9f8;
       --hike: #f59e0b;
@@ -259,7 +263,10 @@
       display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 20px;
       font-size: 11px; font-weight: 700;
     }
-    .sport-pill.bike_mtb { background: #e0f2fe; color: #0369a1; }
+    .sport-pill.bike_road { background: #e0f2fe; color: #0369a1; }
+    .sport-pill.bike_gravel { background: #fef3c7; color: #b45309; }
+    .sport-pill.bike_mtb { background: #cffafe; color: #0e7490; }
+    .sport-pill.bike_ride { background: #e6f1fb; color: #185fa5; }
     .sport-pill.bike_commute { background: #e6f1fb; color: #185fa5; }
     .sport-pill.hike { background: #faeeda; color: #854f0b; }
     .sport-pill.walk { background: #e9f4dc; color: #466e15; }
@@ -1168,7 +1175,7 @@
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <button class="mini-btn" id="homeMapAllBtn" style="flex:0 0 auto;white-space:nowrap;padding:4px 10px;">Sve</button>
-              <button class="mini-btn" id="homeMapMtbHikeBtn" style="flex:0 0 auto;white-space:nowrap;padding:4px 10px;">Bez commutea</button>
+              <button class="mini-btn" id="homeMapMtbHikeBtn" style="flex:0 0 auto;white-space:nowrap;padding:4px 10px;">Bez vožnji na posao</button>
               <button id="homeExpandMapBtn" class="pill-btn active" style="padding:5px 10px;font-size:12px;"><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg> Puna karta</button>
             </div>
           </div>
@@ -1179,9 +1186,12 @@
           <div class="feed-bar">
             <div class="feed-top-row">
               <div class="feed-pills" id="homeFeedPills">
-                <button class="top10-pill active" data-feed="long">Bez commutea (&gt;10 km)</button>
+                <button class="top10-pill active" data-feed="long">Bez vožnji na posao</button>
                 <button class="top10-pill" data-feed="all">Sve</button>
+                <button class="top10-pill" data-feed="bike_road">Cesta</button>
+                <button class="top10-pill" data-feed="bike_gravel">Gravel</button>
                 <button class="top10-pill" data-feed="bike_mtb">MTB</button>
+                <button class="top10-pill" data-feed="bike_ride">Biciklizam</button>
                 <button class="top10-pill" data-feed="hike">Planinarenje</button>
                 <button class="top10-pill" data-feed="walk">Hodanje</button>
                 <button class="top10-pill" data-feed="planned">Planirano</button>
@@ -1443,7 +1453,7 @@
             <option value="mountain_biking">Brdski biciklizam (MTB)</option>
             <option value="gravel_cycling">Gravel biciklizam</option>
             <option value="road_biking">Cestovni biciklizam / Cesta</option>
-            <option value="cycling">Commute / Gradski bicikl</option>
+            <option value="cycling">Biciklizam (općenito)</option>
             <option value="hiking">Planinarenje (Hiking)</option>
             <option value="walking">Hodanje</option>
           </select>
@@ -1517,6 +1527,10 @@
             <option value="walking">Hodanje (Walking)</option>
           </select>
         </div>
+        <label id="editCommuteWrap" style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
+          <input id="editCommuteChk" type="checkbox" style="width:16px;height:16px;accent-color:var(--accent);" />
+          <span>Vožnja na posao (commute)</span>
+        </label>
         <label id="editGarminWrap" style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
           <input id="editGarminChk" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent);" />
           <span>Sinkroniziraj promjenu na Garmin Connect</span>
@@ -1658,6 +1672,6 @@
   <script src="tracks_data.demo.js"></script>
   <script src="cloud-config.js"></script>
   <script src="cloud-account.js?v=fb88900d"></script>
-  <script src="app.js?v=569bc433"></script>
+  <script src="app.js?v=b6cf7eba"></script>
 </body>
 </html>

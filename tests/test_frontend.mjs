@@ -177,9 +177,10 @@ test("encodePolyline i finalizeParsedRoute rade round-trip za IndexedDB uvoz", (
   };
   const decodeFn = extractFn("function decodePolyline(", "function fmtDur(");
   const encFn = extractFn("function encodePolyline(", "function parseGpxText(");
+  const commFn = extractFn("function computeCommuteFlag(", "function sanitizeImportedTrack(");
   const ctx = { Math, Date, Number, Array, Set, String };
   vm.createContext(ctx);
-  vm.runInContext(`${decodeFn}\n${encFn}`, ctx);
+  vm.runInContext(`${decodeFn}\n${encFn}\n${commFn}`, ctx);
 
   const pts = [[45.8150, 15.9800], [45.8250, 15.9900], [45.8350, 16.0000]];
   const poly = ctx.encodePolyline(pts);
@@ -273,7 +274,7 @@ test("sigurnost: SRI hashovi, CSP meta, revokeObjectURL i sanitizeImportedTrack"
   assert.ok(!script.includes("bindTooltip(p.name)"), "POI tooltip mora biti escapean");
   assert.ok(script.includes("renderer.forceContextLoss()"), "3D Kocka mora pozvati forceContextLoss");
 
-  const i0 = script.indexOf("function sanitizeImportedTrack(");
+  const i0 = script.indexOf("function normalizeCategory(");
   const i1 = script.indexOf("async function parseAnyRouteFile(", i0);
   const ctx = { String, Number, Boolean, Array, Date, Math };
   vm.createContext(ctx);
@@ -400,7 +401,7 @@ test("MojeRuteDB: putMany([r1, r2]) pa getAll() vraca 2 zapisa", async () => {
 
 test("Google Drive vault merge: import, tombstone brisanje i blokada praznog pusha", () => {
   const { script } = extractInlineAppScript();
-  const i0 = script.indexOf("function sanitizeImportedTrack(");
+  const i0 = script.indexOf("function normalizeCategory(");
   const i1 = script.indexOf("async function parseAnyRouteFile(", i0);
   const ctx = { String, Number, Boolean, Array, Date, Math, Map };
   vm.createContext(ctx);
@@ -883,4 +884,61 @@ test("pages.yml: cloud-config.js se generira iz repo varijable, bez secreta i be
   assert.ok(wf.includes("cloud-config.js"));
   assert.ok(/GOOGLE_CLIENT_ID[^\n]*\n[\s\S]*apps\\\.googleusercontent\\\.com/.test(wf), "format Client ID-a se validira u buildu");
   assert.ok(wf.includes("_pages/demo/cloud-config.js"), "cloud-config.js ide samo uz aplikaciju");
+});
+
+test("nova klasifikacija biciklizma: normalizeCategory, vault migracija, commute mjesta i filter", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(script.includes("function normalizeCategory("), "Nedostaje normalizeCategory u app.js");
+  assert.ok(script.includes("function computeCommuteFlag("), "Nedostaje computeCommuteFlag u app.js");
+  assert.ok(html.includes("Bez vožnji na posao"), "Filter treba nositi naziv 'Bez vožnji na posao'");
+
+  const iNorm = script.indexOf("function normalizeCategory(");
+  const iParse = script.indexOf("function sanitizeImportedTrack(", iNorm);
+  const iMergeEnd = script.indexOf("async function parseAnyRouteFile(", iParse);
+  assert.ok(iNorm !== -1 && iParse !== -1 && iMergeEnd !== -1);
+
+  const ctx = {
+    Math,
+    Date,
+    Map,
+    Set,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    RegExp,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(iNorm, iMergeEnd), ctx);
+
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_commute", "cycling") }, { c: "bike_ride", cm: 1 });
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_commute", "road_biking") }, { c: "bike_road", cm: 1 });
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_mtb", "road_biking") }, { c: "bike_road", cm: 0 });
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_mtb", "gravel_cycling") }, { c: "bike_gravel", cm: 0 });
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_mtb", "cyclocross") }, { c: "bike_gravel", cm: 0 });
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_mtb", "mountain_biking") }, { c: "bike_mtb", cm: 0 });
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_mtb", "") }, { c: "bike_mtb", cm: 0 });
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_road", "cycling") }, { c: "bike_road", cm: 0 });
+
+  const legacyRemote = [
+    { id: "v1", p: "_p~iF~ps|U_ulLnnqC", n: "Stari commute", c: "bike_commute", ty: "cycling", km: 6, updated_at: "2026-12-01T10:00:00Z" },
+    { id: "v2", p: "_p~iF~ps|U_ulLnnqC", n: "Stari road", c: "bike_mtb", ty: "road_biking", km: 55, updated_at: "2026-12-01T10:00:00Z" },
+    { id: "v3", p: "_p~iF~ps|U_ulLnnqC", n: "Stari gravel", c: "bike_mtb", ty: "gravel_cycling", km: 40, updated_at: "2026-12-01T10:00:00Z" },
+  ];
+  const merged = ctx.mergeRouteVaultState([], legacyRemote, []);
+  assert.equal(merged.activeRoutes.length, 3);
+  const byId = Object.fromEntries(merged.activeRoutes.map((r) => [r.id, r]));
+  assert.equal(byId.v1.c, "bike_ride");
+  assert.equal(byId.v1.cm, 1);
+  assert.equal(byId.v2.c, "bike_road");
+  assert.equal(byId.v3.c, "bike_gravel");
+
+  const places = [
+    { name: "Kuća", lat: 45.8, lon: 15.9, radius_m: 300 },
+    { name: "Posao", lat: 45.82, lon: 15.95, radius_m: 300 },
+  ];
+  assert.equal(ctx.computeCommuteFlag([[45.8005, 15.9005], [45.8205, 15.9505]], [], null), 0);
+  assert.equal(ctx.computeCommuteFlag([[45.8005, 15.9005], [45.8205, 15.9505]], places, null), 1);
+  assert.equal(ctx.computeCommuteFlag([[45.8005, 15.9005], [45.8205, 15.9505]], places, 0), 0);
 });

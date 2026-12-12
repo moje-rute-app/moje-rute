@@ -37,8 +37,12 @@ try:
 except ImportError:  # pragma: no cover - test/CI bez Garmin biblioteke
     Garmin = None  # type: ignore[assignment]
 
+BIKE_ROAD_TYPES = {"road_biking", "virtual_ride"}
+BIKE_GRAVEL_TYPES = {"gravel_cycling", "cyclocross"}
 BIKE_MTB_TYPES = {"mountain_biking", "e_bike_mountain"}
-BIKE_OTHER_TYPES = {"cycling", "road_biking", "gravel_cycling", "cyclocross", "biking"}
+BIKE_RIDE_TYPES = {"cycling", "biking", "e_bike_fitness"}
+BIKE_ALL_CATS = ("bike_road", "bike_gravel", "bike_mtb", "bike_ride")
+COMPLETED_CATS = ("bike_road", "bike_gravel", "bike_mtb", "bike_ride", "hike", "walk")
 HIKE_TYPES = {"hiking", "mountaineering"}
 WALK_TYPES = {"walking", "casual_walking"}
 
@@ -53,6 +57,7 @@ KEEP_SEGMENTS: dict[str, int] = {}
 SKIP_GAP_ROUTING_IDS: set[str] = set()
 BRIDGE_GAP_OVERRIDES: dict[str, float] = {}
 PRIVACY_ZONES: list[dict[str, float]] = []
+COMMUTE_PLACES: list[dict[str, Any]] = []
 
 
 def get_data_file_mode() -> int:
@@ -154,7 +159,7 @@ def apply_privacy_zones_to_segments(
 
 def load_routes_config(base: Path) -> None:
     """Učitaj osobnu konfiguraciju ruta iz vanjske JSON datoteke ako postoji."""
-    global FORCE_INCLUDE_IDS, KNOWN_ROUTES, MTB_PLANNING_COURSE_IDS, SKIP_COURSE_SUBSTRINGS, START_SPLICE_FIXES, KEEP_SEGMENTS, SKIP_GAP_ROUTING_IDS, BRIDGE_GAP_OVERRIDES, PRIVACY_ZONES
+    global FORCE_INCLUDE_IDS, KNOWN_ROUTES, MTB_PLANNING_COURSE_IDS, SKIP_COURSE_SUBSTRINGS, START_SPLICE_FIXES, KEEP_SEGMENTS, SKIP_GAP_ROUTING_IDS, BRIDGE_GAP_OVERRIDES, PRIVACY_ZONES, COMMUTE_PLACES
     candidates: list[Path] = []
     env_cfg = os.environ.get("MOJE_RUTE_ROUTES_CONFIG", "").strip()
     if env_cfg:
@@ -173,6 +178,7 @@ def load_routes_config(base: Path) -> None:
         SKIP_GAP_ROUTING_IDS = set()
         BRIDGE_GAP_OVERRIDES = {}
         PRIVACY_ZONES = []
+        COMMUTE_PLACES = []
         return
 
     data = json.loads(cfg_path.read_text(encoding="utf-8"))
@@ -206,23 +212,80 @@ def load_routes_config(base: Path) -> None:
         for z in raw_zones
         if isinstance(z, dict) and z.get("lat") is not None and z.get("lon") is not None
     ]
+    raw_places = data.get("commute_places") or []
+    COMMUTE_PLACES = [
+        {
+            "name": str(pl.get("name") or f"Mjesto {idx + 1}"),
+            "lat": float(pl["lat"]),
+            "lon": float(pl["lon"]),
+            "radius_m": max(50.0, float(pl.get("radius_m") or 300.0)),
+        }
+        for idx, pl in enumerate(raw_places)
+        if isinstance(pl, dict) and pl.get("lat") is not None and pl.get("lon") is not None
+    ]
 
 
-def local_name(tag: str) -> str:
-    return tag.split("}", 1)[-1] if "}" in tag else tag
-
-
-def classify_activity(type_key: str | None, km: float) -> str | None:
+def classify_activity(type_key: str | None, km: float = 0.0) -> str | None:
     t = (type_key or "").lower().strip()
+    if t in BIKE_ROAD_TYPES:
+        return "bike_road"
+    if t in BIKE_GRAVEL_TYPES:
+        return "bike_gravel"
     if t in BIKE_MTB_TYPES:
         return "bike_mtb"
-    if t in BIKE_OTHER_TYPES:
-        return "bike_mtb" if km > 10.0 else "bike_commute"
+    if t in BIKE_RIDE_TYPES:
+        return "bike_ride"
     if t in HIKE_TYPES:
         return "hike"
     if t in WALK_TYPES:
         return "walk"
     return None
+
+
+def normalize_category(c: str | None, ty: str | None = "", cm: Any = None) -> tuple[str, int]:
+    c_str = (c or "").strip()
+    ty_low = (ty or "").strip().lower()
+    if c_str == "bike_commute":
+        mapped = classify_activity(ty_low)
+        cat = mapped if mapped in BIKE_ALL_CATS else "bike_ride"
+        cm_val = 1 if cm is None else (1 if cm else 0)
+        return cat, cm_val
+    if c_str == "bike_mtb":
+        cm_val = 1 if cm else 0
+        if ty_low in BIKE_ROAD_TYPES:
+            return "bike_road", cm_val
+        if ty_low in BIKE_GRAVEL_TYPES:
+            return "bike_gravel", cm_val
+        return "bike_mtb", cm_val
+    if c_str in COMPLETED_CATS:
+        return c_str, (1 if cm else 0)
+    mapped = classify_activity(ty_low)
+    return (mapped or "bike_ride"), (1 if cm else 0)
+
+
+def compute_auto_commute(pts: list[tuple[float, float]], places: list[dict[str, Any]] | None = None) -> int:
+    pl_list = COMMUTE_PLACES if places is None else places
+    if len(pl_list) < 2 or len(pts) < 2:
+        return 0
+    start_pt = pts[0]
+    end_pt = pts[-1]
+    start_idx = next(
+        (i for i, pl in enumerate(pl_list) if dist_m(start_pt, (float(pl["lat"]), float(pl["lon"]))) <= float(pl.get("radius_m") or 300.0)),
+        None,
+    )
+    if start_idx is None:
+        return 0
+    end_idx = next(
+        (i for i, pl in enumerate(pl_list) if dist_m(end_pt, (float(pl["lat"]), float(pl["lon"]))) <= float(pl.get("radius_m") or 300.0)),
+        None,
+    )
+    if end_idx is None or end_idx == start_idx:
+        return 0
+    return 1
+
+
+def local_name(tag: str) -> str:
+    return tag.split("}", 1)[-1] if "}" in tag else tag
 
 
 def dist_m(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -643,8 +706,8 @@ def build_description(act: dict[str, Any], pts: list[tuple[float, float]], eles:
             terrain = "Zahtjevna brdska biciklistička ruta"
         elif ele_per_km >= 9:
             terrain = "Valovita biciklistička ruta"
-        elif km <= 10.0:
-            terrain = "Gradska / commute vožnja"
+        elif act.get("cm"):
+            terrain = "Vožnja na posao (commute)"
         else:
             terrain = "Ravničarska duža vožnja"
     else:
@@ -1035,7 +1098,7 @@ def build_completed_data(
                 hr_vals = [p["hr"] for p in parts if p["hr"] > 0]
                 act["hr"] = int(round(sum(hr_vals) / len(hr_vals))) if hr_vals else 0
             act["maxhr"] = max((p["maxhr"] for p in parts), default=0)
-            if any(p["c"] == "bike_mtb" for p in parts) or (act["c"].startswith("bike") and act["km"] > 10.0):
+            if any(p["c"] == "bike_mtb" for p in parts):
                 act["c"] = "bike_mtb"
             if len(present_ids) > 1:
                 act["merged"] = present_ids
@@ -1096,6 +1159,8 @@ def build_completed_data(
                 g_obj["cnt"] += 1
                 g_obj["last_used"] = max(g_obj.get("last_used") or "", f"{act['d']} {act['t']}".strip())
 
+        if act["c"].startswith("bike_") and compute_auto_commute(flat_pts):
+            act["cm"] = 1
         desc, is_loop = build_description(act, flat_pts, eles, custom_descs)
         act["pts"] = len(flat_pts)
         act["mine"] = int(round(min(eles))) if eles else None
@@ -1141,7 +1206,13 @@ def build_completed_data(
             if spd_v <= 0 and dur_s > 0 and km > 0:
                 spd_v = round(km / (dur_s / 3600.0), 1)
             ele_gain = calc_ele_gain(eles, threshold=2.0)
-            cat_val = str(ov.get("c") or ("bike_mtb" if km > 10.0 else "bike_commute"))
+            raw_ov_c = str(ov.get("c") or "")
+            raw_ov_ty = str(ov.get("ty") or "cycling")
+            if raw_ov_c:
+                cat_val, cm_val = normalize_category(raw_ov_c, raw_ov_ty, ov.get("cm"))
+            else:
+                cat_val = classify_activity(raw_ov_ty) or "bike_ride"
+                cm_val = 1 if ov.get("cm") else compute_auto_commute(flat_pts)
             extra_id = f"extra_{gf.stem}"
             act = {
                 "id": extra_id,
@@ -1151,7 +1222,7 @@ def build_completed_data(
                 "m": int(date_str[5:7]),
                 "n": str(ov.get("n") or meta_name or gf.stem).strip(),
                 "c": cat_val,
-                "ty": "mountain_biking" if cat_val == "bike_mtb" else "cycling",
+                "ty": raw_ov_ty,
                 "km": km,
                 "dur": dur_s,
                 "spd": spd_v,
@@ -1161,6 +1232,8 @@ def build_completed_data(
                 "maxhr": 0,
                 "extra": True,
             }
+            if cm_val:
+                act["cm"] = 1
             desc, is_loop = build_description(act, flat_pts, eles, custom_descs)
             act["pts"] = len(flat_pts)
             act["mine"] = int(round(min(eles))) if eles else None
@@ -1180,10 +1253,9 @@ def build_completed_data(
     summary = {
         "total": len(tracks),
         "planned_count": 0,
-        "bike_commute": sum(1 for t in tracks if t["c"] == "bike_commute"),
-        "bike_mtb": sum(1 for t in tracks if t["c"] == "bike_mtb"),
-        "hike": sum(1 for t in tracks if t["c"] == "hike"),
-        "walk": sum(1 for t in tracks if t["c"] == "walk"),
+        **{ck: sum(1 for t in tracks if t.get("c") == ck) for ck in COMPLETED_CATS},
+        "commute_count": sum(1 for t in tracks if t.get("cm")),
+        "commute_km": round(sum(float(t.get("km") or 0.0) for t in tracks if t.get("cm")), 1),
         "recent_count": recent_cnt,
         "merged_groups": merged_done,
         "multi_segment_tracks": sum(1 for t in tracks if isinstance(t["p"], list)),
@@ -1353,7 +1425,7 @@ def fetch_weather_for_activity(
 
 
 def enrich_weather_for_tracks(tracks: list[dict[str, Any]], base: Path) -> None:
-    """Dodaje povijesne vremenske uvjete ISKLJUCIVO za bike_mtb i hike (preskace bike_commute i walk)."""
+    """Dodaje povijesne vremenske uvjete za sve biciklisticke kategorije (osim commutea) i hike."""
     cache_file = base / "weather_cache.json"
     cache: dict[str, dict[str, Any]] = {}
     if cache_file.exists():
@@ -1364,7 +1436,7 @@ def enrich_weather_for_tracks(tracks: list[dict[str, Any]], base: Path) -> None:
 
     todo: list[tuple[dict[str, Any], float, float]] = []
     for t in tracks:
-        if t.get("c") not in ("bike_mtb", "hike"):
+        if t.get("c") not in ("bike_road", "bike_gravel", "bike_mtb", "bike_ride", "hike") or t.get("cm"):
             t.pop("wx", None)
             continue
         aid = t["id"]
@@ -1910,15 +1982,24 @@ def apply_activity_overrides(
         if ov.get("ty"):
             t["ty"] = ov["ty"]
         if ov.get("c") and ov["c"] != "planned":
-            t["c"] = ov["c"]
+            if ov["c"] in COMPLETED_CATS:
+                t["c"] = ov["c"]
+            else:
+                t["c"], legacy_cm = normalize_category(ov["c"], t.get("ty"), ov.get("cm"))
+                if legacy_cm and "cm" not in ov:
+                    t["cm"] = 1
+        if "cm" in ov and ov["cm"] is not None:
+            t["cm"] = 1 if ov["cm"] else 0
         applied += 1
     for p in planned_tracks:
         ov = overrides.get(str(p.get("id")))
         if ov and ov.get("n"):
             p["n"] = ov["n"]
             applied += 1
-    for cat_key in ("bike_commute", "bike_mtb", "hike", "walk"):
+    for cat_key in COMPLETED_CATS:
         summary[cat_key] = sum(1 for x in tracks if x.get("c") == cat_key)
+    summary["commute_count"] = sum(1 for x in tracks if x.get("cm"))
+    summary["commute_km"] = round(sum(float(x.get("km") or 0.0) for x in tracks if x.get("cm")), 1)
     return applied
 
 
@@ -2045,6 +2126,8 @@ def sync_latest_activities(
             act["g"] = g_obj["name"]
             g_obj["last_used"] = max(g_obj.get("last_used") or "", f"{act['d']} {act['t']}".strip())
 
+        if act["c"].startswith("bike_") and compute_auto_commute(flat_pts):
+            act["cm"] = 1
         desc, is_loop = build_description(act, flat_pts, eles, custom_descs)
         act["pts"] = len(flat_pts)
         act["mine"] = int(round(min(eles))) if eles else None
@@ -2125,10 +2208,10 @@ def sync_latest_activities(
         payload_gear = list(existing_payload["gear"])
 
     summary["total"] = len(tracks)
-    summary["bike_commute"] = sum(1 for t in tracks if t.get("c") == "bike_commute")
-    summary["bike_mtb"] = sum(1 for t in tracks if t.get("c") == "bike_mtb")
-    summary["hike"] = sum(1 for t in tracks if t.get("c") == "hike")
-    summary["walk"] = sum(1 for t in tracks if t.get("c") == "walk")
+    for cat_key in COMPLETED_CATS:
+        summary[cat_key] = sum(1 for t in tracks if t.get("c") == cat_key)
+    summary["commute_count"] = sum(1 for t in tracks if t.get("cm"))
+    summary["commute_km"] = round(sum(float(t.get("km") or 0.0) for t in tracks if t.get("cm")), 1)
     recent_cutoff = (dt.date.today() - dt.timedelta(days=60)).isoformat()
     summary["recent_count"] = sum(1 for t in tracks if t.get("d", "") >= recent_cutoff)
     summary["multi_segment_tracks"] = sum(1 for t in tracks if isinstance(t.get("p"), list))
@@ -2272,10 +2355,9 @@ def _run_main(args: argparse.Namespace) -> int:
         summary = {
             "total": 0,
             "planned_count": 0,
-            "bike_commute": 0,
-            "bike_mtb": 0,
-            "hike": 0,
-            "walk": 0,
+            **{ck: 0 for ck in COMPLETED_CATS},
+            "commute_count": 0,
+            "commute_km": 0.0,
             "recent_count": 0,
             "merged_groups": 0,
             "multi_segment_tracks": 0,

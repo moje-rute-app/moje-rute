@@ -279,24 +279,33 @@ ACTIVITY_TYPE_PKS = {
 
 ACTIVITY_TYPE_DTOS = {
     "mountain_biking": (5, "mountain_biking", 2),
+    "e_bike_mountain": (5, "e_bike_mountain", 2),
     "gravel_cycling": (143, "gravel_cycling", 2),
+    "cyclocross": (143, "cyclocross", 2),
     "road_biking": (10, "road_biking", 2),
+    "virtual_ride": (10, "virtual_ride", 2),
     "cycling": (2, "cycling", 17),
+    "biking": (2, "biking", 17),
+    "e_bike_fitness": (2, "e_bike_fitness", 17),
     "hiking": (3, "hiking", 17),
     "walking": (9, "walking", 17),
 }
+COMPLETED_CATS = ("bike_road", "bike_gravel", "bike_mtb", "bike_ride", "hike", "walk")
 
 
-def classify_type_key(type_key: str, km: float) -> str:
-    if type_key == "mountain_biking":
+def classify_type_key(type_key: str, km: float = 0.0) -> str:
+    t = (type_key or "").strip().lower()
+    if t in ("road_biking", "virtual_ride"):
+        return "bike_road"
+    if t in ("gravel_cycling", "cyclocross"):
+        return "bike_gravel"
+    if t in ("mountain_biking", "e_bike_mountain"):
         return "bike_mtb"
-    if type_key in ("gravel_cycling", "road_biking", "cycling"):
-        return "bike_mtb" if km > 10.0 else "bike_commute"
-    if type_key == "hiking":
+    if t == "hiking":
         return "hike"
-    if type_key == "walking":
+    if t == "walking":
         return "walk"
-    return "bike_commute"
+    return "bike_ride"
 
 
 def ln(tag: str) -> str:
@@ -1547,6 +1556,8 @@ class ApiHandler(BaseHTTPRequestHandler):
             if not is_planned and new_type:
                 target["ty"] = new_type
                 target["c"] = classify_type_key(new_type, float(target.get("km") or 0.0))
+            if not is_planned and "cm" in body and body.get("cm") is not None:
+                target["cm"] = 1 if body.get("cm") else 0
 
             overrides: dict[str, dict[str, Any]] = {}
             if OVERRIDES_FILE.exists():
@@ -1554,7 +1565,10 @@ class ApiHandler(BaseHTTPRequestHandler):
                     overrides = json.loads(OVERRIDES_FILE.read_text(encoding="utf-8"))
                 except Exception:
                     overrides = {}
-            overrides[rid] = {"n": target["n"], "ty": target.get("ty"), "c": target.get("c")}
+            ov_entry: dict[str, Any] = {"n": target["n"], "ty": target.get("ty"), "c": target.get("c")}
+            if "cm" in target:
+                ov_entry["cm"] = 1 if target.get("cm") else 0
+            overrides[rid] = ov_entry
             tmp_ov = OVERRIDES_FILE.with_suffix(".json.tmp")
             tmp_ov.write_text(json.dumps(overrides, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             os.replace(tmp_ov, OVERRIDES_FILE)
@@ -1570,8 +1584,10 @@ class ApiHandler(BaseHTTPRequestHandler):
 
             summary = payload.get("summary") or {}
             tracks_list = payload.get("tracks", [])
-            for cat_key in ("bike_commute", "bike_mtb", "hike", "walk"):
+            for cat_key in COMPLETED_CATS:
                 summary[cat_key] = sum(1 for x in tracks_list if x.get("c") == cat_key)
+            summary["commute_count"] = sum(1 for x in tracks_list if x.get("cm"))
+            summary["commute_km"] = round(sum(float(x.get("km") or 0.0) for x in tracks_list if x.get("cm")), 1)
             payload["summary"] = summary
 
             tmp_js = TRACKS_JS_FILE.with_suffix(".js.tmp")

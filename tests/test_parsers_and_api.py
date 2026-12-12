@@ -1367,6 +1367,52 @@ class ApiIntegrationTests(unittest.TestCase):
             self.assertIn(asset, rute_txt, f"nginx_rute.conf treba expires -1 za {asset}")
         self.assertIn("location = / {", rute_txt)
 
+    def test_bike_classification_by_type_and_normalize_category(self) -> None:
+        self.assertEqual(sync_garmin_map.classify_activity("road_biking", 5.0), "bike_road")
+        self.assertEqual(sync_garmin_map.classify_activity("road_biking", 80.0), "bike_road")
+        self.assertEqual(sync_garmin_map.classify_activity("virtual_ride", 12.0), "bike_road")
+        self.assertEqual(sync_garmin_map.classify_activity("gravel_cycling", 9.0), "bike_gravel")
+        self.assertEqual(sync_garmin_map.classify_activity("cyclocross", 25.0), "bike_gravel")
+        self.assertEqual(sync_garmin_map.classify_activity("mountain_biking", 6.0), "bike_mtb")
+        self.assertEqual(sync_garmin_map.classify_activity("cycling", 4.0), "bike_ride")
+        self.assertEqual(sync_garmin_map.classify_activity("cycling", 45.0), "bike_ride")
+        self.assertEqual(api_server.classify_type_key("road_biking", 5.0), "bike_road")
+        self.assertEqual(api_server.classify_type_key("gravel_cycling", 5.0), "bike_gravel")
+        self.assertEqual(api_server.classify_type_key("cycling", 50.0), "bike_ride")
+
+        cases = [
+            (("bike_commute", "cycling", None), ("bike_ride", 1)),
+            (("bike_commute", "road_biking", None), ("bike_road", 1)),
+            (("bike_commute", "gravel_cycling", None), ("bike_gravel", 1)),
+            (("bike_commute", "mountain_biking", None), ("bike_mtb", 1)),
+            (("bike_commute", "cycling", 0), ("bike_ride", 0)),
+            (("bike_mtb", "road_biking", None), ("bike_road", 0)),
+            (("bike_mtb", "gravel_cycling", None), ("bike_gravel", 0)),
+            (("bike_mtb", "cyclocross", None), ("bike_gravel", 0)),
+            (("bike_mtb", "mountain_biking", None), ("bike_mtb", 0)),
+            (("bike_mtb", "", None), ("bike_mtb", 0)),
+            (("bike_road", "cycling", None), ("bike_road", 0)),
+        ]
+        for args, expected in cases:
+            self.assertEqual(sync_garmin_map.normalize_category(*args), expected, f"args={args}")
+
+    def test_commute_places_and_manual_cm_override(self) -> None:
+        places = [
+            {"name": "Kuca", "lat": 45.8000, "lon": 15.9000, "radius_m": 300},
+            {"name": "Posao", "lat": 45.8200, "lon": 15.9500, "radius_m": 300},
+        ]
+        self.assertEqual(sync_garmin_map.compute_auto_commute([(45.8005, 15.9005), (45.8205, 15.9505)], []), 0)
+        self.assertEqual(sync_garmin_map.compute_auto_commute([(45.8005, 15.9005), (45.8205, 15.9505)], places), 1)
+        self.assertEqual(sync_garmin_map.compute_auto_commute([(45.8005, 15.9005), (45.8002, 15.9002)], places), 0)
+        # Rucni cm: 0 pobjeduje automatiku
+        tracks = [{"id": "10", "c": "bike_road", "ty": "road_biking", "n": "Jutro", "km": 12.0, "cm": 1}]
+        with tempfile.TemporaryDirectory() as td:
+            ov_p = Path(td) / "activity_overrides.json"
+            ov_p.write_text('{"10": {"cm": 0}}', encoding="utf-8")
+            summary: dict[str, object] = {}
+            sync_garmin_map.apply_activity_overrides(tracks, [], ov_p, summary)
+        self.assertEqual(tracks[0].get("cm"), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

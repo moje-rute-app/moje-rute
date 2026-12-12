@@ -1,11 +1,13 @@
     const CATS = {
-      bike_commute: { label: "Biciklizam ≤10 km", color: "#1d4ed8", group: "bike" },
-      bike_mtb:     { label: "MTB / >10 km",     color: "#0891b2", group: "bike" },
-      hike:         { label: "Planinarenje",     color: "#ea580c", group: "foot" },
-      walk:         { label: "Hodanje",          color: "#059669", group: "foot" },
-      planned:      { label: "Planirano",        color: "#c026d3", group: "planned" }
+      bike_road:   { label: "Cesta",        color: "#0284c7", group: "bike" },
+      bike_gravel: { label: "Gravel",       color: "#d97706", group: "bike" },
+      bike_mtb:    { label: "MTB",          color: "#0891b2", group: "bike" },
+      bike_ride:   { label: "Biciklizam",   color: "#1d4ed8", group: "bike" },
+      hike:        { label: "Planinarenje", color: "#ea580c", group: "foot" },
+      walk:        { label: "Hodanje",      color: "#059669", group: "foot" },
+      planned:     { label: "Planirano",    color: "#c026d3", group: "planned" }
     };
-    const COMPLETED_CAT_KEYS = ["bike_commute", "bike_mtb", "hike", "walk"];
+    const COMPLETED_CAT_KEYS = ["bike_road", "bike_gravel", "bike_mtb", "bike_ride", "hike", "walk"];
     const MONTHS_HR = ["Sij","Velj","Ožu","Tra","Svi","Lip","Srp","Kol","Ruj","Lis","Stu","Pro"];
 
     const LIVE_DATA = window.GARMIN_MAP_DATA;
@@ -143,16 +145,24 @@
 
     function mapSportToCat(sportRaw, km, speedKmh, targetMode) {
       if (targetMode === "planned") return { c: "planned", ty: sportRaw || "mountain_biking" };
-      const s = String(sportRaw || "").toLowerCase();
+      const s = String(sportRaw || "").toLowerCase().trim();
       if (s.includes("hike") || s.includes("hik") || s.includes("planin")) return { c: "hike", ty: "hiking" };
       if (s.includes("walk") || s.includes("hod")) return { c: "walk", ty: "walking" };
       if (s.includes("run") || s.includes("trail")) return { c: "hike", ty: "hiking" };
-      if (s === "cycling" && km <= 10.5) return { c: "bike_commute", ty: "cycling" };
-      if (s.includes("road") || s.includes("gravel") || s.includes("mountain") || s.includes("mtb") || s.includes("cycl") || s.includes("bik")) {
-        return { c: km <= 10.5 && !s.includes("mountain") && !s.includes("mtb") ? "bike_commute" : "bike_mtb", ty: s.includes("road") ? "road_biking" : (s.includes("gravel") ? "gravel_cycling" : "mountain_biking") };
+      if (s.includes("road") || s.includes("virtual") || s.includes("cest")) {
+        return { c: "bike_road", ty: s.includes("virtual") ? "virtual_ride" : "road_biking" };
+      }
+      if (s.includes("gravel") || s.includes("cyclocross")) {
+        return { c: "bike_gravel", ty: s.includes("cyclocross") ? "cyclocross" : "gravel_cycling" };
+      }
+      if (s.includes("mountain") || s.includes("mtb")) {
+        return { c: "bike_mtb", ty: s.includes("e_bike") ? "e_bike_mountain" : "mountain_biking" };
+      }
+      if (s.includes("cycl") || s.includes("bik") || s.includes("e_bike")) {
+        return { c: "bike_ride", ty: "cycling" };
       }
       if (speedKmh > 0 && speedKmh < 8.5) return { c: km >= 6 ? "hike" : "walk", ty: km >= 6 ? "hiking" : "walking" };
-      return { c: km > 10.5 ? "bike_mtb" : "bike_commute", ty: "mountain_biking" };
+      return { c: "bike_ride", ty: "cycling" };
     }
 
     function finalizeParsedRoute({ name, pts, eles, hrs, times, sportRaw, srcName, targetMode }) {
@@ -243,9 +253,10 @@
         }
       }
       const { c, ty } = mapSportToCat(sportRaw, km, spd, targetMode);
+      const cm = c.startsWith("bike_") ? computeCommuteFlag(pts, null, null) : 0;
       const poly = encodePolyline(pts);
       const id = (c === "planned" ? "plan_idb_" : "idb_") + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
-      return {
+      const outRoute = {
         id,
         n: name || srcName || "Lokalna ruta",
         c,
@@ -271,6 +282,8 @@
         desc: "Uvezeno izravno u preglednik (IndexedDB)",
         local: true
       };
+      if (cm) outRoute.cm = 1;
+      return outRoute;
     }
 
     function isGenericRouteName(name, creator = "") {
@@ -540,14 +553,72 @@
       return out;
     }
 
+    function normalizeCategory(c, ty = "", cm = undefined) {
+      const cStr = String(c || "").trim();
+      const tyLow = String(ty || "").trim().toLowerCase();
+      const mapTy = () => {
+        if (tyLow === "road_biking" || tyLow === "virtual_ride") return "bike_road";
+        if (tyLow === "gravel_cycling" || tyLow === "cyclocross") return "bike_gravel";
+        if (tyLow === "mountain_biking" || tyLow === "e_bike_mountain") return "bike_mtb";
+        if (tyLow === "cycling" || tyLow === "biking" || tyLow === "e_bike_fitness") return "bike_ride";
+        if (tyLow === "hiking" || tyLow === "mountaineering") return "hike";
+        if (tyLow === "walking" || tyLow === "casual_walking") return "walk";
+        return "";
+      };
+      if (cStr === "bike_commute") {
+        const mapped = mapTy();
+        const cat = mapped && mapped.startsWith("bike_") ? mapped : "bike_ride";
+        const cmVal = (cm === undefined || cm === null) ? 1 : (cm ? 1 : 0);
+        return { c: cat, cm: cmVal };
+      }
+      if (cStr === "bike_mtb") {
+        const cmVal = cm ? 1 : 0;
+        if (tyLow === "road_biking" || tyLow === "virtual_ride") return { c: "bike_road", cm: cmVal };
+        if (tyLow === "gravel_cycling" || tyLow === "cyclocross") return { c: "bike_gravel", cm: cmVal };
+        return { c: "bike_mtb", cm: cmVal };
+      }
+      if (["bike_road", "bike_gravel", "bike_mtb", "bike_ride", "hike", "walk"].includes(cStr)) {
+        return { c: cStr, cm: cm ? 1 : 0 };
+      }
+      return { c: mapTy() || "bike_ride", cm: cm ? 1 : 0 };
+    }
+
+    function computeCommuteFlag(pts, places = null, manualCm = null) {
+      if (manualCm === 0 || manualCm === false) return 0;
+      if (manualCm === 1 || manualCm === true) return 1;
+      let plList = Array.isArray(places) ? places : null;
+      if (!plList) {
+        try {
+          const raw = typeof localStorage !== "undefined" ? localStorage.getItem("moje_rute_commute_places") : "";
+          plList = raw ? JSON.parse(raw) : [];
+        } catch (_) {
+          plList = [];
+        }
+      }
+      if (!Array.isArray(plList) || plList.length < 2 || !Array.isArray(pts) || pts.length < 2) return 0;
+      const toRad = Math.PI / 180;
+      const dMeters = (a, b) => {
+        const dLat = (b[0] - a[0]) * toRad, dLon = (b[1] - a[1]) * toRad;
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toRad) * Math.cos(b[0] * toRad) * Math.sin(dLon / 2) ** 2;
+        return 2 * 6371000 * Math.asin(Math.sqrt(Math.min(1, h)));
+      };
+      const matchPlace = (pt) => plList.findIndex(pl => pl && Number.isFinite(Number(pl.lat)) && Number.isFinite(Number(pl.lon)) && dMeters(pt, [Number(pl.lat), Number(pl.lon)]) <= Math.max(50, Number(pl.radius_m) || 300));
+      const sIdx = matchPlace(pts[0]);
+      if (sIdx < 0) return 0;
+      const eIdx = matchPlace(pts[pts.length - 1]);
+      return (eIdx >= 0 && eIdx !== sIdx) ? 1 : 0;
+    }
+
     function sanitizeImportedTrack(x, targetMode) {
       const pValid = typeof x.p === "string"
         ? x.p
         : (Array.isArray(x.p) ? x.p.filter(s => typeof s === "string") : null);
       if (!pValid || !pValid.length) return null;
       const numOr = (v, d = 0) => (typeof v === "number" && Number.isFinite(v)) ? v : d;
-      const allowedCats = ["bike_commute", "bike_mtb", "hike", "walk", "planned"];
-      const cat = targetMode === "planned" ? "planned" : (allowedCats.includes(x.c) ? x.c : "bike_mtb");
+      const norm = targetMode === "planned"
+        ? { c: "planned", cm: 0 }
+        : normalizeCategory(x.c, x.ty, x.cm);
+      const cat = norm.c;
       const dStr = (typeof x.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.d)) ? x.d : new Date().toISOString().slice(0, 10);
       const tStr = (typeof x.t === "string" && /^\d{2}:\d{2}/.test(x.t)) ? x.t.slice(0, 5) : "12:00";
       const out = {
@@ -558,6 +629,7 @@
         y: Number.isInteger(x.y) ? x.y : parseInt(dStr.slice(0, 4), 10),
         m: Number.isInteger(x.m) ? x.m : parseInt(dStr.slice(5, 7), 10),
         c: cat,
+        ty: x.ty ? String(x.ty).slice(0, 40) : undefined,
         km: numOr(x.km, 0),
         dur: numOr(x.dur, 0),
         spd: numOr(x.spd, 0),
@@ -578,6 +650,8 @@
         updated_at: (typeof x.updated_at === "string" && x.updated_at) ? x.updated_at.slice(0, 40) : undefined,
         local: true
       };
+      if (norm.cm) out.cm = 1;
+      else if (x.cm === 0) out.cm = 0;
       if (x.wx && typeof x.wx === "object") {
         out.wx = {
           ic: Number.isFinite(x.wx.ic) ? x.wx.ic : 0,
@@ -691,9 +765,15 @@
     function applyMergedTracks() {
       const serverIds = new Set([...(BASE_DATA.tracks || []), ...(BASE_DATA.planned || [])].map(x => x.id));
       const useDemoBase = !(!HAS_LIVE && HIDE_DEMO && LOCAL_ROUTES.length > 0);
-      const baseTracks = useDemoBase ? (BASE_DATA.tracks || []) : [];
+      const normalizeLiveTrack = (t) => {
+        if (!t || t.c === "planned") return t;
+        if (COMPLETED_CAT_KEYS.includes(t.c)) return t;
+        const norm = normalizeCategory(t.c, t.ty, t.cm);
+        return { ...t, c: norm.c, ...(norm.cm ? { cm: 1 } : {}) };
+      };
+      const baseTracks = (useDemoBase ? (BASE_DATA.tracks || []) : []).map(normalizeLiveTrack);
       const basePlanned = useDemoBase ? (BASE_DATA.planned || []) : [];
-      const localDone = LOCAL_ROUTES.filter(x => x.c !== "planned" && !serverIds.has(x.id));
+      const localDone = LOCAL_ROUTES.filter(x => x.c !== "planned" && !serverIds.has(x.id)).map(normalizeLiveTrack);
       const localPlan = LOCAL_ROUTES.filter(x => x.c === "planned" && !serverIds.has(x.id));
       TRACKS = [...localDone, ...baseTracks].sort((a, b) => (b.d || "").localeCompare(a.d || "") || (b.t || "").localeCompare(a.t || ""));
       PLANNED = [...localPlan, ...basePlanned];
@@ -1147,7 +1227,7 @@
           let commuteCnt = 0;
           for (let i = items.length - 1; i >= 0; i--) {
             const t = items[i];
-            if (applyCommuteCap && t.c === "bike_commute") {
+            if (applyCommuteCap && t.cm) {
               if (commuteCnt >= commuteCap) continue;
               commuteCnt++;
             }
@@ -1835,7 +1915,7 @@
 
     function applyCatGroupPreset(p) {
       activeCats.clear();
-      if (p === "all" || p === "bike") { activeCats.add("bike_commute"); activeCats.add("bike_mtb"); }
+      if (p === "all" || p === "bike") { activeCats.add("bike_road"); activeCats.add("bike_gravel"); activeCats.add("bike_mtb"); activeCats.add("bike_ride"); }
       if (p === "all" || p === "foot") { activeCats.add("hike"); activeCats.add("walk"); }
       renderCatButtons();
     }
@@ -2082,8 +2162,8 @@
         slice = filteredTracks.slice(0, 120);
         document.getElementById("listNote").textContent = filteredTracks.length > 120 ? "prvih 120" : `${filteredTracks.length}`;
       } else {
-        titleEl.textContent = "Zadnjih 5 ruta (>10 km)";
-        const longNonCommute = filteredTracks.filter(t => t.km > 10 && t.c !== "bike_commute");
+        titleEl.textContent = "Zadnjih 5 ruta (bez vožnji na posao)";
+        const longNonCommute = filteredTracks.filter(t => !t.cm);
         slice = longNonCommute.slice(0, 5);
         document.getElementById("listNote").textContent = longNonCommute.length > 5 ? `5 / ${longNonCommute.length}` : `${longNonCommute.length}`;
       }
@@ -2465,7 +2545,7 @@
       }
       selectedTrack = t;
       isReversed = (liveNav.active && liveNav.track && liveNav.track.id === t.id) ? liveNav.reversed : false;
-      const allow3d = t.c !== "bike_commute" && t.c !== "walk";
+      const allow3d = t.c !== "walk";
       document.getElementById("openCubeBtn").style.display = allow3d ? "" : "none";
       document.getElementById("openFlyBtn").style.display = allow3d ? "" : "none";
       const { coords, bounds, gaps } = renderTrackMarkersAndBtns(t);
@@ -2485,7 +2565,7 @@
         : "";
       document.getElementById("detGear").textContent = [t.g ? `Oprema: ${t.g}` : "", gapTxt].filter(Boolean).join(" · ");
       const wxEl = document.getElementById("detWx");
-      if (t.wx && (t.c === "bike_mtb" || t.c === "hike")) {
+      if (t.wx && !t.cm && (CATS[t.c]?.group === "bike" || t.c === "hike")) {
         const tTxt = t.wx.t1 === t.wx.t2 ? `${t.wx.t1} °C` : `${t.wx.t1}–${t.wx.t2} °C`;
         const rainTxt = t.wx.p > 0 ? ` · oborine ${t.wx.p} mm` : "";
         wxEl.innerHTML = `${wxIc(t.wx.ic)} Vrijeme: ${tTxt} · ${esc(t.wx.txt)} · vjetar ${t.wx.w} km/h${rainTxt}`;
@@ -3085,7 +3165,7 @@
       if (!includeNonHr) return 0;
       const cats = catsMap || (typeof CATS !== "undefined" ? CATS : null);
       const grp = (cats && cats[t.c]) ? cats[t.c].group : "bike";
-      let estHrr = grp === "foot" ? 0.42 : (t.c === "bike_commute" ? 0.46 : 0.58);
+      let estHrr = grp === "foot" ? 0.42 : (t.cm ? 0.46 : 0.58);
       const climbDens = (Number(t.ele) || 0) / Math.max(1, (Number(t.km) || 1) * 20);
       estHrr = Math.min(0.76, estHrr + 0.06 * Math.min(1, climbDens));
       return durMin * estHrr * 0.64 * Math.exp(1.92 * estHrr);
@@ -3767,7 +3847,7 @@
           { lbl: "100+ km", min: 100, max: 1e9, cnt: 0, km: 0 }
         ];
         const catStats = {};
-        COMPLETED_CAT_KEYS.forEach(k => { catStats[k] = { cnt: 0, km: 0, ele: 0, dur: 0, spdSum: 0, spdCnt: 0 }; });
+        COMPLETED_CAT_KEYS.forEach(k => { catStats[k] = { cnt: 0, km: 0, ele: 0, dur: 0, spdSum: 0, spdCnt: 0, cmCnt: 0, cmKm: 0 }; });
 
         let wxCold = null, wxHot = null, wxWet = null, wxWind = null;
         TRACKS.forEach(t => {
@@ -3775,6 +3855,7 @@
           if (cs) {
             cs.cnt++; cs.km += t.km; cs.ele += (t.ele || 0); cs.dur += (t.dur || 0);
             if (t.spd > 0) { cs.spdSum += t.spd; cs.spdCnt++; }
+            if (t.cm) { cs.cmCnt++; cs.cmKm += (t.km || 0); }
           }
           if (!matchesActGroup(t, trendsActFilter)) return;
           const dt = new Date(t.d + "T00:00:00Z");
@@ -3788,7 +3869,7 @@
             const b = bBuckets.find(x => t.km >= x.min && t.km < x.max);
             if (b) { b.cnt++; b.km += t.km; }
           }
-          if (t.wx && (t.c === "bike_mtb" || t.c === "hike")) {
+          if (t.wx && !t.cm && (CATS[t.c]?.group === "bike" || t.c === "hike")) {
             if (!wxCold || t.wx.t1 < wxCold.wx.t1) wxCold = t;
             if (!wxHot || t.wx.t2 > wxHot.wx.t2) wxHot = t;
             if ((t.wx.p || 0) > 0 && (!wxWet || t.wx.p > wxWet.wx.p)) wxWet = t;
@@ -3862,11 +3943,12 @@
               const cs = catStats[k];
               const avgKm = cs.cnt ? (cs.km / cs.cnt).toFixed(1) : "0";
               const avgSpd = cs.spdCnt ? (cs.spdSum / cs.spdCnt).toFixed(1) + " km/h" : "–";
+              const cmNote = (CATS[k].group === "bike" && cs.cmKm > 0) ? `<br>od toga na posao: ${Math.round(cs.cmKm).toLocaleString("hr-HR")} km` : "";
               return `
                 <div class="cat-stat-card" style="border-top:3px solid ${CATS[k].color};">
                   <div class="cs-lbl"><span class="swatch" style="background:${CATS[k].color}"></span><span>${CATS[k].label}</span></div>
                   <div class="cs-km">${Math.round(cs.km).toLocaleString("hr-HR")} km</div>
-                  <div class="cs-meta">${cs.cnt} tura · prosj. ${avgKm} km<br>+${Math.round(cs.ele).toLocaleString("hr-HR")} m · ${avgSpd}</div>
+                  <div class="cs-meta">${cs.cnt} tura · prosj. ${avgKm} km<br>+${Math.round(cs.ele).toLocaleString("hr-HR")} m · ${avgSpd}${cmNote}</div>
                 </div>`;
             }).join("")}
           </div>
@@ -5648,8 +5730,12 @@
       if (t.c === "hike") return "hiking";
       if (t.c === "walk") return "walking";
       if (t.c === "bike_mtb") return "mountain_biking";
+      if (t.c === "bike_gravel") return "gravel_cycling";
+      if (t.c === "bike_road") return "road_biking";
       return "cycling";
     }
+    const editCommuteWrap = document.getElementById("editCommuteWrap");
+    const editCommuteChk = document.getElementById("editCommuteChk");
 
     document.getElementById("editTrackBtn").onclick = () => {
       if (!selectedTrack) return;
@@ -5662,6 +5748,10 @@
       editNameInput.value = t.n || "";
       editTypeWrap.style.display = isPlan ? "none" : "";
       if (!isPlan) editTypeSel.value = defaultTypeForTrack(t);
+      if (editCommuteWrap && editCommuteChk) {
+        editCommuteWrap.style.display = isPlan ? "none" : "flex";
+        editCommuteChk.checked = Boolean(t.cm);
+      }
       editGarminWrap.style.display = isGarminAct ? "flex" : "none";
       editGarminChk.checked = isGarminAct;
       editStatus.textContent = "";
@@ -5696,6 +5786,7 @@
             id: t.id,
             name: newName,
             activity_type: isPlan ? "" : editTypeSel.value,
+            cm: isPlan || !editCommuteChk ? undefined : (editCommuteChk.checked ? 1 : 0),
             sync_garmin: isGarminAct && editGarminChk.checked
           })
         });
@@ -7475,8 +7566,8 @@
       let pool = homeFeedFilter === "planned"
         ? PLANNED.slice()
         : TRACKS.filter(t => {
-            if (homeFeedFilter === "long") return t.c !== "bike_commute" && t.km > 10;
-            if (homeFeedFilter === "bike_mtb" || homeFeedFilter === "hike" || homeFeedFilter === "walk") return t.c === homeFeedFilter;
+            if (homeFeedFilter === "long") return !t.cm;
+            if (COMPLETED_CAT_KEYS.includes(homeFeedFilter)) return t.c === homeFeedFilter;
             return true;
           });
       if (dFrom || dTo) {
@@ -7506,12 +7597,12 @@
       }
       listEl.innerHTML = slice.map(t => {
         const isPlan = t.c === "planned";
-        const allow3d = t.c !== "bike_commute" && t.c !== "walk";
+        const allow3d = t.c !== "walk";
         const sportIcon = (t.c === "hike" || t.c === "walk") ? "hike" : (isPlan ? "compass" : "bike");
         const hasEle = Array.isArray(t.ep) && t.ep.length >= 2;
         const authorTxt = t.g ? esc(t.g) : (t.local ? "Lokalni uvoz" : "Garmin Connect");
         const dtTxt = isPlan ? esc(t.src || "Planirano") : `${esc(t.d || "")}${t.t ? ` · ${esc(t.t)}` : ""}`;
-        const wxTag = (t.wx && (t.c === "bike_mtb" || t.c === "hike")) ? `<span class="src-pill neutral">${wxIc(t.wx.ic)} ${Number(t.wx.t1)}°C</span>` : "";
+        const wxTag = (t.wx && !t.cm && (CATS[t.c]?.group === "bike" || t.c === "hike")) ? `<span class="src-pill neutral">${wxIc(t.wx.ic)} ${Number(t.wx.t1)}°C</span>` : "";
 
         const spdVal = isPlan
           ? `${Number(t.pts || 0) || "–"}`
@@ -7647,7 +7738,7 @@
       const firstMatch = (fn) => TRACKS.find(t => !seen.has(t.id) && fn(t));
       const pHike = firstMatch(t => t.c === "hike");
       if (pHike) { picks.push(pHike); seen.add(pHike.id); }
-      const pBike = firstMatch(t => t.c === "bike_mtb") || firstMatch(t => t.c === "bike_commute");
+      const pBike = firstMatch(t => t.c === "bike_mtb") || firstMatch(t => t.c === "bike_road") || firstMatch(t => t.c === "bike_gravel") || firstMatch(t => t.c === "bike_ride");
       if (pBike) { picks.push(pBike); seen.add(pBike.id); }
       const pWalk = firstMatch(t => t.c === "walk") || firstMatch(() => true);
       if (pWalk) { picks.push(pWalk); seen.add(pWalk.id); }
@@ -7832,7 +7923,7 @@
     };
     document.getElementById("homeMapMtbHikeBtn").onclick = () => {
       activeCats.clear();
-      activeCats.add("bike_mtb"); activeCats.add("hike");
+      COMPLETED_CAT_KEYS.forEach(k => activeCats.add(k));
       if (viewMode !== "completed") setViewMode("completed", false); else { renderCatButtons(); applyFilters(false); }
       renderHomeView();
     };
@@ -7867,7 +7958,7 @@
         if (viewMode !== "completed") setViewMode("completed");
         activeCats.clear();
         if (homeFeedFilter === "long") {
-          activeCats.add("bike_mtb"); activeCats.add("hike"); activeCats.add("walk");
+          COMPLETED_CAT_KEYS.forEach(k => activeCats.add(k));
         } else if (homeFeedFilter === "all") {
           COMPLETED_CAT_KEYS.forEach(k => activeCats.add(k));
         } else {

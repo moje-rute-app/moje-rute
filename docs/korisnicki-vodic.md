@@ -1,10 +1,11 @@
 # Korisnički vodič
 
-Sučelje aplikacije podijeljeno je na četiri glavna pogleda: **Pregled**, **Karta ruta**, **Planirano** i **Statistika** (uz tamnu i svijetlu Garmin temu te mobilnu navigaciju).
+Sučelje aplikacije podijeljeno je na četiri glavna pogleda: **Pregled**, **Karta ruta**, **Planirano** i **Statistika** (uz tamnu i svijetlu temu te mobilnu navigaciju).
 
 ## 1. Pregled i pretraga
 
-* **Sažetak aktivnosti i Moja statistika:** brzi uvid u tjedni/mjesečni pregled, ukupan broj ruta, kilometre, uspon, sate i najnovije rute (`>10 km`).
+* **Sažetak aktivnosti i Moja statistika:** brzi uvid u tjedni/mjesečni pregled, ukupan broj ruta, kilometre, uspon, sate i najnovije rute (uključujući filter **Bez vožnji na posao**).
+* **Kategorije biciklizma i vožnja na posao:** biciklističke rute razvrstavaju se po tipu aktivnosti (`Cesta`, `Gravel`, `MTB`, `Biciklizam`), neovisno o kilometraži. Oznaka **Vožnja na posao** (`cm`) odvojena je zastavica: može se postaviti ručno u uređivanju rute ili automatski definiranjem mjesta (npr. *Kuća* i *Posao*, zadani radijus 300 m) u `commute_places` / `localStorage` (`moje_rute_commute_places`). Ručna oznaka uvijek ima prednost.
 * **Ciljevi & Oprema:** godišnji cilj kilometara, biciklistički Eddingtonov broj (`E`) i potrošnja opreme.
 * **Karta na vrhu:** u pregledu možeš skrolati donje kartice dok karta ostaje pri vrhu.
 
@@ -25,7 +26,7 @@ Klikom na bilo koju rutu otvara se detaljna kartica (na mobitelu s podrškom za 
 * **Usporedba prolazaka:** ako si istu trasu prošao više puta, kartica uspoređuje prosječnu brzinu i trajanje kroz sva ponavljanja.
 
 ## 4. 3D Kocka terena i 3D Flyover
-Dostupno za sportske/brdsko-biciklističke, planinarske i planirane rute:
+Dostupno za sve biciklističke, planinarske i planirane rute:
 
 * **3D Kocka (CubeTrek stil):** Three.js 3D reljefni blok terena s čistom satelitskom/topografskom teksturom bez ikona smještaja, prilagodljivim reljefom (`1.5×`–`3.0×`), analizom strmina (`>30°` do `50°+`) i rotacijom/zoomom.
 * **3D Flyover:** animirana MapLibre GL JS kamera iznad reljefa uz dinamičnu ikonu aktivnosti (bicikl ili pješak), HUD brzine i nagiba, klikabilni visinski profil te oznake najviše točke (`▲ Vrh`) i vršne brzine (`Maks. km/h`).
