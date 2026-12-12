@@ -1423,3 +1423,68 @@ test("fix/backlog-2: GPX tip aktivnosti, privacy zone za cijelu rutu i retroakti
     assert.ok(txt.includes("location ^~ /api/"), `${conf} mora koristiti location ^~ /api/`);
   }
 });
+
+test("fix/privacy-drive-ui: sanitizeImportedTrack i Drive merge cuvaju p === '', segmentirani p i privacy modal", () => {
+  const { html, script } = extractInlineAppScript();
+
+  const normStart = script.indexOf("function normalizeCategory(");
+  const sanStart = script.indexOf("function sanitizeImportedTrack(");
+  const sanEnd = script.indexOf("function mergeRouteVaultState(", sanStart);
+  const mergeEnd = script.indexOf("function mergeRouteVaults(", sanEnd);
+  assert.ok(normStart !== -1 && sanStart !== -1 && sanEnd !== -1 && mergeEnd !== -1, "Ne mogu izdvojiti sanitize/merge blok");
+
+  const ctx = {
+    HAS_LIVE: false,
+    IS_DEMO_MODE: false,
+    Math, Array, Number, String, Boolean, Date, Map, Set, JSON,
+    encodeURIComponent,
+    normalizeCategory: null,
+  };
+  vm.createContext(ctx);
+  vm.runInContext(
+    `${script.slice(normStart, script.indexOf("function getEffectiveBrowserPrivacyZones(", normStart))}\n${script.slice(sanStart, mergeEnd)}\nthis.san = sanitizeImportedTrack; this.merge = mergeRouteVaultState;`,
+    ctx
+  );
+
+  const emptyRoute = ctx.san({
+    id: "idb_in_zone",
+    n: "Kratka u zoni",
+    c: "hike",
+    ty: "hiking",
+    km: 0.46,
+    dur: 320,
+    ele: 12,
+    p: "",
+    d: "2026-12-12",
+    updated_at: "2026-12-12T18:00:00.000Z"
+  });
+  assert.ok(emptyRoute, "sanitizeImportedTrack ne smije odbaciti rutu s p === ''");
+  assert.equal(emptyRoute.p, "");
+  assert.equal(emptyRoute.km, 0.46);
+
+  const merged = ctx.merge(
+    [emptyRoute],
+    [{
+      id: "idb_in_zone",
+      n: "Kratka u zoni",
+      c: "hike",
+      ty: "hiking",
+      km: 0.46,
+      p: "_p~iF~ps|U_ulLnnqC",
+      d: "2026-12-12",
+      updated_at: "2026-12-12T17:00:00.000Z"
+    }],
+    []
+  );
+  assert.equal(merged.activeRoutes.length, 1);
+  assert.equal(merged.activeRoutes[0].p, "", "Novija lokalna verzija s p === '' mora pobijediti stariju Drive verziju");
+
+  const applyStart = script.indexOf("async function applyPrivacyZonesToLocalRoutes(");
+  const applyEnd = script.indexOf("function computeCommuteFlag(", applyStart);
+  assert.ok(applyStart !== -1 && applyEnd > applyStart);
+  assert.ok(script.slice(applyStart, applyEnd).includes("Array.isArray(r.p)"), "applyPrivacyZonesToLocalRoutes mora podrzavati niz segmenata r.p");
+
+  assert.ok(html.includes('id="privacyModal"'), "Nedostaje #privacyModal u www/index.html");
+  assert.ok(html.includes('id="openPrivacyModalBtn"'), "Nedostaje #openPrivacyModalBtn u www/index.html");
+  assert.ok(script.includes("function renderPrivacyModal("), "Nedostaje renderPrivacyModal u app.js");
+});
