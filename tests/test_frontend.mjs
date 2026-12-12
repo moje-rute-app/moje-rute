@@ -896,11 +896,18 @@ test("feat/autor: aplikacija, licenca, landing i docs sadrze diskretan potpis au
   const lic = fs.readFileSync(path.join(ROOT, "LICENSE"), "utf8");
   assert.ok(lic.includes("Copyright (c) 2026 Igor Mihevc and Moje Rute contributors"), "LICENSE mora imati azurirani copyright");
 
+  const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+  assert.ok(readme.includes("https://github.com/igormihevc"), "README.md mora imati GitHub link autora");
+
   const sitePath = path.join(ROOT, "site", "index.html");
   if (fs.existsSync(sitePath)) {
     const siteHtml = fs.readFileSync(sitePath, "utf8");
     const ghLinks = siteHtml.match(/https:\/\/github\.com\/[^\s"'<>)]+/g) || [];
-    assert.ok(ghLinks.every((u) => u.startsWith("https://github.com/moje-rute-app/moje-rute")), "Landing ne smije sadrzavati privatni GitHub profil");
+    assert.ok(
+      ghLinks.every((u) => u.startsWith("https://github.com/moje-rute-app/moje-rute") || u === "https://github.com/igormihevc"),
+      "Landing ne smije sadrzavati zastarjeli GitHub profil"
+    );
+    assert.ok(siteHtml.includes('href="https://github.com/igormihevc"'), "Landing footer mora imati GitHub link autora");
     assert.ok(siteHtml.includes('href="https://www.linkedin.com/in/igor-m-233625a/"'), "Landing footer mora imati LinkedIn link autora");
   }
   const mkPath = path.join(ROOT, "mkdocs.yml");

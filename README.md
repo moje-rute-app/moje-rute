@@ -129,7 +129,7 @@ Konfiguracija ruta (`routes_config`) učitava se iz prve pronađene datoteke: `M
 
 ## O projektu
 
-Moje Rute je osobni projekt koji je autor, Igor Mihevc ([LinkedIn](https://www.linkedin.com/in/igor-m-233625a/)), napravio jer nijedna postojeća aplikacija nije pokazivala sve njegove GPS tragove kroz godine na jednoj karti, a da ih pritom ne šalje na tuđi poslužitelj.
+Moje Rute je osobni projekt koji je autor, Igor Mihevc ([LinkedIn](https://www.linkedin.com/in/igor-m-233625a/) · [GitHub](https://github.com/igormihevc)), napravio jer nijedna postojeća aplikacija nije pokazivala sve njegove GPS tragove kroz godine na jednoj karti, a da ih pritom ne šalje na tuđi poslužitelj.
 
 **Arhitektura.** Statička PWA bez backenda (vanilla JS, Leaflet, MapLibre, Three.js), podaci u IndexedDB-u u pregledniku. Sinkronizacija među uređajima ide preko korisnikovog Google Drivea (`appDataFolder`, scope `drive.appdata`), bez našeg poslužitelja. Za napredne korisnike postoji self-hosted varijanta: Python API i Garmin Connect sync iza nginxa, u Dockeru ili kao systemd servis. Landing, demo i dokumentacija deployaju se na GitHub Pages kroz GitHub Actions.
 
