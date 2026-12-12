@@ -6,6 +6,10 @@
   <title>Moje Rute — Sve vaše rute na jednoj karti, bez pretplate</title>
   <meta name="description" content="Besplatna i otvorena PWA aplikacija za prikaz svih biciklističkih, pješačkih i planinarskih ruta na jednoj karti, 3D Kocku i Flyover, osobnu heatmapu, osvojene kvadrate i analizu treninga." />
   <meta name="theme-color" content="#10141a" />
+  <meta name="google-site-verification" content="5S41TtZ6ebej9qDxyXBRJw1Vg_MNfDUiC3HKbyGnHuw" />
+  <link rel="alternate" hreflang="hr" href="https://moje-rute-app.github.io/moje-rute/?lang=hr" />
+  <link rel="alternate" hreflang="en" href="https://moje-rute-app.github.io/moje-rute/?lang=en" />
+  <link rel="alternate" hreflang="x-default" href="https://moje-rute-app.github.io/moje-rute/" />
   <link rel="icon" type="image/svg+xml" href="./demo/icon.svg" />
   <style>
     :root {
@@ -576,17 +580,36 @@
         if (footLinks[4]) footLinks[4].href = isEn ? "./docs/en/privatni-podaci-i-google-drive/" : "./docs/privatni-podaci-i-google-drive/";
       };
 
+      // ?lang=hr|en u URL-u ima prednost (Google i dijeljeni linkovi dobiju točan jezik).
+      // Bez parametra: spremljeni izbor, pa jezik preglednika (x-default ponašanje).
+      let urlLang = null;
+      try {
+        const q = new URLSearchParams(location.search).get("lang");
+        if (q === "hr" || q === "en") urlLang = q;
+      } catch (_) {}
       let lang = "hr";
       try {
         const saved = localStorage.getItem("moje_rute_lang");
         const navL = String(navigator.language || "").toLowerCase();
-        if (saved === "en" || saved === "hr") lang = saved;
+        if (urlLang) lang = urlLang;
+        else if (saved === "en" || saved === "hr") lang = saved;
         else if (navL && !navL.startsWith("hr")) lang = "en";
       } catch (_) {}
+      // Canonical: svaka jezična varijanta je kanonska sama sebi.
+      const canon = document.createElement("link");
+      canon.rel = "canonical";
+      canon.href = "https://moje-rute-app.github.io/moje-rute/" + (urlLang ? "?lang=" + urlLang : "");
+      document.head.appendChild(canon);
       const btn = document.getElementById("siteLangBtn");
       if (btn) btn.onclick = () => {
         const cur = document.documentElement.lang === "en" ? "en" : "hr";
-        applySiteLang(cur === "en" ? "hr" : "en", true);
+        const next = cur === "en" ? "hr" : "en";
+        applySiteLang(next, true);
+        if (urlLang) {
+          try { history.replaceState(null, "", "?lang=" + next + location.hash); } catch (_) {}
+          urlLang = next;
+          canon.href = "https://moje-rute-app.github.io/moje-rute/?lang=" + next;
+        }
       };
       applySiteLang(lang, false);
     })();
