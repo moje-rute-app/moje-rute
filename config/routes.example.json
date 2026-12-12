@@ -1,0 +1,13 @@
+{
+  "force_include_ids": {},
+  "known_routes": [
+    [
+      "primjer-staza",
+      "Kratki opcionalni opis poznate staze ili maratona."
+    ]
+  ],
+  "mtb_planning_course_ids": [],
+  "skip_course_substrings": [],
+  "start_splice_fixes": {},
+  "keep_segments": {}
+}

@@ -1,0 +1,45 @@
+site_name: Moje Rute — Dokumentacija
+site_description: Open-source PWA karta svih biciklističkih i planinarskih ruta, 3D analiza terena i privatna sportska analitika.
+site_url: https://moje-rute-app.github.io/moje-rute/docs/
+repo_url: https://github.com/moje-rute-app/moje-rute
+repo_name: moje-rute-app/moje-rute
+
+theme:
+  name: material
+  language: hr
+  palette:
+    - scheme: slate
+      primary: custom
+      accent: light blue
+      toggle:
+        icon: material/weather-sunny
+        name: Prebaci na svijetlu temu
+    - scheme: default
+      primary: custom
+      accent: light blue
+      toggle:
+        icon: material/weather-night
+        name: Prebaci na tamnu temu
+  features:
+    - navigation.instant
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - content.code.copy
+
+extra_css:
+  - stylesheets/extra.css
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+
+nav:
+  - Početna: index.md
+  - Korisnički vodič: korisnicki-vodic.md
+  - Privatnost i Google Drive: privatni-podaci-i-google-drive.md
+  - Self-Hosted instalacija: self-hosted.md
+  - Arhitektura i razvoj: arhitektura-i-razvoj.md
+  - Roadmap objave: ROADMAP_PUBLIC_RELEASE.md

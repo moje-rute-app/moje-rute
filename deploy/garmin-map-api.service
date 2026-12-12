@@ -1,0 +1,19 @@
+[Unit]
+Description=Garmin Map Upload and Garmin Connect Sync API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/garmin-map
+EnvironmentFile=-/opt/garmin-map/.env
+ExecStart=/opt/garmin-map/.venv/bin/python /opt/garmin-map/api_server.py
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/garmin-map
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,1172 @@
+#!/usr/bin/env python3
+"""Lokalni API poslužitelj za upload planiranih ruta i Garmin Connect sync."""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import binascii
+import datetime as dt
+import io
+import json
+import math
+import os
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+import threading
+import urllib.parse
+import xml.etree.ElementTree as ET
+import zipfile
+from collections import OrderedDict
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows test okruzenje
+    fcntl = None  # type: ignore[assignment]
+
+try:
+    import defusedxml.ElementTree as SafeET
+except ImportError:  # pragma: no cover - fallback ako defusedxml nije instaliran
+    SafeET = None  # type: ignore[assignment]
+
+try:
+    import fitdecode
+except ImportError:  # pragma: no cover - test/CI bez FIT biblioteke
+    fitdecode = None  # type: ignore[assignment]
+
+try:
+    from garminconnect import Garmin
+except ImportError:  # pragma: no cover - test/CI bez Garmin biblioteke
+    Garmin = None  # type: ignore[assignment]
+
+BASE_DIR = Path("/opt/garmin-map")
+PLANNED_DIR = BASE_DIR / "planned_gpx"
+COURSES_DIR = BASE_DIR / "courses_gpx"
+EXTRA_DIR = BASE_DIR / "extra_gpx"
+ARCHIVE_GPX_DIR = BASE_DIR / "archive_gpx"
+TOKENSTORE = BASE_DIR / ".garminconnect"
+SYNC_PY = Path(sys.executable)
+SYNC_SCRIPT = Path(__file__).resolve().parent / "sync_garmin_map.py"
+OVERRIDES_FILE = BASE_DIR / "activity_overrides.json"
+TRACKS_JS_FILE = BASE_DIR / "www" / "tracks_data.js"
+MAX_UPLOAD_BYTES = 15 * 1024 * 1024
+MAX_KML_DECOMPRESSED_BYTES = 25 * 1024 * 1024
+MAX_JSON_CONTROL_BYTES = 1 * 1024 * 1024
+_XML_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_XML_DANGEROUS_RE = re.compile(r"<!\s*(DOCTYPE|ENTITY)\b", re.I)
+
+SYNC_LOCK = threading.Lock()
+
+
+@contextmanager
+def acquire_sync_lock():
+    """Serijaliziraj pristup sinkronizaciji unutar procesa i izmedju API-ja i crona."""
+    with SYNC_LOCK:
+        if fcntl is None:
+            yield
+            return
+        BASE_DIR.mkdir(parents=True, exist_ok=True)
+        lock_path = BASE_DIR / ".sync.lock"
+        with lock_path.open("a+", encoding="utf-8") as lf:
+            fcntl.flock(lf.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
+
+
+def _atomic_write_text(path: Path, text: str, mode: int | None = None) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    if mode is not None:
+        os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+
+def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+def _parse_xml_safe(xml_text: str) -> ET.Element:
+    """Parsiraj XML sigurno uz blokiranje DTD/ENTITY ekspanzije."""
+    if _XML_DANGEROUS_RE.search(xml_text):
+        raise ValueError("XML dokument sadrži nedozvoljenu DOCTYPE/ENTITY deklaraciju")
+    if SafeET is not None:
+        return SafeET.fromstring(xml_text)
+    return ET.fromstring(xml_text)
+
+
+def _finite_ele(val: float | None) -> float | None:
+    if val is None:
+        return None
+    return val if math.isfinite(val) else None
+
+
+def configure_paths(base_dir: Path) -> None:
+    """Konfiguriraj bazne putanje za podatke, sinkronizaciju i API spremnik."""
+    global BASE_DIR, PLANNED_DIR, COURSES_DIR, EXTRA_DIR, ARCHIVE_GPX_DIR, TOKENSTORE, SYNC_PY, SYNC_SCRIPT, OVERRIDES_FILE, TRACKS_JS_FILE
+    BASE_DIR = base_dir
+    PLANNED_DIR = BASE_DIR / "planned_gpx"
+    COURSES_DIR = BASE_DIR / "courses_gpx"
+    EXTRA_DIR = BASE_DIR / "extra_gpx"
+    ARCHIVE_GPX_DIR = BASE_DIR / "archive_gpx"
+    TOKENSTORE = BASE_DIR / ".garminconnect"
+    OVERRIDES_FILE = BASE_DIR / "activity_overrides.json"
+    TRACKS_JS_FILE = BASE_DIR / "www" / "tracks_data.js"
+
+    env_py = os.environ.get("MOJE_RUTE_PYTHON", "").strip()
+    if env_py:
+        SYNC_PY = Path(env_py)
+    elif (BASE_DIR / ".venv" / "bin" / "python").exists():
+        SYNC_PY = BASE_DIR / ".venv" / "bin" / "python"
+    elif (BASE_DIR / ".venv" / "Scripts" / "python.exe").exists():
+        SYNC_PY = BASE_DIR / ".venv" / "Scripts" / "python.exe"
+    else:
+        SYNC_PY = Path(sys.executable)
+
+    env_script = os.environ.get("MOJE_RUTE_SYNC_SCRIPT", "").strip()
+    if env_script:
+        SYNC_SCRIPT = Path(env_script)
+    elif (BASE_DIR / "sync_garmin_map.py").exists():
+        SYNC_SCRIPT = BASE_DIR / "sync_garmin_map.py"
+    else:
+        SYNC_SCRIPT = Path(__file__).resolve().parent / "sync_garmin_map.py"
+
+
+configure_paths(Path(os.environ.get("MOJE_RUTE_BASE_DIR", "/opt/garmin-map")))
+
+
+def get_api_token() -> str:
+    """Vrati konfigurirani API token (prazno ako autentifikacija nije uključena)."""
+    return os.environ.get("MOJE_RUTE_API_TOKEN", "").strip()
+
+
+ACTIVITY_TYPE_PKS = {
+    "mountain_biking": 5,
+    "road_biking": 10,
+    "gravel_cycling": 143,
+    "cycling": 2,
+    "hiking": 3,
+}
+
+ACTIVITY_TYPE_DTOS = {
+    "mountain_biking": (5, "mountain_biking", 2),
+    "gravel_cycling": (143, "gravel_cycling", 2),
+    "road_biking": (10, "road_biking", 2),
+    "cycling": (2, "cycling", 17),
+    "hiking": (3, "hiking", 17),
+    "walking": (9, "walking", 17),
+}
+
+
+def classify_type_key(type_key: str, km: float) -> str:
+    if type_key == "mountain_biking":
+        return "bike_mtb"
+    if type_key in ("gravel_cycling", "road_biking", "cycling"):
+        return "bike_mtb" if km > 10.0 else "bike_commute"
+    if type_key == "hiking":
+        return "hike"
+    if type_key == "walking":
+        return "walk"
+    return "bike_commute"
+
+
+def ln(tag: str) -> str:
+    return tag.split("}", 1)[-1] if "}" in tag else tag
+
+
+def hav(a: tuple[float, float], b: tuple[float, float]) -> float:
+    la1, lo1 = math.radians(a[0]), math.radians(a[1])
+    la2, lo2 = math.radians(b[0]), math.radians(b[1])
+    h = math.sin((la2 - la1) / 2) ** 2 + math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2
+    return 6371000.0 * 2.0 * math.atan2(math.sqrt(h), math.sqrt(max(0.0, 1.0 - h)))
+
+
+def safe_stem(name: str) -> str:
+    s = re.sub(r"[^a-zA-Z0-9čćžšđČĆŽŠĐ_-]+", "_", name.strip()).strip("_")
+    return s[:80] or "ruta"
+
+
+def _valid_lat_lon(lat: float, lon: float) -> bool:
+    return math.isfinite(lat) and math.isfinite(lon) and -90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0
+
+
+def parse_gpx_bytes(raw: bytes) -> tuple[list[tuple[float, float, float | None]], str | None]:
+    rt = _parse_xml_safe(raw.decode("utf-8-sig", errors="replace").strip())
+    top_tracks = [el for el in rt if ln(el.tag) in ("trk", "rte")]
+    if len(top_tracks) > 1:
+        raise ValueError(
+            f"GPX datoteka sadrži {len(top_tracks)} različitih ruta/tragova (npr. grupni izvoz s Garmin Explorea). Učitaj pojedinačnu rutu."
+        )
+    pts: list[tuple[float, float, float | None]] = []
+    name: str | None = None
+    for el in rt.iter():
+        t = ln(el.tag)
+        if t == "name" and name is None and el.text and el.text.strip():
+            name = el.text.strip()
+        elif t in ("trkpt", "rtept"):
+            la, lo = el.attrib.get("lat"), el.attrib.get("lon")
+            if la is None or lo is None:
+                continue
+            try:
+                la_f, lo_f = float(la), float(lo)
+            except ValueError:
+                continue
+            if not _valid_lat_lon(la_f, lo_f):
+                continue
+            ele = None
+            for ch in el:
+                if ln(ch.tag) == "ele" and ch.text:
+                    try:
+                        ele = _finite_ele(float(ch.text.strip()))
+                    except ValueError:
+                        pass
+                    break
+            pts.append((la_f, lo_f, ele))
+    return pts, name
+
+
+def _parse_coord_pair_tokens(text: str) -> list[tuple[float, float, float | None]]:
+    out: list[tuple[float, float, float | None]] = []
+    for tok in text.split():
+        sp = tok.split(",")
+        if len(sp) < 2:
+            continue
+        try:
+            lo_f = float(sp[0])
+            la_f = float(sp[1])
+            ele = _finite_ele(float(sp[2])) if len(sp) >= 3 and sp[2] else None
+        except ValueError:
+            continue
+        if _valid_lat_lon(la_f, lo_f):
+            out.append((la_f, lo_f, ele))
+    return out
+
+
+def _chain_line_pieces(
+    pieces: list[list[tuple[float, float, float | None]]],
+) -> list[tuple[float, float, float | None]]:
+    """Spaja dijelove MultiGeometry/višestrukih LineStringova u jedan neprekinut trag.
+
+    Alati poput Google My Maps često spremaju stazu kao više LineStringova u proizvoljnom
+    redoslijedu i smjeru; slijepo lijepljenje tada daje skokove (vidljive prekide na karti).
+    Pohlepno se na kraj traga dodaje najbliži preostali dio, po potrebi okrenut.
+    """
+    rest = [p for p in pieces if p]
+    if not rest:
+        return []
+    chain = list(rest.pop(0))
+
+    def _d(a: tuple[float, float, float | None], b: tuple[float, float, float | None]) -> float:
+        return hav((a[0], a[1]), (b[0], b[1]))
+
+    if rest:
+        # Prvi dio okreni ako mu je početak bliži ostatku staze nego kraj.
+        near_end = min(min(_d(chain[-1], p[0]), _d(chain[-1], p[-1])) for p in rest)
+        near_start = min(min(_d(chain[0], p[0]), _d(chain[0], p[-1])) for p in rest)
+        if near_start < near_end:
+            chain.reverse()
+    while rest:
+        tail = chain[-1]
+        best_i, best_rev, best_d = 0, False, float("inf")
+        for i, p in enumerate(rest):
+            d_fwd, d_rev = _d(tail, p[0]), _d(tail, p[-1])
+            if d_fwd < best_d:
+                best_i, best_rev, best_d = i, False, d_fwd
+            if d_rev < best_d:
+                best_i, best_rev, best_d = i, True, d_rev
+        nxt = rest.pop(best_i)
+        if best_rev:
+            nxt = list(reversed(nxt))
+        if chain and nxt and (chain[-1][0], chain[-1][1]) == (nxt[0][0], nxt[0][1]):
+            nxt = nxt[1:]
+        chain.extend(nxt)
+    return chain
+
+
+def parse_kml_or_kmz_bytes(raw: bytes, is_kmz: bool) -> tuple[list[tuple[float, float, float | None]], str | None]:
+    if is_kmz:
+        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            kmls = [
+                n for n in zf.namelist()
+                if not n.startswith("__MACOSX/") and not n.endswith("/") and n.lower().endswith(".kml")
+            ]
+            if not kmls:
+                raise ValueError("KMZ ne sadrži KML datoteku")
+            kmls.sort(key=lambda n: (n.lower() != "doc.kml", Path(n).name.lower() != "doc.kml", n))
+            info = zf.getinfo(kmls[0])
+            if info.file_size > MAX_KML_DECOMPRESSED_BYTES:
+                raise ValueError("KMZ datoteka prelazi maksimalnu dopuštenu veličinu")
+            with zf.open(info) as fp:
+                xml_bytes = fp.read(MAX_KML_DECOMPRESSED_BYTES + 1)
+            if len(xml_bytes) > MAX_KML_DECOMPRESSED_BYTES:
+                raise ValueError("KMZ datoteka prelazi maksimalnu dopuštenu veličinu")
+    else:
+        xml_bytes = raw
+
+    rt = _parse_xml_safe(xml_bytes.decode("utf-8-sig", errors="replace").strip())
+    ignore_names = {"doc.kml", "tracks", "track"}
+    doc_name: str | None = None
+    for el in rt.iter():
+        if ln(el.tag) == "name" and el.text and el.text.strip():
+            cand = el.text.strip()
+            if cand.lower() not in ignore_names:
+                doc_name = cand
+                break
+
+    features = [el for el in rt.iter() if ln(el.tag) == "Placemark"]
+    if not features:
+        features = [rt]
+
+    routes: list[tuple[list[tuple[float, float, float | None]], str | None]] = []
+    for feat in features:
+        f_name: str | None = None
+        f_pts: list[tuple[float, float, float | None]] = []
+        line_pieces: list[list[tuple[float, float, float | None]]] = []
+        for el in feat.iter():
+            t = ln(el.tag)
+            if t == "name" and f_name is None and el.text and el.text.strip():
+                cand = el.text.strip()
+                if cand.lower() not in ignore_names:
+                    f_name = cand
+            elif t == "Track":
+                for sub in el.iter():
+                    if ln(sub.tag) == "coord" and sub.text:
+                        sp = sub.text.strip().split()
+                        if len(sp) >= 2:
+                            try:
+                                lo_f = float(sp[0])
+                                la_f = float(sp[1])
+                                ele = _finite_ele(float(sp[2])) if len(sp) >= 3 else None
+                            except ValueError:
+                                continue
+                            if _valid_lat_lon(la_f, lo_f):
+                                f_pts.append((la_f, lo_f, ele))
+            elif t == "LineString":
+                piece: list[tuple[float, float, float | None]] = []
+                for sub in el.iter():
+                    if ln(sub.tag) == "coordinates" and sub.text:
+                        piece.extend(_parse_coord_pair_tokens(sub.text))
+                if piece:
+                    line_pieces.append(piece)
+        if line_pieces:
+            f_pts.extend(_chain_line_pieces(line_pieces))
+        if len(f_pts) >= 2:
+            routes.append((f_pts, f_name))
+
+    if not routes:
+        return [], doc_name
+    if len(routes) > 1:
+        raise ValueError(
+            f"KML datoteka sadrži {len(routes)} različitih ruta/tragova. Učitaj pojedinačnu rutu."
+        )
+    return routes[0][0], (routes[0][1] or doc_name)
+
+
+def parse_tcx_bytes(raw: bytes) -> tuple[list[tuple[float, float, float | None]], str | None]:
+    rt = _parse_xml_safe(raw.decode("utf-8-sig", errors="replace").strip())
+    pts: list[tuple[float, float, float | None]] = []
+    preferred_name: str | None = None
+    fallback_id: str | None = None
+    for el in rt.iter():
+        t = ln(el.tag)
+        if t == "Name" and preferred_name is None and el.text and el.text.strip():
+            preferred_name = el.text.strip()
+        elif t == "Id" and fallback_id is None and el.text and el.text.strip():
+            fallback_id = el.text.strip()
+        elif t == "Trackpoint":
+            la = lo = ele = None
+            for ch in el:
+                ct = ln(ch.tag)
+                if ct == "AltitudeMeters" and ch.text:
+                    try:
+                        ele = _finite_ele(float(ch.text.strip()))
+                    except ValueError:
+                        pass
+                elif ct == "Position":
+                    for q in ch:
+                        qt = ln(q.tag)
+                        if qt == "LatitudeDegrees" and q.text:
+                            try:
+                                la = float(q.text.strip())
+                            except ValueError:
+                                pass
+                        elif qt == "LongitudeDegrees" and q.text:
+                            try:
+                                lo = float(q.text.strip())
+                            except ValueError:
+                                pass
+            if la is not None and lo is not None and _valid_lat_lon(la, lo):
+                pts.append((la, lo, ele))
+    return pts, (preferred_name or fallback_id)
+
+
+def parse_fit_bytes(raw: bytes) -> tuple[list[tuple[float, float, float | None]], str | None]:
+    if fitdecode is None:
+        raise ValueError("FIT podrška nije instalirana na poslužitelju")
+    pts: list[tuple[float, float, float | None]] = []
+    name: str | None = None
+    semi_to_deg = 180.0 / (2 ** 31)
+    with fitdecode.FitReader(io.BytesIO(raw)) as fit:
+        for frame in fit:
+            if not isinstance(frame, fitdecode.FitDataMessage):
+                continue
+            if frame.name == "course" and frame.has_field("name"):
+                v = frame.get_value("name")
+                if isinstance(v, str) and v.strip():
+                    name = v.strip()
+            elif frame.name in ("record", "course_point"):
+                if frame.has_field("position_lat") and frame.has_field("position_long"):
+                    lat_s = frame.get_value("position_lat")
+                    lon_s = frame.get_value("position_long")
+                    if lat_s is None or lon_s is None:
+                        continue
+                    ele = None
+                    if frame.has_field("enhanced_altitude"):
+                        ele = frame.get_value("enhanced_altitude")
+                    elif frame.has_field("altitude"):
+                        ele = frame.get_value("altitude")
+                    la_f = float(lat_s) * semi_to_deg
+                    lo_f = float(lon_s) * semi_to_deg
+                    if _valid_lat_lon(la_f, lo_f):
+                        e_val = _finite_ele(float(ele)) if ele is not None else None
+                        pts.append((la_f, lo_f, e_val))
+    return pts, name
+
+
+def to_gpx_bytes(name: str, pts: list[tuple[float, float, float | None]]) -> bytes:
+    clean_name = _XML_CTRL_RE.sub("", name)
+    esc = clean_name.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<gpx version="1.1" creator="Moje Rute PWA" xmlns="http://www.topografix.com/GPX/1/1">',
+        "  <metadata>",
+        f"    <name>{esc}</name>",
+        "  </metadata>",
+        "  <trk>",
+        f"    <name>{esc}</name>",
+        "    <trkseg>",
+    ]
+    for la, lo, ele in pts:
+        if ele is not None and math.isfinite(ele):
+            lines.append(f'      <trkpt lat="{la:.6f}" lon="{lo:.6f}"><ele>{ele:.1f}</ele></trkpt>')
+        else:
+            lines.append(f'      <trkpt lat="{la:.6f}" lon="{lo:.6f}"/>')
+    lines += ["    </trkseg>", "  </trk>", "</gpx>", ""]
+    return "\n".join(lines).encode("utf-8")
+
+
+def build_course_payload(name: str, pts: list[tuple[float, float, float | None]], act_type_pk: int) -> dict[str, Any]:
+    geo_pts: list[dict[str, Any]] = []
+    cum_dist = 0.0
+    gain = 0.0
+    loss = 0.0
+    prev_ele = _finite_ele(pts[0][2]) or 0.0
+    min_la = max_la = pts[0][0]
+    min_lo = max_lo = pts[0][1]
+
+    for i, (la, lo, ele_raw) in enumerate(pts):
+        ele = _finite_ele(ele_raw)
+        if i > 0:
+            cum_dist += hav((pts[i - 1][0], pts[i - 1][1]), (la, lo))
+        e_val = round(ele, 2) if ele is not None else 0.0
+        if ele is not None and i > 0:
+            diff = ele - prev_ele
+            if diff >= 2.0:
+                gain += diff
+                prev_ele = ele
+            elif diff <= -2.0:
+                loss += (-diff)
+                prev_ele = ele
+        min_la, max_la = min(min_la, la), max(max_la, la)
+        min_lo, max_lo = min(min_lo, lo), max(max_lo, lo)
+        geo_pts.append({
+            "latitude": la,
+            "longitude": lo,
+            "elevation": e_val,
+            "distance": round(cum_dist, 2),
+        })
+
+    return {
+        "courseName": name,
+        "description": "Preneseno iz Moje Rute PWA",
+        "openStreetMap": False,
+        "matchedToSegments": False,
+        "rulePK": 2,
+        "activityTypePk": act_type_pk,
+        "distanceMeter": round(cum_dist, 2),
+        "elevationGainMeter": round(gain, 2),
+        "elevationLossMeter": round(loss, 2),
+        "startPoint": geo_pts[0],
+        "boundingBox": {
+            "lowerLeft": {"latitude": min_la, "longitude": min_lo},
+            "upperRight": {"latitude": max_la, "longitude": max_lo},
+            "lowerLeftLatIsSet": True,
+            "lowerLeftLongIsSet": True,
+            "upperRightLatIsSet": True,
+            "upperRightLongIsSet": True,
+        },
+        "coordinateSystem": "WGS84",
+        "targetCoordinateSystem": "WGS84",
+        "originalCoordinateSystem": "WGS84",
+        "hasTurnDetectionDisabled": False,
+        "geoPoints": geo_pts,
+    }
+
+
+def push_to_garmin_connect(name: str, gpx_bytes: bytes, pts: list[tuple[float, float, float | None]], act_type: str) -> str:
+    if Garmin is None:
+        raise RuntimeError("Garmin Connect biblioteka nije instalirana na poslužitelju")
+    client = Garmin()
+    client.login(tokenstore=str(TOKENSTORE))
+    act_pk = ACTIVITY_TYPE_PKS.get(act_type, 5)
+
+    cid = None
+    with tempfile.NamedTemporaryFile(suffix=".gpx", delete=False) as tf:
+        tf.write(gpx_bytes)
+        tmp_path = Path(tf.name)
+    try:
+        try:
+            res = client.import_course(str(tmp_path))
+            if isinstance(res, dict):
+                if res.get("courseId"):
+                    cid = str(res["courseId"])
+                elif res.get("geoPoints"):
+                    res["courseName"] = name
+                    res["activityTypePk"] = act_pk
+                    res["rulePK"] = res.get("rulePK") or 2
+                    saved = client.create_course(res)
+                    if isinstance(saved, dict) and saved.get("courseId"):
+                        cid = str(saved["courseId"])
+        except Exception:
+            cid = None
+
+        if not cid:
+            payload = build_course_payload(name, pts, act_pk)
+            saved = client.create_course(payload)
+            if isinstance(saved, dict) and saved.get("courseId"):
+                cid = str(saved["courseId"])
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+    if not cid or not re.fullmatch(r"[A-Za-z0-9_-]+", cid):
+        raise RuntimeError("Garmin Connect je vratio neispravan courseId")
+
+    COURSES_DIR.mkdir(parents=True, exist_ok=True)
+    _atomic_write_bytes(COURSES_DIR / f"course_{cid}.gpx", gpx_bytes)
+    try:
+        raw_courses = client.get_courses()
+        clist = (raw_courses.get("coursesForUser", raw_courses) if isinstance(raw_courses, dict) else raw_courses) or []
+        _atomic_write_text(COURSES_DIR / "courses_index.json", json.dumps(clist, ensure_ascii=False, indent=2))
+    except Exception:
+        pass
+    return cid
+
+
+def run_sync_script(incremental: bool = False, planned_only: bool = False, latest: bool = False) -> dict[str, Any]:
+    cmd = [str(SYNC_PY), str(SYNC_SCRIPT), "--base-dir", str(BASE_DIR)]
+    if latest:
+        cmd.append("--latest")
+    elif planned_only:
+        cmd.append("--planned-only")
+    else:
+        cmd.append("--incremental" if incremental else "--skip-download")
+    env = dict(os.environ)
+    env["MOJE_RUTE_LOCK_HELD"] = "1"
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180, env=env)
+    if proc.returncode != 0:
+        raise RuntimeError(proc.stderr.strip() or proc.stdout.strip() or f"sync exited {proc.returncode}")
+    txt = proc.stdout.strip()
+    m = re.search(r"(?m)^\{", txt)
+    if m:
+        return json.loads(txt[m.start():])
+    return {"status": "ok"}
+
+
+class ApiHandler(BaseHTTPRequestHandler):
+    def setup(self) -> None:
+        super().setup()
+        try:
+            self.connection.settimeout(30)
+        except Exception:
+            pass
+
+    def _drain_small_body(self) -> None:
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            if 0 < length <= 65536:
+                self.rfile.read(length)
+        except Exception:
+            pass
+
+    def _send_json(self, code: int, obj: dict[str, Any]) -> None:
+        raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        if code >= 400:
+            self.close_connection = True
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if code >= 400:
+            self.send_header("Connection", "close")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+        self.wfile.flush()
+
+    def log_message(self, fmt: str, *args: Any) -> None:
+        return
+
+    def _check_auth(self) -> bool:
+        expected = get_api_token()
+        if not expected:
+            return True
+        tok = (self.headers.get("X-API-Token") or "").strip()
+        if not tok:
+            auth_hdr = (self.headers.get("Authorization") or "").strip()
+            if auth_hdr.lower().startswith("bearer "):
+                tok = auth_hdr[7:].strip()
+        if tok and secrets.compare_digest(tok, expected):
+            return True
+        if self.command == "POST":
+            self._drain_small_body()
+        self._send_json(401, {"ok": False, "error": "Neautoriziran pristup"})
+        return False
+
+    def _check_csrf(self, length: int) -> bool:
+        sfs = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+        if sfs and sfs not in ("same-origin", "same-site", "none"):
+            self._drain_small_body()
+            self._send_json(403, {"ok": False, "error": "Blokiran cross-site zahtjev"})
+            return False
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin:
+            o_host = urllib.parse.urlsplit(origin).netloc.lower()
+            req_host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "").split(",")[0].strip().lower()
+            if not o_host or (req_host and o_host != req_host):
+                self._drain_small_body()
+                self._send_json(403, {"ok": False, "error": "Neodgovarajući Origin zahtjeva"})
+                return False
+        if length > 0:
+            ctype = (self.headers.get("Content-Type") or "").lower()
+            if "application/json" not in ctype:
+                self._drain_small_body()
+                self._send_json(415, {"ok": False, "error": "Očekivan Content-Type: application/json"})
+                return False
+        return True
+
+    def do_GET(self) -> None:
+        if not self._check_auth():
+            return
+        parsed = urllib.parse.urlsplit(self.path)
+        req_path = parsed.path
+        if req_path == "/api/health":
+            self._send_json(200, {"ok": True, "features": ["upload", "sync", "sync_latest", "delete_planned", "update_activity", "track_telemetry"]})
+            return
+        if req_path == "/api/track-telemetry":
+            qs = urllib.parse.parse_qs(parsed.query)
+            rid = (qs.get("id") or [""])[0].strip()
+            if not rid:
+                self._send_json(400, {"ok": False, "error": "Nedostaje ID rute"})
+                return
+            try:
+                tel = get_cached_track_telemetry(rid)
+            except Exception as exc:
+                print(f"[api] Greška telemetrije ({rid}): {exc}", file=sys.stderr, flush=True)
+                self._send_json(500, {"ok": False, "error": "Greška obrade telemetrije"})
+                return
+            if tel is None:
+                self._send_json(404, {"ok": False, "error": "Izvorni GPX nije pronađen"})
+                return
+            self._send_json(200, {"ok": True, "id": rid, **tel})
+            return
+        self._send_json(404, {"ok": False, "error": "Not found"})
+
+    def do_POST(self) -> None:
+        if not self._check_auth():
+            return
+        req_path = urllib.parse.urlsplit(self.path).path
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            if length < 0:
+                self._send_json(400, {"ok": False, "error": "Neispravan Content-Length"})
+                return
+            if not self._check_csrf(length):
+                return
+            max_len = (MAX_UPLOAD_BYTES * 2) if req_path == "/api/upload-planned" else MAX_JSON_CONTROL_BYTES
+            if length > max_len:
+                self._send_json(413, {"ok": False, "error": "Zahtjev prelazi maksimalnu veličinu"})
+                return
+            body = json.loads(self.rfile.read(length).decode("utf-8")) if length > 0 else {}
+            if not isinstance(body, dict):
+                raise ValueError("JSON tijelo mora biti objekt")
+        except Exception as exc:
+            print(f"[api] Neispravan POST zahtjev ({req_path}): {exc}", file=sys.stderr, flush=True)
+            self._send_json(400, {"ok": False, "error": "Neispravan JSON zahtjev"})
+            return
+
+        if req_path == "/api/upload-planned":
+            self._handle_upload(body)
+        elif req_path == "/api/sync-garmin":
+            self._handle_sync()
+        elif req_path == "/api/sync-latest":
+            self._handle_sync_latest()
+        elif req_path == "/api/delete-planned":
+            self._handle_delete(body)
+        elif req_path == "/api/update-activity":
+            self._handle_update_activity(body)
+        else:
+            self._send_json(404, {"ok": False, "error": "Nepoznata ruta"})
+
+    def _handle_upload(self, body: dict[str, Any]) -> None:
+        filename = Path(str(body.get("filename") or "ruta.gpx")).name
+        b64 = str(body.get("data_b64") or "")
+        custom_name = str(body.get("name") or "").strip()
+        sync_garmin = bool(body.get("sync_garmin", True))
+        act_type = str(body.get("activity_type") or "mountain_biking").strip()
+
+        if len(custom_name) > 140:
+            self._send_json(400, {"ok": False, "error": "Naziv rute smije imati najviše 140 znakova"})
+            return
+        if act_type not in ACTIVITY_TYPE_PKS:
+            self._send_json(400, {"ok": False, "error": f"Nepodržan tip aktivnosti: {act_type}"})
+            return
+
+        if not b64:
+            self._send_json(400, {"ok": False, "error": "Nema sadržaja datoteke"})
+            return
+
+        try:
+            raw = base64.b64decode(b64, validate=True)
+            if len(raw) > MAX_UPLOAD_BYTES:
+                self._send_json(413, {"ok": False, "error": "Datoteka prelazi limit od 15 MB"})
+                return
+            ext = Path(filename).suffix.lower()
+            if ext == ".gpx":
+                pts, parsed_name = parse_gpx_bytes(raw)
+            elif ext in (".kml", ".kmz"):
+                pts, parsed_name = parse_kml_or_kmz_bytes(raw, ext == ".kmz")
+            elif ext == ".tcx":
+                pts, parsed_name = parse_tcx_bytes(raw)
+            elif ext == ".fit":
+                pts, parsed_name = parse_fit_bytes(raw)
+            else:
+                self._send_json(400, {"ok": False, "error": f"Nepodržan format: {ext} (podržani: .gpx, .kml, .kmz, .tcx, .fit)"})
+                return
+        except ValueError as exc:
+            self._send_json(400, {"ok": False, "error": str(exc)})
+            return
+        except (ET.ParseError, zipfile.BadZipFile, binascii.Error) as exc:
+            print(f"[api] Neispravna datoteka ({filename}): {exc}", file=sys.stderr, flush=True)
+            self._send_json(400, {"ok": False, "error": "Neispravna ili oštećena datoteka"})
+            return
+        except Exception as exc:
+            print(f"[api] Greška parsiranja ({filename}): {exc}", file=sys.stderr, flush=True)
+            self._send_json(400, {"ok": False, "error": "Greška pri parsiranju datoteke"})
+            return
+
+        if len(pts) < 2:
+            self._send_json(400, {"ok": False, "error": "Datoteka ne sadrži barem 2 GPS točke"})
+            return
+
+        route_name = custom_name or parsed_name or Path(filename).stem
+        km = round(sum(hav((pts[i][0], pts[i][1]), (pts[i + 1][0], pts[i + 1][1])) for i in range(len(pts) - 1)) / 1000.0, 2)
+        gpx_bytes = to_gpx_bytes(route_name, pts)
+
+        with acquire_sync_lock():
+            garmin_cid = None
+            garmin_err = None
+            if sync_garmin:
+                try:
+                    garmin_cid = push_to_garmin_connect(route_name, gpx_bytes, pts, act_type)
+                except Exception as exc:
+                    print(f"[api] Garmin upload greška: {exc}", file=sys.stderr, flush=True)
+                    garmin_err = "Sinkronizacija s Garmin Connectom nije uspjela"
+
+            if not garmin_cid:
+                PLANNED_DIR.mkdir(parents=True, exist_ok=True)
+                base_stem = safe_stem(route_name)
+                stem = base_stem
+                suffix = 2
+                while (PLANNED_DIR / f"{stem}.gpx").exists():
+                    stem = f"{base_stem}_{suffix}"
+                    suffix += 1
+                _atomic_write_bytes(PLANNED_DIR / f"{stem}.gpx", gpx_bytes)
+                meta_file = PLANNED_DIR / "meta.json"
+                meta = json.loads(meta_file.read_text(encoding="utf-8")) if meta_file.exists() else {}
+                meta[stem] = {"n": route_name, "src": "Upload / Planirano"}
+                _atomic_write_text(meta_file, json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
+                new_id = f"plan_{stem}"
+            else:
+                new_id = f"course_{garmin_cid}"
+
+            try:
+                summary = run_sync_script(planned_only=True)
+            except Exception as exc:
+                print(f"[api] Sync nakon uploada greška: {exc}", file=sys.stderr, flush=True)
+                self._send_json(500, {"ok": False, "error": "Spremljeno, ali regeneracija karte nije uspjela"})
+                return
+
+        self._send_json(200, {
+            "ok": True,
+            "id": new_id,
+            "name": route_name,
+            "km": km,
+            "pts": len(pts),
+            "garmin_synced": bool(garmin_cid),
+            "garmin_course_id": garmin_cid,
+            "garmin_error": garmin_err,
+            "summary": summary,
+        })
+
+    def _handle_sync(self) -> None:
+        with acquire_sync_lock():
+            try:
+                summary = run_sync_script(incremental=True)
+            except Exception as exc:
+                print(f"[api] Garmin sync greška: {exc}", file=sys.stderr, flush=True)
+                self._send_json(500, {"ok": False, "error": "Sinkronizacija nije uspjela"})
+                return
+        self._send_json(200, {"ok": True, "summary": summary})
+
+    def _handle_sync_latest(self) -> None:
+        with acquire_sync_lock():
+            try:
+                summary = run_sync_script(latest=True)
+            except Exception as exc:
+                print(f"[api] Garmin sync-latest greška: {exc}", file=sys.stderr, flush=True)
+                self._send_json(500, {"ok": False, "error": "Dohvat zadnje aktivnosti nije uspio"})
+                return
+        self._send_json(200, {"ok": True, "summary": summary})
+
+    def _handle_delete(self, body: dict[str, Any]) -> None:
+        rid = str(body.get("id") or "")
+        if not rid.startswith("plan_"):
+            self._send_json(400, {"ok": False, "error": "Moguće je brisati samo lokalno uploadane planirane rute"})
+            return
+        stem = rid[5:]
+        if not re.match(r"^[a-zA-Z0-9čćžšđČĆŽŠĐ_-]+$", stem):
+            self._send_json(400, {"ok": False, "error": "Neispravan ID"})
+            return
+        with acquire_sync_lock():
+            gpx_path = PLANNED_DIR / f"{stem}.gpx"
+            if gpx_path.exists():
+                gpx_path.unlink()
+            meta_file = PLANNED_DIR / "meta.json"
+            if meta_file.exists():
+                meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                if stem in meta:
+                    del meta[stem]
+                    _atomic_write_text(meta_file, json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
+            try:
+                summary = run_sync_script(planned_only=True)
+            except Exception as exc:
+                print(f"[api] Sync nakon brisanja greška: {exc}", file=sys.stderr, flush=True)
+                self._send_json(500, {"ok": False, "error": "Regeneracija karte nakon brisanja nije uspjela"})
+                return
+        self._send_json(200, {"ok": True, "summary": summary})
+
+    def _handle_update_activity(self, body: dict[str, Any]) -> None:
+        rid = str(body.get("id") or "").strip()
+        new_name = str(body.get("name") or "").strip()
+        new_type = str(body.get("activity_type") or "").strip()
+        sync_garmin = bool(body.get("sync_garmin", True))
+
+        if not rid:
+            self._send_json(400, {"ok": False, "error": "Nedostaje ID rute"})
+            return
+        if not new_name or len(new_name) > 140:
+            self._send_json(400, {"ok": False, "error": "Naziv rute mora imati 1–140 znakova"})
+            return
+        if new_type and new_type not in ACTIVITY_TYPE_DTOS:
+            self._send_json(400, {"ok": False, "error": f"Nepodržan tip aktivnosti: {new_type}"})
+            return
+
+        with acquire_sync_lock():
+            if not TRACKS_JS_FILE.exists():
+                self._send_json(500, {"ok": False, "error": "Podatkovna datoteka karte ne postoji"})
+                return
+            try:
+                raw_js = TRACKS_JS_FILE.read_text(encoding="utf-8")
+                payload = json.loads(raw_js[raw_js.index("{"):raw_js.rindex("}") + 1])
+            except Exception as exc:
+                print(f"[api] Greška čitanja tracks_data.js: {exc}", file=sys.stderr, flush=True)
+                self._send_json(500, {"ok": False, "error": "Greška čitanja lokalne arhive ruta"})
+                return
+
+            target = None
+            for item in payload.get("tracks", []):
+                if str(item.get("id")) == rid:
+                    target = item
+                    break
+            if target is None:
+                for item in payload.get("planned", []):
+                    if str(item.get("id")) == rid:
+                        target = item
+                        break
+            if target is None:
+                self._send_json(404, {"ok": False, "error": f"Ruta '{rid}' nije pronađena"})
+                return
+
+            is_planned = target.get("c") == "planned"
+            is_garmin_act = (not is_planned) and bool(re.fullmatch(r"\d+", rid))
+
+            if is_garmin_act and sync_garmin:
+                if Garmin is None:
+                    self._send_json(502, {"ok": False, "error": "Garmin Connect biblioteka nije instalirana"})
+                    return
+                try:
+                    client = Garmin()
+                    client.login(tokenstore=str(TOKENSTORE))
+                    if new_name != target.get("n"):
+                        client.set_activity_name(rid, new_name)
+                    if new_type and new_type != target.get("ty"):
+                        tid, tkey, pid = ACTIVITY_TYPE_DTOS[new_type]
+                        client.set_activity_type(rid, tid, tkey, pid)
+                except Exception as exc:
+                    print(f"[api] Garmin Connect update greška ({rid}): {exc}", file=sys.stderr, flush=True)
+                    self._send_json(502, {"ok": False, "error": "Greška komunikacije s Garmin Connectom"})
+                    return
+
+            target["n"] = new_name
+            if not is_planned and new_type:
+                target["ty"] = new_type
+                target["c"] = classify_type_key(new_type, float(target.get("km") or 0.0))
+
+            overrides: dict[str, dict[str, Any]] = {}
+            if OVERRIDES_FILE.exists():
+                try:
+                    overrides = json.loads(OVERRIDES_FILE.read_text(encoding="utf-8"))
+                except Exception:
+                    overrides = {}
+            overrides[rid] = {"n": target["n"], "ty": target.get("ty"), "c": target.get("c")}
+            tmp_ov = OVERRIDES_FILE.with_suffix(".json.tmp")
+            tmp_ov.write_text(json.dumps(overrides, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            os.replace(tmp_ov, OVERRIDES_FILE)
+
+            if rid.startswith("plan_"):
+                stem = rid[5:]
+                meta_file = PLANNED_DIR / "meta.json"
+                if meta_file.exists():
+                    meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                    if stem in meta:
+                        meta[stem]["n"] = new_name
+                        _atomic_write_text(meta_file, json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
+
+            summary = payload.get("summary") or {}
+            tracks_list = payload.get("tracks", [])
+            for cat_key in ("bike_commute", "bike_mtb", "hike", "walk"):
+                summary[cat_key] = sum(1 for x in tracks_list if x.get("c") == cat_key)
+            payload["summary"] = summary
+
+            tmp_js = TRACKS_JS_FILE.with_suffix(".js.tmp")
+            tmp_js.write_text(
+                "window.GARMIN_MAP_DATA = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n",
+                encoding="utf-8",
+            )
+            os.chmod(tmp_js, 0o644)
+            os.replace(tmp_js, TRACKS_JS_FILE)
+
+        self._send_json(200, {
+            "ok": True,
+            "id": rid,
+            "name": target["n"],
+            "c": target["c"],
+            "ty": target.get("ty"),
+            "garmin_synced": bool(is_garmin_act and sync_garmin),
+            "summary": payload["summary"],
+        })
+
+
+_TELEMETRY_LOCK = threading.Lock()
+_TELEMETRY_CACHE: OrderedDict[tuple[str, int], dict[str, Any]] = OrderedDict()
+MAX_TELEMETRY_CACHE = 64
+
+
+def _resolve_gpx_for_track_id(rid: str) -> Path | None:
+    if not re.fullmatch(r"[A-Za-z0-9čćžšđČĆŽŠĐ_-]{1,80}", rid):
+        return None
+    cand: Path | None = None
+    if rid.isdigit():
+        cand = ARCHIVE_GPX_DIR / f"activity_{rid}.gpx"
+    elif rid.startswith("extra_"):
+        cand = EXTRA_DIR / f"{rid[6:]}.gpx"
+    elif rid.startswith("plan_"):
+        cand = PLANNED_DIR / f"{rid[5:]}.gpx"
+    elif rid.startswith("course_"):
+        cand = COURSES_DIR / f"{rid}.gpx"
+    if cand is None or not cand.exists():
+        return None
+    try:
+        resolved = cand.resolve()
+        if not resolved.is_relative_to(BASE_DIR.resolve()):
+            return None
+        return resolved
+    except Exception:
+        return None
+
+
+def extract_gpx_speed_profile(gpx_path: Path, buckets: int = 80) -> dict[str, Any]:
+    """Izračunaj zaglađenu stvarnu brzinu (km/h) i distribuciju pulsa iz GPX zapisa."""
+    raw_txt = gpx_path.read_text(encoding="utf-8-sig", errors="replace").strip()
+    if not raw_txt:
+        return {"has_time": False, "speeds": [], "has_hr": False, "hr_dist": []}
+    rt = _parse_xml_safe(raw_txt)
+    raw_pts: list[tuple[float, float, float | None, int | None]] = []
+    for el in rt.iter():
+        if ln(el.tag) in ("trkpt", "rtept"):
+            la, lo = el.attrib.get("lat"), el.attrib.get("lon")
+            if la is None or lo is None:
+                continue
+            try:
+                la_f, lo_f = float(la), float(lo)
+            except ValueError:
+                continue
+            if not _valid_lat_lon(la_f, lo_f):
+                continue
+            ts_val: float | None = None
+            hr_val: int | None = None
+            for sub in el.iter():
+                tag_l = ln(sub.tag)
+                if tag_l == "time" and ts_val is None and sub.text:
+                    try:
+                        ts_val = dt.datetime.fromisoformat(sub.text.strip().replace("Z", "+00:00")).timestamp()
+                    except ValueError:
+                        ts_val = None
+                elif tag_l == "hr" and hr_val is None and sub.text:
+                    try:
+                        h_int = int(round(float(sub.text.strip())))
+                        if 30 <= h_int <= 235:
+                            hr_val = h_int
+                    except ValueError:
+                        pass
+            raw_pts.append((la_f, lo_f, ts_val, hr_val))
+    if len(raw_pts) < 3:
+        return {"has_time": False, "speeds": [], "has_hr": False, "hr_dist": []}
+
+    samples: list[tuple[float, float]] = []
+    hr_hist: dict[int, float] = {}
+    cum_km = 0.0
+    for i in range(1, len(raw_pts)):
+        la0, lo0, t0, hr0 = raw_pts[i - 1]
+        la1, lo1, t1, hr1 = raw_pts[i]
+        d_m = hav((la0, lo0), (la1, lo1))
+        step_km = d_m / 1000.0
+        mid_km = cum_km + step_km * 0.5
+        cum_km += step_km
+        if t0 is not None and t1 is not None:
+            dt_s = t1 - t0
+            if 0.5 <= dt_s <= 180.0:
+                hb = hr1 if hr1 is not None else hr0
+                if hb is not None:
+                    hr_hist[hb] = hr_hist.get(hb, 0.0) + dt_s
+            if 1.0 <= dt_s <= 180.0 and d_m >= 0.8:
+                kmh = (d_m / 1000.0) / (dt_s / 3600.0)
+                if 0.0 <= kmh <= 110.0:
+                    samples.append((mid_km, kmh))
+
+    hr_dist = [[bpm, round(sec, 1)] for bpm, sec in sorted(hr_hist.items())]
+    if len(samples) < 3 or cum_km <= 0.01:
+        return {"has_time": False, "speeds": [], "has_hr": bool(hr_dist), "hr_dist": hr_dist}
+
+    half_win = max(0.08, cum_km / 36.0)
+    out: list[float] = []
+    lo_idx = 0
+    for b in range(buckets):
+        tgt = (b / max(1, buckets - 1)) * cum_km
+        while lo_idx < len(samples) and samples[lo_idx][0] < tgt - half_win:
+            lo_idx += 1
+        acc = 0.0
+        wsum = 0.0
+        j = lo_idx
+        while j < len(samples) and samples[j][0] <= tgt + half_win:
+            w = 1.0 - abs(samples[j][0] - tgt) / (half_win * 1.15)
+            acc += samples[j][1] * max(0.1, w)
+            wsum += max(0.1, w)
+            j += 1
+        if wsum > 0:
+            out.append(round(acc / wsum, 1))
+        else:
+            nearest = min(samples, key=lambda s: abs(s[0] - tgt))
+            out.append(round(nearest[1], 1))
+
+    # Vrsna brzina (3-tockovni klizni prosjek da se filtriraju pojedinacni GPS skokovi)
+    peak_km = samples[0][0]
+    peak_kmh = samples[0][1]
+    if len(samples) >= 3:
+        best_tri = -1.0
+        for i in range(1, len(samples) - 1):
+            tri = (samples[i - 1][1] + samples[i][1] + samples[i + 1][1]) / 3.0
+            if tri > best_tri:
+                best_tri = tri
+                peak_kmh = tri
+                peak_km = samples[i][0]
+    else:
+        peak_km, peak_kmh = max(samples, key=lambda s: s[1])
+
+    return {
+        "has_time": True,
+        "speeds": out,
+        "total_km": round(cum_km, 2),
+        "peak_speed": {
+            "kmh": round(peak_kmh, 1),
+            "frac": round(max(0.0, min(1.0, peak_km / cum_km)), 4),
+        },
+        "has_hr": bool(hr_dist),
+        "hr_dist": hr_dist,
+    }
+
+
+def get_cached_track_telemetry(rid: str) -> dict[str, Any] | None:
+    gpx_path = _resolve_gpx_for_track_id(rid)
+    if gpx_path is None:
+        return None
+    mtime_ns = gpx_path.stat().st_mtime_ns
+    key = (str(gpx_path), mtime_ns)
+    with _TELEMETRY_LOCK:
+        cached = _TELEMETRY_CACHE.get(key)
+        if cached is not None:
+            _TELEMETRY_CACHE.move_to_end(key)
+            return cached
+    data = extract_gpx_speed_profile(gpx_path)
+    with _TELEMETRY_LOCK:
+        _TELEMETRY_CACHE[key] = data
+        _TELEMETRY_CACHE.move_to_end(key)
+        while len(_TELEMETRY_CACHE) > MAX_TELEMETRY_CACHE:
+            _TELEMETRY_CACHE.popitem(last=False)
+    return data
+
+
+class HardenedHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 32
+    allow_reuse_address = True
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Moje Rute API poslužitelj")
+    parser.add_argument("--host", default=os.environ.get("MOJE_RUTE_API_HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("MOJE_RUTE_API_PORT", "8089")))
+    parser.add_argument("--base-dir", type=Path, default=None)
+    args = parser.parse_args()
+    if args.base_dir is not None:
+        configure_paths(args.base_dir)
+    srv = HardenedHTTPServer((args.host, args.port), ApiHandler)
+    print(f"Garmin Map API listening on {args.host}:{args.port} (base={BASE_DIR})", flush=True)
+    srv.serve_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

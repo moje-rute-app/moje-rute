@@ -1,0 +1,183 @@
+const CACHE_NAME = "moje-rute-v61";
+const DATA_CACHE = "moje-rute-data-v1";
+const TILE_CACHE = "moje-rute-tiles-v1";
+const MAX_TILE_CACHE_ENTRIES = 1200;
+const MAX_APP_CACHE_ENTRIES = 80;
+const STATIC_ASSETS = ["./", "./index.html", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const CDN_HOSTS = ["unpkg.com"];
+const TILE_HOSTS = [
+  "mt0.google.com", "mt1.google.com", "mt2.google.com", "mt3.google.com",
+  "server.arcgisonline.com",
+  "a.tile.opentopomap.org", "b.tile.opentopomap.org", "c.tile.opentopomap.org",
+  "a.tile-cyclosm.openstreetmap.fr", "b.tile-cyclosm.openstreetmap.fr", "c.tile-cyclosm.openstreetmap.fr",
+  "gps-a.tile.openstreetmap.org", "gps-b.tile.openstreetmap.org", "gps-c.tile.openstreetmap.org",
+  "tile.waymarkedtrails.org"
+];
+
+async function pruneCache(cache, maxEntries) {
+  try {
+    const keys = await cache.keys();
+    if (keys.length <= maxEntries) return;
+    const excess = keys.length - maxEntries;
+    await Promise.all(keys.slice(0, excess).map((k) => cache.delete(k)));
+  } catch (_) {}
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(
+    Promise.all([
+      caches.open(CACHE_NAME).then((cache) =>
+        Promise.allSettled(
+          STATIC_ASSETS.map((u) =>
+            fetch(new Request(u, { cache: "reload" }))
+              .then((r) => (r && r.ok ? cache.put(u, r) : undefined))
+              .catch(() => {})
+          )
+        )
+      ),
+      caches
+        .open(DATA_CACHE)
+        .then((cache) =>
+          fetch(new Request("./tracks_data.js", { cache: "reload" })).then((r) =>
+            r && r.ok ? cache.put("./tracks_data.js", r) : undefined
+          )
+        )
+        .catch(() => {})
+    ])
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    Promise.all([
+      caches.keys().then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k !== CACHE_NAME && k !== DATA_CACHE && k !== TILE_CACHE)
+            .map((k) => caches.delete(k))
+        )
+      ),
+      caches.open(TILE_CACHE).then((cache) => pruneCache(cache, MAX_TILE_CACHE_ENTRIES)),
+      caches.open(CACHE_NAME).then((cache) => pruneCache(cache, MAX_APP_CACHE_ENTRIES))
+    ])
+  );
+  self.clients.claim();
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "PRUNE_TILES") {
+    event.waitUntil(caches.open(TILE_CACHE).then((cache) => pruneCache(cache, MAX_TILE_CACHE_ENTRIES)));
+  }
+});
+
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
+  if (req.method !== "GET") return;
+  const url = new URL(req.url);
+
+  if (TILE_HOSTS.includes(url.hostname)) {
+    event.respondWith(
+      caches.open(TILE_CACHE).then((cache) =>
+        cache.match(req, { ignoreVary: true }).then((cached) => {
+          if (cached) return cached;
+          return fetch(req)
+            .then((res) => {
+              if (res && res.ok) {
+                cache.put(req, res.clone()).then(() => pruneCache(cache, MAX_TILE_CACHE_ENTRIES)).catch(() => {});
+              }
+              return res;
+            })
+            .catch(() => Response.error());
+        })
+      )
+    );
+    return;
+  }
+
+  if (CDN_HOSTS.includes(url.hostname)) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(req).then((cached) => {
+          const netFetch = fetch(req)
+            .then((res) => {
+              if (res && res.ok) {
+                cache.put(req, res.clone()).then(() => pruneCache(cache, MAX_APP_CACHE_ENTRIES)).catch(() => {});
+              }
+              return res;
+            })
+            .catch(() => cached || Response.error());
+          return cached || netFetch;
+        })
+      )
+    );
+    return;
+  }
+
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
+
+  if (url.pathname.endsWith("/tracks_data.js")) {
+    event.respondWith(
+      caches.open(DATA_CACHE).then((cache) =>
+        fetch(req)
+          .then((res) => {
+            if (res && res.ok) {
+              cache.put("./tracks_data.js", res.clone()).catch(() => {});
+              return res;
+            }
+            return cache.match("./tracks_data.js").then((cached) => cached || res);
+          })
+          .catch(() => cache.match("./tracks_data.js"))
+      )
+    );
+    return;
+  }
+  if (url.pathname.endsWith("/tracks_data.demo.js")) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        fetch(new Request(req, { cache: "no-cache" }))
+          .then((res) => {
+            if (res && res.ok) {
+              cache.put("./tracks_data.demo.js", res.clone()).catch(() => {});
+              return res;
+            }
+            return cache.match("./tracks_data.demo.js").then((cached) => cached || res);
+          })
+          .catch(() => cache.match("./tracks_data.demo.js"))
+      )
+    );
+    return;
+  }
+
+  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith(".html")) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((c) => c.put(req, copy).then(() => pruneCache(c, MAX_APP_CACHE_ENTRIES))).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((r) => r || caches.match("./index.html")))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.open(CACHE_NAME).then((cache) =>
+      cache.match(req).then((cached) => {
+        const net = fetch(req)
+          .then((res) => {
+            if (res && res.ok) {
+              cache.put(req, res.clone()).then(() => pruneCache(cache, MAX_APP_CACHE_ENTRIES)).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => cached || Response.error());
+        return cached || net;
+      })
+    )
+  );
+});

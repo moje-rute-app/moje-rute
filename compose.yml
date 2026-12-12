@@ -1,0 +1,41 @@
+services:
+  api:
+    build: .
+    container_name: moje-rute-api
+    restart: unless-stopped
+    environment:
+      MOJE_RUTE_BASE_DIR: /data
+      MOJE_RUTE_API_HOST: 0.0.0.0
+      MOJE_RUTE_API_PORT: "8089"
+      MOJE_RUTE_SYNC_SCRIPT: /app/sync_garmin_map.py
+      MOJE_RUTE_API_TOKEN: ${MOJE_RUTE_API_TOKEN:-promijeni-ovaj-token}
+    volumes:
+      - ./data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  web:
+    image: nginx:alpine
+    container_name: moje-rute-web
+    restart: unless-stopped
+    depends_on:
+      - api
+    volumes:
+      - ./www:/usr/share/nginx/html:ro
+      - ./data/www:/data/www:ro
+      - ./deploy/nginx_docker.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:8080:80"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+      - CAP_NET_BIND_SERVICE
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - NET_BIND_SERVICE
+    # Za javnu izlozenost postavi TLS reverse proxy (Caddy/Nginx) ispred porta 8080 i ukljuci MOJE_RUTE_API_TOKEN

@@ -1,0 +1,55 @@
+name: Deploy Landing, Demo & Docs to GitHub Pages
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instaliraj MkDocs Material za dokumentaciju
+        run: pip install --no-cache-dir mkdocs-material
+
+      - name: Sastavi Landing (/), Demo (/demo/) i Dokumentaciju (/docs/)
+        run: |
+          rm -rf _pages
+          mkdir -p _pages/demo
+          cp -r site/. _pages/
+          cp -r www/. _pages/demo/
+          cp www/tracks_data.example.js _pages/demo/tracks_data.js
+          mkdocs build --strict -d _pages/docs
+          touch _pages/.nojekyll
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_pages"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
