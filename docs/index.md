@@ -25,6 +25,13 @@
 2. Pregledaj ugrađenih **10 demo aktivnosti** i **2 planirane rute** sa stvarnim krivuljama staza i visinskim profilima.
 3. Klikni **+ Učitaj** za uvoz vlastitih `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.json` datoteka ili cijele izvozne `.zip` arhive iz Garmina i Strave — sve ostaje lokalno u tvom pregledniku.
 
+## Instalacija na uređaj (PWA)
+
+Kada je aplikacija poslužena preko **HTTPS-a** (npr. na GitHub Pages ili iza reverse proxyja na vlastitom poslužitelju) i preglednik podržava instalaciju (Chrome, Edge na računalu ili Androidu), skroz desno u gornjoj traci pojavljuje se gumb **Instaliraj**.
+
+* Klikom na **Instaliraj** aplikacija se dodaje na radnu površinu ili početni zaslon kao samostalna aplikacija bez adresne trake (otvara vlastiti prikaz `./?app=1`).
+* Nakon instalacije gumb se automatski skriva; na iOS-u (Safari) instalacija ide putem izbornika **Dijeli → Dodaj na početni zaslon**.
+
 ## Sadržaj dokumentacije
 
 * [Korisnički vodič](korisnicki-vodic.md) — karta svih ruta, termalna heatmapa, 3D Kocka, Flyover, ClimbPro, podloga iz OSM-a, navigacija, Explorer kvadrati i 7 tabova statistike.

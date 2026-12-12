@@ -1332,3 +1332,38 @@ test("backlog: deklinacija ruta, min/max timestamp trajanje, pace bez 0 km/h, Ka
   assert.ok(script.includes("isBikeEditType"), "Checkbox Vožnja na posao smije se prikazivati samo za biciklističke rute");
   assert.ok(script.includes("computeTracksDateRange"), "statsSub mora računati min/max datum iz TRACKS");
 });
+
+test("PWA instalacija: beforeinstallprompt prikazuje gumb Instaliraj, klik poziva prompt() i skriva gumb", async () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(html.includes('id="installBtn"'), "Nedostaje #installBtn u www/index.html");
+  const start = script.indexOf("let deferredPrompt = null;");
+  const end = script.indexOf('if ("serviceWorker" in navigator)', start);
+  assert.ok(start !== -1 && end > start, "Ne mogu izdvojiti PWA install blok iz app.js");
+
+  const listeners = {};
+  const installBtn = { style: { display: "none" }, onclick: null };
+  const ctx = {
+    document: { getElementById: (id) => (id === "installBtn" ? installBtn : null) },
+    window: { addEventListener: (ev, fn) => { listeners[ev] = fn; } },
+    Promise
+  };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(start, end), ctx);
+
+  let prevented = false, prompted = false;
+  listeners.beforeinstallprompt({
+    preventDefault: () => { prevented = true; },
+    prompt: () => { prompted = true; },
+    userChoice: Promise.resolve({ outcome: "accepted" })
+  });
+  assert.equal(prevented, true);
+  assert.equal(installBtn.style.display, "inline-flex");
+
+  await installBtn.onclick();
+  assert.equal(prompted, true);
+  assert.equal(installBtn.style.display, "none");
+
+  installBtn.style.display = "inline-flex";
+  listeners.appinstalled();
+  assert.equal(installBtn.style.display, "none");
+});
