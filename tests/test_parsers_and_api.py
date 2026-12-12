@@ -213,6 +213,23 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(name, "Sljeme XC Loop")
         self.assertEqual(pts, [(45.85, 15.95, 250.0), (45.86, 15.96, 310.0)])
 
+    def test_privacy_zones_trim_start_and_end_without_affecting_middle(self) -> None:
+        segs = [[
+            (45.8000, 15.9000),  # inside zone (~0 m)
+            (45.8015, 15.9000),  # inside zone (~167 m)
+            (45.8060, 15.9000),  # outside (~667 m)
+            (45.8150, 15.9000),  # middle (~1668 m)
+            (45.8050, 15.9000),  # outside (~556 m)
+            (45.8010, 15.9000),  # inside zone end (~111 m)
+        ]]
+        zones = [{"lat": 45.8000, "lon": 15.9000, "radius_m": 400.0}]
+        trimmed = sync_garmin_map.apply_privacy_zones_to_segments(segs, zones)
+        self.assertEqual(len(trimmed), 1)
+        self.assertEqual(trimmed[0], [(45.8060, 15.9000), (45.8150, 15.9000), (45.8050, 15.9000)])
+
+        fully_inside = [[(45.8000, 15.9000), (45.8010, 15.9005)]]
+        self.assertEqual(sync_garmin_map.apply_privacy_zones_to_segments(fully_inside, zones), [])
+
     def test_parse_gpx_alignment_and_interpolate_eles(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "partial.gpx"
@@ -418,7 +435,14 @@ class ApiIntegrationTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.orig_env_token = os.environ.get("MOJE_RUTE_API_TOKEN")
-        os.environ.pop("MOJE_RUTE_API_TOKEN", None)
+        self.orig_allowed_hosts = os.environ.get("MOJE_RUTE_ALLOWED_HOSTS")
+        self.orig_trust_proxy = os.environ.get("MOJE_RUTE_TRUST_PROXY")
+        self.orig_insecure = api_server.INSECURE_NO_AUTH
+        self.test_token = "t" * 36 + "-test-api-token"
+        os.environ["MOJE_RUTE_API_TOKEN"] = self.test_token
+        os.environ.pop("MOJE_RUTE_ALLOWED_HOSTS", None)
+        os.environ.pop("MOJE_RUTE_TRUST_PROXY", None)
+        api_server.INSECURE_NO_AUTH = False
         api_server.configure_paths(self.base)
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), api_server.ApiHandler)
         self.port = self.server.server_address[1]
@@ -433,12 +457,23 @@ class ApiIntegrationTests(unittest.TestCase):
             os.environ["MOJE_RUTE_API_TOKEN"] = self.orig_env_token
         else:
             os.environ.pop("MOJE_RUTE_API_TOKEN", None)
+        if self.orig_allowed_hosts is not None:
+            os.environ["MOJE_RUTE_ALLOWED_HOSTS"] = self.orig_allowed_hosts
+        else:
+            os.environ.pop("MOJE_RUTE_ALLOWED_HOSTS", None)
+        if self.orig_trust_proxy is not None:
+            os.environ["MOJE_RUTE_TRUST_PROXY"] = self.orig_trust_proxy
+        else:
+            os.environ.pop("MOJE_RUTE_TRUST_PROXY", None)
+        api_server.INSECURE_NO_AUTH = self.orig_insecure
         api_server.configure_paths(Path(os.environ.get("MOJE_RUTE_BASE_DIR", "/opt/garmin-map")))
         self.tmp.cleanup()
 
-    def _req(self, method: str, path: str, body: dict | None = None, headers: dict | None = None) -> tuple[int, dict]:
+    def _req(self, method: str, path: str, body: dict | None = None, headers: dict | None = None, include_auth: bool = True) -> tuple[int, dict]:
         data = json.dumps(body).encode("utf-8") if body is not None else None
         hdrs = {"Content-Type": "application/json"} if body is not None else {}
+        if include_auth:
+            hdrs["X-API-Token"] = self.test_token
         if headers:
             hdrs.update(headers)
         req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, headers=hdrs, method=method)
@@ -450,18 +485,27 @@ class ApiIntegrationTests(unittest.TestCase):
                 return err.code, json.loads(err.read().decode("utf-8"))
 
     def test_health_and_optional_api_token(self) -> None:
-        code, data = self._req("GET", "/api/health")
-        self.assertEqual(code, 200)
+        code401, _ = self._req("GET", "/api/health", include_auth=False)
+        self.assertEqual(code401, 401)
+        code200, data = self._req("GET", "/api/health")
+        self.assertEqual(code200, 200)
         self.assertTrue(data["ok"])
         self.assertIn("sync_latest", data.get("features", []))
 
-        os.environ["MOJE_RUTE_API_TOKEN"] = "tajni-123"
-        code401, _ = self._req("GET", "/api/health")
-        self.assertEqual(code401, 401)
-        code200, _ = self._req("GET", "/api/health", headers={"X-API-Token": "tajni-123"})
-        self.assertEqual(code200, 200)
-        code_bearer, _ = self._req("GET", "/api/health", headers={"Authorization": "Bearer tajni-123"})
+        code_bearer, _ = self._req("GET", "/api/health", headers={"Authorization": f"Bearer {self.test_token}"}, include_auth=False)
         self.assertEqual(code_bearer, 200)
+
+        # Fail-closed kad nema tokena ili je token prekratak/zadani
+        os.environ.pop("MOJE_RUTE_API_TOKEN", None)
+        code_no_tok, _ = self._req("GET", "/api/health", include_auth=False)
+        self.assertEqual(code_no_tok, 401)
+        self.assertFalse(api_server.validate_api_token("")[0])
+        self.assertFalse(api_server.validate_api_token("promijeni-ovaj-token")[0])
+        self.assertFalse(api_server.validate_api_token("prekratak")[0])
+
+        api_server.INSECURE_NO_AUTH = True
+        code_dev, _ = self._req("GET", "/api/health", include_auth=False)
+        self.assertEqual(code_dev, 200)
 
     def test_upload_kml_linestring_and_broken_xml_and_delete_traversal(self) -> None:
         kml = """<?xml version="1.0" encoding="UTF-8"?>
@@ -523,6 +567,27 @@ class ApiIntegrationTests(unittest.TestCase):
                 headers={"Sec-Fetch-Site": "cross-site"},
             )
             self.assertEqual(code_sfs, 403)
+
+            # DNS rebinding: neprihvaceni Host blokiran na GET i POST
+            code_rebind, _ = self._req(
+                "GET",
+                "/api/health",
+                headers={"Host": f"evil.rebind.example:{self.port}"},
+            )
+            self.assertEqual(code_rebind, 403)
+
+            # Spoofani X-Forwarded-Host ignorira se kad MOJE_RUTE_TRUST_PROXY != 1
+            code_xfh, _ = self._req(
+                "POST",
+                "/api/sync-latest",
+                {},
+                headers={
+                    "Host": f"127.0.0.1:{self.port}",
+                    "X-Forwarded-Host": "evil.example",
+                    "Origin": "https://evil.example",
+                },
+            )
+            self.assertEqual(code_xfh, 403)
 
             xxe_gpx = '<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY x "1">]><gpx><trk><trkseg><trkpt lat="45.8" lon="16.0"/><trkpt lat="45.81" lon="16.01"/></trkseg></trk></gpx>'
             code_xxe, _ = self._req(

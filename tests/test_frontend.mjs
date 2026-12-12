@@ -8,9 +8,13 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 
 function extractInlineAppScript() {
   const html = fs.readFileSync(path.join(ROOT, "www", "index.html"), "utf8");
+  const appPath = path.join(ROOT, "www", "app.js");
+  if (html.includes('<script src="app.js"></script>') && fs.existsSync(appPath)) {
+    return { html, script: fs.readFileSync(appPath, "utf8") };
+  }
   const scripts = [...html.matchAll(/<script(?:\s+src="([^"]*)")?[^>]*>([\s\S]*?)<\/script>/g)];
   const inline = scripts.filter((m) => !m[1] && m[2].trim().length > 200);
-  assert.ok(inline.length >= 1, "Očekivan glavni inline <script> u www/index.html");
+  assert.ok(inline.length >= 1, "Očekivan glavni <script> u www/index.html ili www/app.js");
   return { html, script: inline[0][2] };
 }
 
@@ -257,8 +261,10 @@ test("buildSpatialGrid i querySpatialGrid vracaju rute u presjeku celija", () =>
 
 test("sigurnost: SRI hashovi, CSP meta, revokeObjectURL i sanitizeImportedTrack", () => {
   const { html, script } = extractInlineAppScript();
-  assert.ok(html.includes('http-equiv="Content-Security-Policy"'), "Nedostaje CSP meta oznaka");
-  const cdnTags = html.match(/unpkg\.com\/[^"']+/g) || [];
+  const cspMatch = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/);
+  assert.ok(cspMatch, "Nedostaje CSP meta oznaka");
+  assert.ok(!/script-src[^;]*'unsafe-inline'/.test(cspMatch[1]), "script-src ne smije sadrzavati unsafe-inline");
+  const cdnTags = html.match(/(?:href|src)="https:\/\/unpkg\.com\/[^"]+"/g) || [];
   assert.equal(cdnTags.length, 6, "Ocekivano 6 unpkg.com CDN resursa");
   const integrityTags = html.match(/integrity="sha384-[A-Za-z0-9+/=]+"/g) || [];
   assert.equal(integrityTags.length, 6, "Svih 6 CDN resursa moraju imati sha384 integrity");

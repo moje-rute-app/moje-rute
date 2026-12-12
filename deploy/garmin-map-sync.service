@@ -5,11 +5,20 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
+User=garmin-map
+Group=garmin-map
+UMask=0027
 EnvironmentFile=-/opt/garmin-map/.env
 ExecStart=/opt/garmin-map/.venv/bin/python /opt/garmin-map/sync_garmin_map.py --base-dir /opt/garmin-map --incremental
 StandardOutput=journal
 StandardError=journal
 NoNewPrivileges=true
 PrivateTmp=true
+PrivateDevices=true
+ProtectHome=true
 ProtectSystem=strict
 ReadWritePaths=/opt/garmin-map
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallFilter=@system-service
+MemoryMax=1G

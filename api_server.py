@@ -146,10 +146,69 @@ def configure_paths(base_dir: Path) -> None:
 
 configure_paths(Path(os.environ.get("MOJE_RUTE_BASE_DIR", "/opt/garmin-map")))
 
+INSECURE_NO_AUTH = False
+BIND_HOST = os.environ.get("MOJE_RUTE_API_HOST", "127.0.0.1")
+MIN_API_TOKEN_LEN = 32
+_WEAK_API_TOKENS = {"promijeni-ovaj-token", "change-me", "changeme", "default", "secret", "token", "admin"}
+
 
 def get_api_token() -> str:
-    """Vrati konfigurirani API token (prazno ako autentifikacija nije uključena)."""
+    """Vrati konfigurirani API token."""
     return os.environ.get("MOJE_RUTE_API_TOKEN", "").strip()
+
+
+def validate_api_token(token: str, insecure_no_auth: bool = False) -> tuple[bool, str]:
+    """Provjeri je li API token postavljen i dovoljno jak (fail-closed osim uz --insecure-no-auth)."""
+    if insecure_no_auth:
+        return True, ""
+    if not token:
+        return False, "MOJE_RUTE_API_TOKEN nije postavljen (postavi min. 32 znaka ili koristi --insecure-no-auth)"
+    if token.lower() in _WEAK_API_TOKENS:
+        return False, "MOJE_RUTE_API_TOKEN koristi zadani nesigurni token; postavi nasumicni token >= 32 znaka"
+    if len(token) < MIN_API_TOKEN_LEN:
+        return False, f"MOJE_RUTE_API_TOKEN mora imati najmanje {MIN_API_TOKEN_LEN} znakova"
+    return True, ""
+
+
+def _extract_hostname(raw_host: str) -> str:
+    host_part = (raw_host or "").split(",")[0].strip().lower()
+    if not host_part:
+        return ""
+    if host_part.startswith("["):
+        end_br = host_part.find("]")
+        return host_part[1:end_br] if end_br != -1 else host_part
+    if ":" in host_part:
+        return host_part.rsplit(":", 1)[0]
+    return host_part
+
+
+def get_allowed_hosts() -> set[str]:
+    """Vrati dopustene Host nazive za zastitu od DNS rebindinga."""
+    raw = os.environ.get("MOJE_RUTE_ALLOWED_HOSTS", "").strip()
+    if raw:
+        hosts: set[str] = set()
+        for item in raw.split(","):
+            item_clean = item.strip().lower()
+            if item_clean == "*":
+                return {"*"}
+            hn = _extract_hostname(item_clean)
+            if hn:
+                hosts.add(hn)
+        if hosts:
+            return hosts
+    defaults = {"127.0.0.1", "localhost", "::1"}
+    bh = _extract_hostname(BIND_HOST)
+    if bh and bh not in ("0.0.0.0", "::", "*"):
+        defaults.add(bh)
+    return defaults
+
+
+def get_data_file_mode() -> int:
+    raw = os.environ.get("MOJE_RUTE_DATA_FILE_MODE", "0640").strip()
+    try:
+        return int(raw, 8)
+    except ValueError:
+        return 0o640
 
 
 ACTIVITY_TYPE_PKS = {
@@ -628,10 +687,41 @@ class ApiHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:
         return
 
+    def _is_trusted_proxy_client(self) -> bool:
+        if os.environ.get("MOJE_RUTE_TRUST_PROXY", "").strip() != "1":
+            return False
+        client_ip = (self.client_address[0] if self.client_address else "").strip()
+        return client_ip in ("127.0.0.1", "::1")
+
+    def _effective_request_host(self) -> str:
+        if self._is_trusted_proxy_client():
+            xfh = (self.headers.get("X-Forwarded-Host") or "").split(",")[0].strip()
+            if xfh:
+                return xfh.lower()
+        return (self.headers.get("Host") or "").split(",")[0].strip().lower()
+
+    def _check_host(self) -> bool:
+        allowed = get_allowed_hosts()
+        if "*" in allowed:
+            return True
+        host_only = _extract_hostname(self._effective_request_host())
+        if not host_only or host_only not in allowed:
+            if self.command == "POST":
+                self._drain_small_body()
+            self._send_json(403, {"ok": False, "error": "Nedozvoljeni Host header"})
+            return False
+        return True
+
     def _check_auth(self) -> bool:
         expected = get_api_token()
-        if not expected:
+        if INSECURE_NO_AUTH and not expected:
             return True
+        ok_tok, err_msg = validate_api_token(expected, insecure_no_auth=INSECURE_NO_AUTH)
+        if not ok_tok:
+            if self.command == "POST":
+                self._drain_small_body()
+            self._send_json(401, {"ok": False, "error": err_msg})
+            return False
         tok = (self.headers.get("X-API-Token") or "").strip()
         if not tok:
             auth_hdr = (self.headers.get("Authorization") or "").strip()
@@ -653,7 +743,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         origin = (self.headers.get("Origin") or "").strip()
         if origin:
             o_host = urllib.parse.urlsplit(origin).netloc.lower()
-            req_host = (self.headers.get("X-Forwarded-Host") or self.headers.get("Host") or "").split(",")[0].strip().lower()
+            req_host = self._effective_request_host()
             if not o_host or (req_host and o_host != req_host):
                 self._drain_small_body()
                 self._send_json(403, {"ok": False, "error": "Neodgovarajući Origin zahtjeva"})
@@ -667,6 +757,8 @@ class ApiHandler(BaseHTTPRequestHandler):
         return True
 
     def do_GET(self) -> None:
+        if not self._check_host():
+            return
         if not self._check_auth():
             return
         parsed = urllib.parse.urlsplit(self.path)
@@ -694,6 +786,8 @@ class ApiHandler(BaseHTTPRequestHandler):
         self._send_json(404, {"ok": False, "error": "Not found"})
 
     def do_POST(self) -> None:
+        if not self._check_host():
+            return
         if not self._check_auth():
             return
         req_path = urllib.parse.urlsplit(self.path).path
@@ -975,7 +1069,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 "window.GARMIN_MAP_DATA = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n",
                 encoding="utf-8",
             )
-            os.chmod(tmp_js, 0o644)
+            os.chmod(tmp_js, get_data_file_mode())
             os.replace(tmp_js, TRACKS_JS_FILE)
 
         self._send_json(200, {
@@ -1155,13 +1249,23 @@ class HardenedHTTPServer(ThreadingHTTPServer):
 
 
 def main() -> int:
+    global INSECURE_NO_AUTH, BIND_HOST
     parser = argparse.ArgumentParser(description="Moje Rute API poslužitelj")
     parser.add_argument("--host", default=os.environ.get("MOJE_RUTE_API_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.environ.get("MOJE_RUTE_API_PORT", "8089")))
     parser.add_argument("--base-dir", type=Path, default=None)
+    parser.add_argument("--insecure-no-auth", action="store_true", help="Iskljuci obavezan API token (samo za lokalni razvoj)")
     args = parser.parse_args()
     if args.base_dir is not None:
         configure_paths(args.base_dir)
+    INSECURE_NO_AUTH = bool(args.insecure_no_auth)
+    BIND_HOST = args.host
+    ok_tok, err_msg = validate_api_token(get_api_token(), insecure_no_auth=INSECURE_NO_AUTH)
+    if not ok_tok:
+        print(f"[api] GREŠKA: {err_msg}", file=sys.stderr, flush=True)
+        return 2
+    if INSECURE_NO_AUTH:
+        print("[api] UPOZORENJE: pokrenuto uz --insecure-no-auth (API autentifikacija iskljucena).", file=sys.stderr, flush=True)
     srv = HardenedHTTPServer((args.host, args.port), ApiHandler)
     print(f"Garmin Map API listening on {args.host}:{args.port} (base={BASE_DIR})", flush=True)
     srv.serve_forever()

@@ -51,11 +51,77 @@ START_SPLICE_FIXES: dict[str, dict[str, Any]] = {}
 KEEP_SEGMENTS: dict[str, int] = {}
 SKIP_GAP_ROUTING_IDS: set[str] = set()
 BRIDGE_GAP_OVERRIDES: dict[str, float] = {}
+PRIVACY_ZONES: list[dict[str, float]] = []
+
+
+def get_data_file_mode() -> int:
+    raw = os.environ.get("MOJE_RUTE_DATA_FILE_MODE", "0640").strip()
+    try:
+        return int(raw, 8)
+    except ValueError:
+        return 0o640
+
+
+def ensure_secure_tokenstore(tokenstore: Path) -> None:
+    """Osiguraj restriktivne dozvole (0700/0600) na Garmin OAuth spremniku."""
+    if os.name == "nt" or not tokenstore.exists():
+        return
+    try:
+        st_mode = tokenstore.stat().st_mode & 0o777
+        if st_mode & 0o077:
+            os.chmod(tokenstore, 0o700)
+        for child in tokenstore.iterdir():
+            if child.is_file():
+                cm = child.stat().st_mode & 0o777
+                if cm & 0o077:
+                    os.chmod(child, 0o600)
+    except Exception as exc:
+        print(f"[upozorenje] Nije moguce stegnuti dozvole za {tokenstore}: {exc}", file=sys.stderr, flush=True)
+
+
+def apply_privacy_zones_to_segments(
+    segs: list[list[tuple[float, float]]],
+    zones: list[dict[str, float]] | None = None,
+) -> list[list[tuple[float, float]]]:
+    """Odrezi pocetak i kraj trase unutar konfiguriranih privacy zona (npr. kucna adresa)."""
+    z_list = PRIVACY_ZONES if zones is None else zones
+    if not z_list or not segs:
+        return segs
+
+    def _in_zone(pt: tuple[float, float]) -> bool:
+        return any(dist_m(pt, (z["lat"], z["lon"])) <= z["radius_m"] for z in z_list)
+
+    trimmed = [list(seg) for seg in segs if seg]
+    while trimmed:
+        first = trimmed[0]
+        idx = 0
+        while idx < len(first) and _in_zone(first[idx]):
+            idx += 1
+        if idx >= len(first):
+            trimmed.pop(0)
+            continue
+        if idx > 0:
+            trimmed[0] = first[idx:]
+        break
+
+    while trimmed:
+        last = trimmed[-1]
+        end_idx = len(last)
+        while end_idx > 0 and _in_zone(last[end_idx - 1]):
+            end_idx -= 1
+        if end_idx <= 0:
+            trimmed.pop()
+            continue
+        if end_idx < len(last):
+            trimmed[-1] = last[:end_idx]
+        break
+
+    return [seg for seg in trimmed if len(seg) >= 2]
 
 
 def load_routes_config(base: Path) -> None:
     """Učitaj osobnu konfiguraciju ruta iz vanjske JSON datoteke ako postoji."""
-    global FORCE_INCLUDE_IDS, KNOWN_ROUTES, MTB_PLANNING_COURSE_IDS, SKIP_COURSE_SUBSTRINGS, START_SPLICE_FIXES, KEEP_SEGMENTS, SKIP_GAP_ROUTING_IDS, BRIDGE_GAP_OVERRIDES
+    global FORCE_INCLUDE_IDS, KNOWN_ROUTES, MTB_PLANNING_COURSE_IDS, SKIP_COURSE_SUBSTRINGS, START_SPLICE_FIXES, KEEP_SEGMENTS, SKIP_GAP_ROUTING_IDS, BRIDGE_GAP_OVERRIDES, PRIVACY_ZONES
     candidates: list[Path] = []
     env_cfg = os.environ.get("MOJE_RUTE_ROUTES_CONFIG", "").strip()
     if env_cfg:
@@ -73,6 +139,7 @@ def load_routes_config(base: Path) -> None:
         KEEP_SEGMENTS = {}
         SKIP_GAP_ROUTING_IDS = set()
         BRIDGE_GAP_OVERRIDES = {}
+        PRIVACY_ZONES = []
         return
 
     data = json.loads(cfg_path.read_text(encoding="utf-8"))
@@ -100,6 +167,12 @@ def load_routes_config(base: Path) -> None:
         for k, v in (data.get("bridge_gap_overrides") or {}).items()
         if isinstance(v, (int, float)) and float(v) > 0
     }
+    raw_zones = data.get("privacy_zones") or []
+    PRIVACY_ZONES = [
+        {"lat": float(z["lat"]), "lon": float(z["lon"]), "radius_m": max(50.0, float(z.get("radius_m") or 400.0))}
+        for z in raw_zones
+        if isinstance(z, dict) and z.get("lat") is not None and z.get("lon") is not None
+    ]
 
 
 def local_name(tag: str) -> str:
@@ -973,7 +1046,10 @@ def build_completed_data(
         act["ep"] = downsample_profile(eles, 24)
         act["loop"] = is_loop
         act["desc"] = desc
-        act["p"] = encode_polyline(segs[0]) if len(segs) == 1 else [encode_polyline(s) for s in segs]
+        pub_segs = apply_privacy_zones_to_segments(segs)
+        if not pub_segs:
+            continue
+        act["p"] = encode_polyline(pub_segs[0]) if len(pub_segs) == 1 else [encode_polyline(s) for s in pub_segs]
         tracks.append(act)
 
     extra_dir = base / "extra_gpx"
@@ -1035,7 +1111,10 @@ def build_completed_data(
             act["ep"] = downsample_profile(eles, 24)
             act["loop"] = is_loop
             act["desc"] = desc
-            act["p"] = encode_polyline(segs[0]) if len(segs) == 1 else [encode_polyline(s) for s in segs]
+            pub_segs = apply_privacy_zones_to_segments(segs)
+            if not pub_segs:
+                continue
+            act["p"] = encode_polyline(pub_segs[0]) if len(pub_segs) == 1 else [encode_polyline(s) for s in pub_segs]
             tracks.append(act)
 
     tracks.sort(key=lambda t: (t["d"], t["t"]), reverse=True)
@@ -1177,7 +1256,7 @@ def fetch_weather_for_activity(
     q_date = urllib.parse.quote(date_str, safe="-")
     arc_url = (
         f"https://archive-api.open-meteo.com/v1/archive?"
-        f"latitude={lat:.3f}&longitude={lon:.3f}&start_date={q_date}&end_date={q_date}"
+        f"latitude={lat:.2f}&longitude={lon:.2f}&start_date={q_date}&end_date={q_date}"
         f"&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m&timezone=Europe%2FZagreb"
     )
     data = _fetch_open_meteo_json(arc_url)
@@ -1198,7 +1277,7 @@ def fetch_weather_for_activity(
     if age_days <= 7:
         fc_url = (
             f"https://api.open-meteo.com/v1/forecast?"
-            f"latitude={lat:.3f}&longitude={lon:.3f}"
+            f"latitude={lat:.2f}&longitude={lon:.2f}"
             f"&hourly=temperature_2m,precipitation,weather_code,wind_speed_10m"
             f"&past_days=7&forecast_days=1&timezone=Europe%2FZagreb"
         )
@@ -1639,8 +1718,9 @@ def _fetch_osrm_bike_bridge(
     direct = dist_m(a, b)
     if direct <= 0:
         return None, "zero"
+    osrm_base = os.environ.get("MOJE_RUTE_OSRM_URL", "https://router.project-osrm.org").strip().rstrip("/")
     url = (
-        f"https://router.project-osrm.org/route/v1/bike/"
+        f"{osrm_base}/route/v1/bike/"
         f"{a[1]:.6f},{a[0]:.6f};{b[1]:.6f},{b[0]:.6f}"
         f"?overview=full&geometries=geojson"
     )
@@ -1914,7 +1994,10 @@ def sync_latest_activities(
         act["ep"] = downsample_profile(eles, 24)
         act["loop"] = is_loop
         act["desc"] = desc
-        act["p"] = encode_polyline(segs[0]) if len(segs) == 1 else [encode_polyline(s) for s in segs]
+        pub_segs = apply_privacy_zones_to_segments(segs)
+        if not pub_segs:
+            continue
+        act["p"] = encode_polyline(pub_segs[0]) if len(pub_segs) == 1 else [encode_polyline(s) for s in pub_segs]
         new_tracks.append(act)
 
     if not new_tracks:
@@ -1927,8 +2010,11 @@ def sync_latest_activities(
     tracks.sort(key=lambda t: (t.get("d", ""), t.get("t", "")), reverse=True)
 
     ov_applied = apply_activity_overrides(tracks, planned_tracks, base / "activity_overrides.json", summary)
-    enrich_weather_for_tracks(new_tracks, base)
-    gaps_new = route_mtb_gaps_with_osrm(new_tracks, base / "gap_routes_cache.json")
+    if os.environ.get("MOJE_RUTE_DISABLE_WEATHER", "").strip() != "1":
+        enrich_weather_for_tracks(new_tracks, base)
+    gaps_new = 0
+    if os.environ.get("MOJE_RUTE_DISABLE_OSRM", "").strip() != "1":
+        gaps_new = route_mtb_gaps_with_osrm(new_tracks, base / "gap_routes_cache.json")
     dem_new = fix_corrupted_elevations_with_dem(new_tracks, base / "dem_ele_cache.json")
     existing_sea = existing_payload.get("sea_tiles") or []
     new_sea = compute_sea_tiles_for_tracks(new_tracks, base / "sea_tiles_cache.json")
@@ -2014,7 +2100,7 @@ def sync_latest_activities(
         "window.GARMIN_MAP_DATA = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
-    os.chmod(tmp_js, 0o644)
+    os.chmod(tmp_js, get_data_file_mode())
     os.replace(tmp_js, out_js)
     return summary
 
@@ -2026,8 +2112,14 @@ def main() -> int:
     parser.add_argument("--latest", action="store_true", help="Brzo dohvati najnovije aktivnosti (zadnjih 14 dana) bez ponovnog parsiranja cijele arhive")
     parser.add_argument("--skip-download", action="store_true", help="Samo regeneriraj tracks_data.js iz keša")
     parser.add_argument("--planned-only", action="store_true", help="Brzo osvježi samo planirane rute bez ponovnog parsiranja odrađenih")
+    parser.add_argument("--no-osrm", action="store_true", help="Isključi slanje GPS prekida javnom/vanjskom OSRM poslužitelju")
+    parser.add_argument("--no-weather", action="store_true", help="Isključi dohvat povijesnog vremena s Open-Meteo API-ja")
     parser.add_argument("--workers", type=int, default=4)
     args = parser.parse_args()
+    if args.no_osrm:
+        os.environ["MOJE_RUTE_DISABLE_OSRM"] = "1"
+    if args.no_weather:
+        os.environ["MOJE_RUTE_DISABLE_WEATHER"] = "1"
 
     with _process_sync_lock(args.base_dir):
         return _run_main(args)
@@ -2042,6 +2134,7 @@ def _run_main(args: argparse.Namespace) -> int:
     tokenstore = base / ".garminconnect"
     if not tokenstore.exists():
         tokenstore = Path("~/.garminconnect").expanduser()
+    ensure_secure_tokenstore(tokenstore)
 
     gpx_dir.mkdir(parents=True, exist_ok=True)
     www_dir.mkdir(parents=True, exist_ok=True)
@@ -2184,8 +2277,11 @@ def _run_main(args: argparse.Namespace) -> int:
     ov_applied = apply_activity_overrides(tracks, planned_tracks, base / "activity_overrides.json", summary)
     summary["overrides_applied"] = ov_applied
     if existing_payload is None:
-        enrich_weather_for_tracks(tracks, base)
-        gaps_routed = route_mtb_gaps_with_osrm(tracks, base / "gap_routes_cache.json")
+        if not getattr(args, "no_weather", False) and os.environ.get("MOJE_RUTE_DISABLE_WEATHER", "").strip() != "1":
+            enrich_weather_for_tracks(tracks, base)
+        gaps_routed = 0
+        if not getattr(args, "no_osrm", False) and os.environ.get("MOJE_RUTE_DISABLE_OSRM", "").strip() != "1":
+            gaps_routed = route_mtb_gaps_with_osrm(tracks, base / "gap_routes_cache.json")
         summary["gaps_routed"] = gaps_routed
         dem_fixed = fix_corrupted_elevations_with_dem(tracks, base / "dem_ele_cache.json")
         sea_tiles = compute_sea_tiles_for_tracks(tracks, base / "sea_tiles_cache.json")
@@ -2209,7 +2305,7 @@ def _run_main(args: argparse.Namespace) -> int:
         "window.GARMIN_MAP_DATA = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
-    os.chmod(tmp_js, 0o644)
+    os.chmod(tmp_js, get_data_file_mode())
     os.replace(tmp_js, out_js)
     print(json.dumps(payload["summary"], ensure_ascii=False, indent=2))
     return 0
