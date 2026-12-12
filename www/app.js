@@ -39,6 +39,27 @@
     let serverAuthRequired = false;
     let serverTokenValid = false;
 
+    function fmtRuteWord(n) {
+      const absN = Math.abs(Number(n) || 0);
+      const mod100 = absN % 100, mod10 = absN % 10;
+      if (mod10 === 1 && mod100 !== 11) return "ruta";
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "rute";
+      return "ruta";
+    }
+
+    function computeTracksDateRange(list) {
+      let minD = "", maxD = "";
+      for (const t of (list || [])) {
+        if (!t || !t.d) continue;
+        if (!minD || t.d < minD) minD = t.d;
+        if (!maxD || t.d > maxD) maxD = t.d;
+      }
+      return {
+        min_date: minD || (DATA.summary && DATA.summary.min_date) || "",
+        max_date: maxD || (DATA.summary && DATA.summary.max_date) || ""
+      };
+    }
+
     function syncDemoBanner() {
       const db = document.getElementById("demoBanner");
       const dbl = document.getElementById("demoBannerTxt");
@@ -208,8 +229,13 @@
       let startMs = Date.now();
       const validTimes = times.filter(t => t && Number.isFinite(t));
       if (validTimes.length >= 2) {
-        startMs = validTimes[0];
-        dur = Math.max(0, Math.round((validTimes[validTimes.length - 1] - validTimes[0]) / 1000));
+        let minT = validTimes[0], maxT = validTimes[0];
+        for (let i = 1; i < validTimes.length; i++) {
+          if (validTimes[i] < minT) minT = validTimes[i];
+          if (validTimes[i] > maxT) maxT = validTimes[i];
+        }
+        startMs = minT;
+        dur = Math.max(0, Math.round((maxT - minT) / 1000));
       } else if (validTimes.length === 1) {
         startMs = validTimes[0];
       }
@@ -2446,8 +2472,9 @@
         `<circle id="eleLiveDot" cx="-10" cy="27" r="3.6" fill="#22c55e" stroke="#0f172a" stroke-width="1.5" style="display:none;" />` +
         `<line id="eleCross" x1="-10" y1="0" x2="-10" y2="54" stroke="#facc15" stroke-width="1.5" style="display:none;" />`;
       if (climbsEl) {
+        const showClimbCat = !t || (CATS[t.c]?.group === "bike");
         climbsEl.innerHTML = climbs.map((c, idx) =>
-          `<button class="climb-chip" data-cidx="${idx}" title="Klikni za prikaz uspona na karti (${c.startKm.toFixed(1)}–${c.endKm.toFixed(1)} km · maks. ${c.maxGrade.toFixed(1)}%)"><span class="climb-dot" style="background:${c.color}"></span><span class="climb-cat ${esc(c.catCls || "cat-4")}">${esc(c.cat || "Kat. 4")}</span><span>Uspon ${idx + 1}: ${c.lenKm.toFixed(1)} km · +${c.gainM} m (${c.avgGrade.toFixed(1)}%)</span></button>`
+          `<button class="climb-chip" data-cidx="${idx}" title="Klikni za prikaz uspona na karti (${c.startKm.toFixed(1)}–${c.endKm.toFixed(1)} km · maks. ${c.maxGrade.toFixed(1)}%)"><span class="climb-dot" style="background:${c.color}"></span>${showClimbCat ? `<span class="climb-cat ${esc(c.catCls || "cat-4")}">${esc(c.cat || "Kat. 4")}</span>` : ""}<span>Uspon ${idx + 1}: ${c.lenKm.toFixed(1)} km · +${c.gainM} m (${c.avgGrade.toFixed(1)}%)</span></button>`
         ).join("");
         climbsEl.querySelectorAll("[data-cidx]").forEach((btn) => {
           btn.onclick = () => {
@@ -2668,7 +2695,9 @@
         `;
       } else {
         const paceOrSpd = CATS[t.c].group === "foot"
-          ? `<b>${fmtPace(t.km, t.dur)}</b><span>Tempo (${t.spd} km/h)</span>`
+          ? ((t.dur && t.km)
+              ? `<b>${fmtPace(t.km, t.dur)}</b><span>Tempo${t.spd ? ` (${t.spd} km/h)` : ""}</span>`
+              : `<b>–</b><span>Tempo</span>`)
           : `<b>${t.spd ? t.spd + " km/h" : "–"}</b><span>Prosječna brzina</span>`;
         document.getElementById("detGrid").innerHTML = `
           <div class="det-stat"><b>${t.km.toFixed(2)} km</b><span>Udaljenost</span></div>
@@ -3669,8 +3698,9 @@
       const totalEle = TRACKS.reduce((s, t) => s + (t.ele || 0), 0);
       const totalHrs = TRACKS.reduce((s, t) => s + (t.dur || 0), 0) / 3600;
 
+      const dr = computeTracksDateRange(TRACKS);
       document.getElementById("statsSub").textContent = TRACKS.length
-        ? `Razdoblje ${DATA.summary.min_date || ""} – ${DATA.summary.max_date || ""} · Ukupno ${TRACKS.length} GPS aktivnosti`
+        ? `Razdoblje ${dr.min_date} – ${dr.max_date} · Ukupno ${TRACKS.length} GPS aktivnosti`
         : "Nema učitanih ruta";
 
       if (!TRACKS.length) {
@@ -5463,8 +5493,13 @@
     uploadTargetSel.addEventListener("change", syncUploadTargetUi);
     syncUploadTargetUi();
 
+    let uploadTypeUserChanged = false;
+    const uploadTypeEl = document.getElementById("uploadTypeSel");
+    if (uploadTypeEl) uploadTypeEl.onchange = () => { uploadTypeUserChanged = true; };
+
     function openUploadModal(defaultTarget = null) {
       uploadStatus.textContent = "";
+      uploadTypeUserChanged = false;
       const effTarget = (defaultTarget === "server_planned" && !serverApiAvailable) ? "idb_planned" : defaultTarget;
       if (effTarget) uploadTargetSel.value = effTarget;
       else if (!serverApiAvailable && uploadTargetSel.value === "server_planned") uploadTargetSel.value = "idb_completed";
@@ -5507,6 +5542,13 @@
                 suggested = kn ? kn.textContent.trim() : "";
               }
               if (suggested) nameInp.placeholder = `Predloženo: ${suggested}`;
+              if (!uploadTypeUserChanged && uploadTypeEl && /\.gpx$/i.test(f0.name)) {
+                const hasTime = !!doc.querySelector("trkpt > time, rtept > time");
+                const gpxType = (doc.querySelector("trk > type, rte > type, metadata > keywords")?.textContent || "").toLowerCase();
+                if (!hasTime && !/cycl|bike|mtb|road|gravel/.test(gpxType)) {
+                  uploadTypeEl.value = "hiking";
+                }
+              }
             } catch (_) {}
           }).catch(() => {});
         }
@@ -5735,7 +5777,8 @@
     function formatSyncDoneToast(summary) {
       const tot = Number((summary && summary.total) || 0);
       const pl = Number((summary && summary.planned_count) || 0);
-      return `Sinkronizirano: ${tot.toLocaleString("hr-HR")} ruta, ${pl.toLocaleString("hr-HR")} planiranih`;
+      const rWord = (tot % 10 >= 2 && tot % 10 <= 4 && (tot % 100 < 12 || tot % 100 > 14)) ? "rute" : "ruta";
+      return `Sinkronizirano: ${tot.toLocaleString("hr-HR")} ${rWord}, ${pl.toLocaleString("hr-HR")} planiranih`;
     }
 
     async function pollSyncStatusUntilDone(fetchStatusFn, waitFn, onProgress, maxWaitMs = 960000, expectedJobId = "") {
@@ -5897,6 +5940,8 @@
       return out;
     }
 
+    const isBikeEditType = (ty) => ["cycling", "road_biking", "gravel_cycling", "mountain_biking", "e_bike_mountain"].includes(String(ty || "").toLowerCase());
+
     document.getElementById("editTrackBtn").onclick = () => {
       if (!selectedTrack || isDemoTrack(selectedTrack)) return;
       const t = selectedTrack;
@@ -5909,8 +5954,14 @@
       editTypeWrap.style.display = isPlan ? "none" : "";
       if (!isPlan) editTypeSel.value = defaultTypeForTrack(t);
       if (editCommuteWrap && editCommuteChk) {
-        editCommuteWrap.style.display = isPlan ? "none" : "flex";
-        editCommuteChk.checked = Boolean(t.cm);
+        const showCm = !isPlan && isBikeEditType(editTypeSel.value);
+        editCommuteWrap.style.display = showCm ? "flex" : "none";
+        editCommuteChk.checked = showCm && Boolean(t.cm);
+        if (editTypeSel) {
+          editTypeSel.onchange = () => {
+            editCommuteWrap.style.display = (!isPlan && isBikeEditType(editTypeSel.value)) ? "flex" : "none";
+          };
+        }
       }
       editGarminWrap.style.display = isGarminAct ? "flex" : "none";
       editGarminChk.checked = isGarminAct;
@@ -5951,7 +6002,7 @@
           const updated = buildEditedLocalTrack(existing, {
             name: newName,
             activityType: isPlan ? "" : editTypeSel.value,
-            cm: (isPlan || !editCommuteChk) ? undefined : (editCommuteChk.checked ? 1 : 0)
+            cm: (isPlan || !editCommuteChk || !isBikeEditType(editTypeSel.value)) ? 0 : (editCommuteChk.checked ? 1 : 0)
           });
           await MojeRuteDB.putMany([updated]);
           await refreshFromLocalDb(updated.id);
@@ -5970,7 +6021,7 @@
             id: t.id,
             name: newName,
             activity_type: isPlan ? "" : editTypeSel.value,
-            cm: isPlan || !editCommuteChk ? undefined : (editCommuteChk.checked ? 1 : 0),
+            cm: (isPlan || !editCommuteChk || !isBikeEditType(editTypeSel.value)) ? 0 : (editCommuteChk.checked ? 1 : 0),
             sync_garmin: isGarminAct && editGarminChk.checked
           })
         });
@@ -7476,7 +7527,7 @@
       if (typeof syncUploadTargetUi === "function") syncUploadTargetUi();
       if (tokBtn) tokBtn.style.display = (serverApiAvailable && serverAuthRequired && !serverTokenValid) ? "inline-flex" : "none";
       localTools.style.display = localCnt > 0 ? "flex" : "none";
-      if (!HAS_LIVE && !WANT_DEMO && !HIDE_DEMO && localCnt > 0 && window.GARMIN_MAP_DEMO_DATA) {
+      if (!HAS_LIVE && !WANT_APP && !WANT_DEMO && !HIDE_DEMO && IS_DEMO_MODE && localCnt > 0 && window.GARMIN_MAP_DEMO_DATA) {
         demoToggleBtn.style.display = "block";
         demoToggleBtn.textContent = "Ukloni demo ture";
       } else {
@@ -8376,7 +8427,7 @@
         if (decision === "foreign") {
           const v = await askChoice(
             "Na ovom uređaju su rute drugog Google računa",
-            `U ovom pregledniku je ${LOCAL_ROUTES.length} ruta koje pripadaju drugom Google računu. One se neće spremiti na tvoj račun. Ako su tvoje i želiš ih sačuvati, odustani, prijavi se onim računom ili ih prvo izvezi.`,
+            `U ovom pregledniku je ${LOCAL_ROUTES.length} ${fmtRuteWord(LOCAL_ROUTES.length)} koje pripadaju drugom Google računu. One se neće spremiti na tvoj račun. Ako su tvoje i želiš ih sačuvati, odustani, prijavi se onim računom ili ih prvo izvezi.`,
             [{ label: "Obriši ih s uređaja i nastavi", value: "wipe", danger: true }, { label: "Odustani", value: "cancel", primary: true }]
           );
           if (v !== "wipe") { await signOut({ ask: false }); return false; }
@@ -8387,7 +8438,7 @@
         if (decision === "claim") {
           const v = await askChoice(
             "Spremiti postojeće rute na ovaj račun?",
-            `U ovom pregledniku je ${LOCAL_ROUTES.length} ruta spremljenih bez prijave. Želiš li ih spremiti na svoj Google Drive i vidjeti ih i na drugim uređajima?`,
+            `U ovom pregledniku je ${LOCAL_ROUTES.length} ${fmtRuteWord(LOCAL_ROUTES.length)} spremljenih bez prijave. Želiš li ih spremiti na svoj Google Drive i vidjeti ih i na drugim uređajima?`,
             [{ label: "Spremi postojeće rute na ovaj račun", value: "claim", primary: true }, { label: "Odustani od prijave", value: "cancel" }]
           );
           if (v !== "claim") { await signOut({ ask: false }); return false; }
@@ -8758,8 +8809,16 @@
     if ("serviceWorker" in navigator) {
       const hadController = !!navigator.serviceWorker.controller;
       let updateToastShown = false;
-      const notifySwUpdate = () => {
+      const SW_CACHE_KEY = "moje_rute_sw_cache";
+      const notifySwUpdate = (cacheName) => {
         if (!hadController || updateToastShown) return;
+        if (cacheName) {
+          try {
+            const prev = localStorage.getItem(SW_CACHE_KEY) || "";
+            if (prev === cacheName) return;
+            localStorage.setItem(SW_CACHE_KEY, cacheName);
+          } catch (_) {}
+        }
         updateToastShown = true;
         showSyncToastHtml(
           `Dostupna je nova verzija, osvježi <button id="swReloadBtn" type="button" class="mini-btn" style="margin-left:8px;padding:2px 8px;">Osvježi</button>`,
@@ -8770,8 +8829,7 @@
         if (rbtn) rbtn.addEventListener("click", () => window.location.reload());
       };
       navigator.serviceWorker.addEventListener("message", (ev) => {
-        if (ev.data && ev.data.type === "SW_UPDATED") notifySwUpdate();
+        if (ev.data && ev.data.type === "SW_UPDATED") notifySwUpdate(ev.data.cache || "");
       });
-      navigator.serviceWorker.addEventListener("controllerchange", notifySwUpdate);
       navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
     }
