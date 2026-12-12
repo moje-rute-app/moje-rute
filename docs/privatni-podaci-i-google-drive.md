@@ -16,31 +16,48 @@ Kada aplikaciju koristiš u **Demo / GitHub Pages načinu**:
 * **Strava:** *Settings → My Account → Download Archive* (`.zip`), bez API ograničenja.
 * **Komoot:** Otvori turu → *Export GPS File* (`.gpx`) i povuci datoteku u prozor za uvoz.
 
-## 2. Osobni Cloud bez servera (`Google Drive appDataFolder`)
+## 2. Rute na svim uređajima: prijava s Googleom
 
-Želiš li imati iste rute sinkronizirane na mobitelu i računalu bez podizanja vlastitog backend servera, možeš uključiti **Osobni Cloud (Google Drive)** izravno na kartici *Pregled*:
+Na službenoj aplikaciji dovoljno je kliknuti **Prijavi se s Googleom**. Ništa ne treba postavljati.
 
-* Koristi se isključivo scope `https://www.googleapis.com/auth/drive.appdata`.
-* Aplikacija pohranjuje jednu datoteku (`moje_rute_vault_v1.json`) u skrivenu aplikacijsku mapu tvog osobnog Google Drivea i **nema pristup** nijednoj drugoj datoteci na tvom Driveu.
-* Pri svakoj lokalnoj promjeni ili ručnoj sinkronizaciji najprije se izvršava **pull + merge** (`mergeRouteVaultState()`) s *tombstone* zapisima brisanja (`{id, deleted: true, updated_at}`), a sigurnosna provjera (`canPushRouteVault()`) sprječava prepisivanje postojećeg Drive vaulta praznom ili manjom listom.
-* **Očisti lokalno** uklanja rute samo iz tvog preglednika; za trajno uklanjanje backupa s Drivea koristi poseban gumb **Obriši Drive backup** s vlastitom potvrdom.
+* Rute se spremaju u **skrivenu mapu aplikacije na tvom Google Driveu**. Aplikacija ne vidi tvoje ostale datoteke, a ti tu mapu ne vidiš među svojim datotekama.
+* Koristi se samo dozvola `https://www.googleapis.com/auth/drive.appdata`. Ne tražimo tvoj e-mail ni pristup ostatku Drivea.
+* **Nemamo poslužitelj.** Rute idu izravno iz tvog preglednika na tvoj Google Drive i natrag.
+* Pristupni ključ (token) postoji samo dok je stranica otvorena i nikad se ne sprema. Kad istekne, aplikacija ga tiho obnovi ili zatraži **Prijavi se ponovno**.
+* Na uređaju pamtimo samo neprozirni identifikator Google računa, da znamo čije su lokalne rute. Tvoje ime vidiš u aplikaciji dok si prijavljen, ali se ne sprema.
 
-### Javni demo vs vlastiti fork (`Google OAuth Client ID`)
+### Dijeljeno računalo
 
-* Možeš koristiti javni demo na `https://moje-rute-app.github.io` ako u svom Google Cloud projektu (u *Testing* modu sa svojom adresom kao *Test user*) pod **Authorized JavaScript origins** upišeš `https://moje-rute-app.github.io`, a svoj `Client ID` spremiš lokalno u preglednik (**Postavi Google Client ID**).
-* Ako želiš potpunu kontrolu nad originom, domenom ili objavu za više korisnika, napravi **vlastiti fork** (ili deploy na vlastitu domenu / Cloudflare Pages) i u njega upiši svoj `Client ID`.
+* Ako se na uređaju na kojem su rute drugog Google računa prijaviš svojim računom, aplikacija ih **nikad ne spaja automatski**. Pita te želiš li ih obrisati s uređaja ili odustati.
+* Rute koje si uvezao bez prijave spremaju se na tvoj račun tek kad klikneš **Spremi postojeće rute na ovaj račun**.
+* **Odjava** opoziva pristup aplikacije tvom Driveu i nudi **Obriši rute s ovog uređaja**. Na tuđem ili dijeljenom računalu to preporučujemo.
 
-### Kako postaviti vlastiti Google OAuth Client ID
+### Brisanje i opoziv
 
-1. U [Google Cloud Console](https://console.cloud.google.com/) otvori novi projekt i omogući **Google Drive API**.
-2. Na ekranu **OAuth consent screen** dodaj scope `.../auth/drive.appdata` i svoju adresu kao *Test user* (dok je aplikacija u *Testing* modu za osobnu upotrebu).
-3. Pod **Credentials → Create Credentials → OAuth client ID** odaberi **Web application** i dodaj origin na kojem otvaraš aplikaciju (`https://moje-rute-app.github.io` ili svoju domenu) pod *Authorized JavaScript origins*.
-4. Kopiraj dobiveni `Client ID` (`...apps.googleusercontent.com`), klikni **Postavi Google Client ID** u aplikaciji i spremi ga lokalno u preglednik.
+* **Obriši sve rute s Google Drivea** trajno briše sve što je aplikacija spremila na tvoj Drive. Rute u pregledniku ostaju dok ih ne obrišeš s **Očisti lokalno**.
+* Pristup možeš opozvati i sam na [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
+* Sinkronizacija uvijek prvo povuče i spoji stanje s Drivea (`mergeRouteVaultState()`, s *tombstone* zapisima brisanja), a `canPushRouteVault()` sprječava da prazna ili manja lista prepiše postojeći Drive. Ako se Drive ne može pročitati, ništa se ne zapisuje.
+
+### Garmin Connect u cloud varijanti
+
+Cloud varijanta **nema** automatski Garmin sync (to bi zahtijevalo naš poslužitelj koji drži tvoje Garmin podatke). Aktivnosti izvezi iz Garmina, Strave ili Komoota (vidi gore) i uvezi ih preko **+ Učitaj**. Za automatski Garmin sync postoji [Self-Hosted instalacija](self-hosted.md).
+
+### Napredno: vlastiti Google Client ID (forkovi i self-hosted)
+
+Ako pokrećeš vlastitu kopiju bez ugrađene prijave, pod **Napredno: vlastiti Google Client ID** možeš upisati svoj OAuth Client ID:
+
+1. U [Google Cloud Console](https://console.cloud.google.com/) napravi projekt i uključi **Google Drive API**.
+2. Na **OAuth consent screen** dodaj scope `.../auth/drive.appdata` i svoju adresu kao *Test user*.
+3. **Credentials → Create Credentials → OAuth client ID → Web application**, origin na kojem otvaraš aplikaciju pod *Authorized JavaScript origins*.
+4. Kopiraj `Client ID` (`...apps.googleusercontent.com`) i spremi ga u aplikaciji.
+
+Vlasnici službene instalacije: [Održavanje Google prijave](odrzavanje-google-oauth.md).
 
 ## 3. Koje se vanjske usluge pozivaju iz preglednika
 
 * **CDN biblioteke (`unpkg.com`):** Leaflet, MapLibre GL JS i Three.js učitavaju se s `unpkg.com` uz strogi `sha384` Subresource Integrity (SRI) i suženi CSP.
 * **Cloudflare Web Analytics (isključivo landing i dokumentacija na GitHub Pagesu):** agregirani broj posjeta stranicama bez kolačića i bez osobnih ili GPS podataka. Beacon se ne učitava izravno u `/demo/` niti na self-hosted instalacijama, ali na `moje-rute-app.github.io` landing (`/`) i `/docs/` dijele origin (i time `IndexedDB` / `localStorage`) s `/demo/`.
+* **Google (samo ako se prijaviš):** `accounts.google.com` za prijavu i `www.googleapis.com` za tvoju skrivenu Drive mapu.
 * **Kartografske pločice i javni slojevi:** zadana podloga je **Google Karta**, a dostupni su još Esri, OpenTopoMap, CyclOSM, Waymarked Trails i OpenStreetMap javni GPS tragovi; primaju isključivo HTTP zahtjeve za pločice vidljivog dijela karte.
 * **Geolokacija preglednika (`navigator.geolocation`):** pri otvaranju (ako preglednik dopusti) i pri navigaciji koristi se za centriranje karte i izračun udaljenosti; podaci nikad ne napuštaju tvoj uređaj.
 * **Visinski podaci (3D Kocka / Flyover):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).

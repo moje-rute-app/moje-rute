@@ -8,7 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Moje Rute" />
   <meta name="theme-color" content="#10141a" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js https://unpkg.com/three@0.147.0/build/three.min.js https://unpkg.com/three@0.147.0/examples/js/controls/OrbitControls.js https://accounts.google.com/gsi/client blob:; worker-src 'self' blob:; child-src 'self' blob: https://accounts.google.com; style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css https://accounts.google.com; img-src 'self' data: blob: https://*.google.com https://server.arcgisonline.com https://*.tile.opentopomap.org https://*.tile-cyclosm.openstreetmap.fr https://*.tile.openstreetmap.org https://tile.waymarkedtrails.org https://s3.amazonaws.com; connect-src 'self' https://unpkg.com/leaflet@1.9.4/ https://unpkg.com/maplibre-gl@4.7.1/ https://unpkg.com/three@0.147.0/ https://*.google.com https://accounts.google.com https://oauth2.googleapis.com https://www.googleapis.com https://server.arcgisonline.com https://*.tile.opentopomap.org https://*.tile-cyclosm.openstreetmap.fr https://*.tile.openstreetmap.org https://tile.waymarkedtrails.org https://s3.amazonaws.com https://nominatim.openstreetmap.org https://overpass.private.coffee https://overpass-api.de https://overpass.openstreetmap.fr https://hr.wikipedia.org https://en.wikipedia.org; font-src 'self' data:; object-src 'none'; base-uri 'self';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js https://unpkg.com/three@0.147.0/build/three.min.js https://unpkg.com/three@0.147.0/examples/js/controls/OrbitControls.js https://accounts.google.com/gsi/client blob:; worker-src 'self' blob:; child-src 'self' blob: https://accounts.google.com; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.google.com https://server.arcgisonline.com https://*.tile.opentopomap.org https://*.tile-cyclosm.openstreetmap.fr https://*.tile.openstreetmap.org https://tile.waymarkedtrails.org https://s3.amazonaws.com; connect-src 'self' https://unpkg.com/leaflet@1.9.4/ https://unpkg.com/maplibre-gl@4.7.1/ https://unpkg.com/three@0.147.0/ https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com https://accounts.google.com/gsi/ https://oauth2.googleapis.com https://www.googleapis.com https://server.arcgisonline.com https://*.tile.opentopomap.org https://*.tile-cyclosm.openstreetmap.fr https://*.tile.openstreetmap.org https://tile.waymarkedtrails.org https://s3.amazonaws.com https://nominatim.openstreetmap.org https://overpass.private.coffee https://overpass-api.de https://overpass.openstreetmap.fr https://hr.wikipedia.org https://en.wikipedia.org; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <title>Moje rute</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
@@ -775,6 +775,16 @@
     .tr-chk { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); cursor: pointer; font-size: 12px; user-select: none; }
     .zone-bar { height: 13px; border-radius: 999px; overflow: hidden; display: flex; gap: 2px; background: rgba(255,255,255,0.06); }
     .zone-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+    .cloud-dlg { position: fixed; inset: 0; margin: auto; height: fit-content; max-height: calc(100% - 32px); overflow-y: auto; box-sizing: border-box; max-width: 420px; width: calc(100% - 32px); border: 1px solid var(--border); border-radius: 14px; background: var(--panel, #0f172a); color: var(--text); padding: 20px; }
+    .cloud-dlg::backdrop { background: rgba(2, 6, 23, 0.65); }
+    .cloud-dlg h2 { font-size: 17px; margin: 0 0 12px; }
+    .cloud-dlg p { font-size: 13px; line-height: 1.45; color: var(--muted); margin: 0 0 10px; }
+    .cloud-dlg-choices { display: flex; flex-direction: column; gap: 4px; }
+    .cloud-dlg-choices .pill-btn { justify-content: center; }
+    .cloud-dlg a { color: var(--accent); }
+    .cloud-dlg-note { border-top: 1px solid var(--border); padding-top: 10px; font-size: 12px !important; }
+    .cloud-dlg-actions { display: flex; flex-direction: column; gap: 8px; }
+    .cloud-dlg-actions button { justify-content: center; }
     .gdrive-box {
       background: var(--panel-inset); border: 1px solid var(--border); border-radius: 10px;
       padding: 9px 10px; display: flex; flex-direction: column; gap: 7px; margin-top: 2px;
@@ -1114,19 +1124,20 @@
             <button id="toggleDemoHideBtn" class="mini-btn" style="display:none;"></button>
             <div id="gdriveBox" class="gdrive-box" style="display:none;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px;">
-                <strong style="color:var(--text);">Osobni Cloud (Google Drive)</strong>
-                <span id="gdriveStatus" style="color:var(--muted);font-size:11px;">Bez prijave</span>
+                <strong style="color:var(--text);">Moje rute na svim uređajima</strong>
+                <span id="gdriveStatus" style="color:var(--muted);font-size:11px;">Samo na ovom uređaju</span>
               </div>
+              <div id="gdriveAccount" style="display:none;font-size:11.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
               <button id="gdriveSignInBtn" type="button" class="gdrive-btn">
                 <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.7-2.4 3.5v2.9h3.9c2.3-2.1 3.5-5.2 3.5-8.5z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-2.9c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.4 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.4c-.2-.7-.4-1.5-.4-2.4s.1-1.7.4-2.4V6.5H1.2C.4 8.1 0 10 0 12s.4 3.9 1.2 5.5l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.6 1.2 6.5l4 3.1c1-2.9 3.7-4.8 6.8-4.8z"/></svg>
-                <span>Prijava s Googleom</span>
+                <span id="gdriveSignInLabel">Prijavi se s Googleom</span>
               </button>
               <div id="gdriveActionsRow" style="display:none;gap:6px;flex-wrap:wrap;">
                 <button id="gdriveSyncNowBtn" type="button" class="mini-btn" style="flex:1;"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> Sinkroniziraj</button>
                 <button id="gdriveSignOutBtn" type="button" class="mini-btn" style="flex:0 0 auto;">Odjava</button>
-                <button id="gdriveDeleteVaultBtn" type="button" class="mini-btn" style="flex:1 1 100%;color:var(--m-hr);" title="Trajno obriši backup datoteku s Google Drivea (ne briše lokalne rute)"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> Obriši Drive backup</button>
+                <button id="gdriveDeleteVaultBtn" type="button" class="mini-btn" style="flex:1 1 100%;color:var(--m-hr);" title="Trajno obriši sve svoje rute s Google Drivea"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> Obriši sve rute s Google Drivea</button>
               </div>
-              <button id="gdriveCfgToggle" type="button" class="mini-btn" style="font-size:11px;padding:4px 8px;">Postavi Google Client ID</button>
+              <button id="gdriveCfgToggle" type="button" class="mini-btn" style="font-size:11px;padding:4px 8px;">Napredno: vlastiti Google Client ID</button>
               <div id="gdriveCfgPanel" style="display:none;flex-direction:column;gap:5px;">
                 <input id="gdriveClientIdInp" class="input" type="text" placeholder="...apps.googleusercontent.com" style="font-size:11.5px;padding:5px 8px;" />
                 <button id="gdriveSaveClientIdBtn" type="button" class="mini-btn">Spremi Client ID</button>
@@ -1624,12 +1635,29 @@
     </div>
   </div>
 
+  <dialog id="cloudOnboarding" class="cloud-dlg" aria-labelledby="cloudOnboardTitle">
+    <h2 id="cloudOnboardTitle">Gdje želiš spremati svoje rute?</h2>
+    <div class="cloud-dlg-choices">
+      <button id="cloudOnboardSignInBtn" type="button" class="pill-btn brand">Prijavi se s Googleom</button>
+      <p>Rute se spremaju u tvoj Google Drive i dostupne su na svim tvojim uređajima.</p>
+      <button id="cloudOnboardLocalBtn" type="button" class="pill-btn">Nastavi bez prijave</button>
+      <p>Rute su samo u ovom pregledniku i nestaju ako obrišeš podatke preglednika.</p>
+    </div>
+    <p class="cloud-dlg-note">Aplikacija vidi samo vlastitu skrivenu mapu na tvom Google Driveu, ne tvoje datoteke. Nemamo poslužitelj koji vidi tvoje rute. <a href="../docs/privatni-podaci-i-google-drive/" target="_blank" rel="noopener">Više o privatnosti</a></p>
+  </dialog>
+  <dialog id="cloudDialog" class="cloud-dlg" aria-labelledby="cloudDialogTitle">
+    <h2 id="cloudDialogTitle"></h2>
+    <p id="cloudDialogText"></p>
+    <div id="cloudDialogActions" class="cloud-dlg-actions"></div>
+  </dialog>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" integrity="sha384-SYKAG6cglRMN0RVvhNeBY0r3FYKNOJtznwA0v7B5Vp9tr31xAHsZC0DqkQ/pZDmj" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/three@0.147.0/build/three.min.js" integrity="sha384-vV17nr/rMaJqmeZkFUzXLpHdQ+ME5QHKdydaqqN+3Ga39RJlNrTatJxHwGV4ml2C" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/three@0.147.0/examples/js/controls/OrbitControls.js" integrity="sha384-I0DMsfimAPIqWT8lF+oA997gRgdUi3jhidoTq3fN0zmn35smXZukD01FLnsPRU9i" crossorigin="anonymous"></script>
   <script src="tracks_data.js"></script>
   <script src="tracks_data.demo.js"></script>
-  <script src="app.js?v=3c637e6f"></script>
+  <script src="cloud-config.js"></script>
+  <script src="cloud-account.js"></script>
+  <script src="app.js?v=413b3b11"></script>
 </body>
 </html>

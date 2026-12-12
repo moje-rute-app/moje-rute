@@ -7968,60 +7968,153 @@
       saveDriveTombstones(loadDriveTombstones().filter(t => !rm.has(String(t.id))));
     }
 
+    // Google prijava (cloud korisnici). Logika tokena i vezanja računa je u cloud-account.js.
     const GoogleDriveSync = (() => {
       const CLIENT_KEY = "moje_rute_gdrive_client_id_v1";
+      const ONBOARD_KEY = "moje_rute_cloud_onboarded_v1";
       const VAULT_NAME = "moje_rute_vault_v1.json";
-      const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
-      let token = null;
+      const Cloud = window.MojeRuteCloud;
+      const owner = Cloud.createOwnerStore(localStorage);
+      let session = null;
+      let sessionCid = "";
+      let account = null; // { permissionId, displayName } samo u memoriji
       let fileId = null;
       let syncing = false;
+      let lastSyncAt = 0;
       let gsiPromise = null;
 
+      function embeddedClientId() {
+        return Cloud.getEmbeddedClientId(window.MOJE_RUTE_CLOUD_CONFIG);
+      }
       function getClientId() {
-        const preset = (window.MOJE_RUTE_CLOUD_CONFIG && window.MOJE_RUTE_CLOUD_CONFIG.googleClientId) || "";
-        if (preset) return String(preset).trim();
+        const preset = embeddedClientId();
+        if (preset) return preset;
         try { return (localStorage.getItem(CLIENT_KEY) || "").trim(); } catch (_) { return ""; }
       }
+      function gisReady() {
+        return !!(window.google && window.google.accounts && window.google.accounts.oauth2);
+      }
       function loadGsi() {
-        if (window.google && window.google.accounts && window.google.accounts.oauth2) return Promise.resolve();
+        if (gisReady()) return Promise.resolve();
         if (gsiPromise) return gsiPromise;
         gsiPromise = new Promise((resolve, reject) => {
           const s = document.createElement("script");
           s.src = "https://accounts.google.com/gsi/client";
           s.async = true;
           s.onload = () => resolve();
-          s.onerror = () => { gsiPromise = null; reject(new Error("Ne mogu učitati Google OAuth skriptu.")); };
+          s.onerror = () => { gsiPromise = null; reject(new Error("Ne mogu se spojiti na Google. Provjeri internetsku vezu.")); };
           document.head.appendChild(s);
         });
         return gsiPromise;
       }
+      function getSession() {
+        const cid = getClientId();
+        if (!session || sessionCid !== cid) {
+          session = Cloud.createTokenSession({ gis: window.google, clientId: cid });
+          sessionCid = cid;
+        }
+        return session;
+      }
+      // Fetch prema Googleu s tokenom iz memorije; na 401 jedna tiha obnova i ponovni pokušaj.
+      async function gfetch(url, opts = {}) {
+        const s = getSession();
+        let tok = await s.ensureToken({ interactive: false });
+        const run = (t) => fetch(url, { ...opts, headers: { ...(opts.headers || {}), Authorization: `Bearer ${t}` } });
+        let r = await run(tok);
+        if (r.status === 401) {
+          s.invalidate();
+          tok = await s.ensureToken({ interactive: false });
+          r = await run(tok);
+        }
+        return r;
+      }
+
+      function askChoice(title, text, choices) {
+        const dlg = document.getElementById("cloudDialog");
+        if (!dlg || typeof dlg.showModal !== "function") {
+          return Promise.resolve(confirm(`${title}\n\n${text}`) ? choices[0].value : choices[choices.length - 1].value);
+        }
+        document.getElementById("cloudDialogTitle").textContent = title;
+        document.getElementById("cloudDialogText").textContent = text;
+        const row = document.getElementById("cloudDialogActions");
+        row.replaceChildren();
+        return new Promise((resolve) => {
+          const cancelValue = choices[choices.length - 1].value;
+          const done = (v) => { dlg.onclose = null; if (dlg.open) dlg.close(); resolve(v); };
+          for (const ch of choices) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = ch.primary ? "pill-btn brand" : "mini-btn";
+            if (ch.danger) b.style.color = "var(--m-hr)";
+            b.textContent = ch.label;
+            b.onclick = () => done(ch.value);
+            row.appendChild(b);
+          }
+          dlg.onclose = () => resolve(cancelValue);
+          dlg.showModal();
+        });
+      }
+
+      async function wipeLocalRoutes() {
+        await MojeRuteDB.clearAll();
+        saveDriveTombstones([]);
+        await refreshFromLocalDb(null);
+      }
+
+      // Lokalne rute se nikad ne spajaju s Driveom drugog računa bez izričite potvrde.
+      async function ensureBoundAccount() {
+        if (!account) account = await Cloud.fetchDriveAccount(await getSession().ensureToken({ interactive: false }), (u, o) => gfetch(u, o));
+        const pid = account.permissionId;
+        const stored = owner.get();
+        const decision = Cloud.decideAccountBinding({ storedOwner: stored, currentOwner: pid, localCount: LOCAL_ROUTES.length });
+        if (decision === "proceed") {
+          if (stored !== pid) { saveDriveTombstones([]); owner.set(pid); }
+          return true;
+        }
+        if (decision === "foreign") {
+          const v = await askChoice(
+            "Na ovom uređaju su rute drugog Google računa",
+            `U ovom pregledniku je ${LOCAL_ROUTES.length} ruta koje pripadaju drugom Google računu. One se neće spremiti na tvoj račun. Ako su tvoje i želiš ih sačuvati, odustani, prijavi se onim računom ili ih prvo izvezi.`,
+            [{ label: "Obriši ih s uređaja i nastavi", value: "wipe", danger: true }, { label: "Odustani", value: "cancel", primary: true }]
+          );
+          if (v !== "wipe") { await signOut({ ask: false }); return false; }
+          await wipeLocalRoutes();
+          owner.set(pid);
+          return true;
+        }
+        if (decision === "claim") {
+          const v = await askChoice(
+            "Spremiti postojeće rute na ovaj račun?",
+            `U ovom pregledniku je ${LOCAL_ROUTES.length} ruta spremljenih bez prijave. Želiš li ih spremiti na svoj Google Drive i vidjeti ih i na drugim uređajima?`,
+            [{ label: "Spremi postojeće rute na ovaj račun", value: "claim", primary: true }, { label: "Odustani od prijave", value: "cancel" }]
+          );
+          if (v !== "claim") { await signOut({ ask: false }); return false; }
+          owner.set(pid);
+          return true;
+        }
+        throw new Error("Ne mogu provjeriti Google račun.");
+      }
+
       async function findVaultFileId() {
         const q = encodeURIComponent(`name='${VAULT_NAME}' and trashed=false`);
-        const r = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&pageSize=1`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        const r = await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&pageSize=1`);
         if (!r.ok) throw new Error(`Drive pretraga HTTP ${r.status}`);
         const j = await r.json();
         return (j.files && j.files[0]) ? j.files[0].id : null;
       }
       async function pullRemoteVault() {
         fileId = await findVaultFileId();
-        let remoteItems = [];
-        if (fileId) {
-          const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
-            headers: { Authorization: `Bearer ${token}` }
-          });
-          if (r.ok) {
-            const j = await r.json();
-            if (j && Array.isArray(j.tracks)) remoteItems = j.tracks;
-          }
-        }
-        return remoteItems;
+        if (!fileId) return [];
+        const r = await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`);
+        // Neuspjelo čitanje NIJE prazan vault: inače bi push prepisao Drive.
+        if (!r.ok) throw new Error(`Drive čitanje HTTP ${r.status}`);
+        return Cloud.parseVaultPayload(await r.text());
       }
       async function pullAndMerge(pushAfter = false) {
-        if (!token) return;
+        if (!session) return;
         syncing = true; renderUi();
         try {
+          if (!(await ensureBoundAccount())) return;
           const remoteItems = await pullRemoteVault();
           const state = mergeRouteVaultState(LOCAL_ROUTES, remoteItems, loadDriveTombstones());
           saveDriveTombstones(state.tombstones);
@@ -8036,59 +8129,64 @@
           if (needsPush && canPushRouteVault(state.vaultItems, remoteItems) && state.vaultItems.length > 0) {
             await pushRoutes(state.vaultItems, remoteItems);
           }
-          showSyncToast(`Google Drive sinkroniziran (${state.activeRoutes.length} ruta).`, "ok");
+          lastSyncAt = Date.now();
+          showSyncToast(`Rute su spremljene na tvoj Google Drive (${state.activeRoutes.length}).`, "ok");
         } finally {
           syncing = false; renderUi();
         }
       }
       async function pushRoutes(vaultItems, remoteItems = []) {
-        if (!token) return;
+        if (!session) return;
         if (!canPushRouteVault(vaultItems, remoteItems)) {
           throw new Error("Drive sigurnosna blokada: sprječeno prepisivanje većeg Drive vaulta praznom ili manjom listom.");
         }
-        syncing = true; renderUi();
-        try {
-          if (!fileId) fileId = await findVaultFileId();
-          const boundary = "mr_drive_" + Math.random().toString(36).slice(2);
-          const meta = fileId ? { name: VAULT_NAME } : { name: VAULT_NAME, parents: ["appDataFolder"] };
-          const payload = JSON.stringify({ version: 2, updated_at: new Date().toISOString(), tracks: vaultItems || [] });
-          const body =
-            `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n` +
-            `--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${boundary}--`;
-          const url = fileId
-            ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=multipart`
-            : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
-          const r = await fetch(url, {
-            method: fileId ? "PATCH" : "POST",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": `multipart/related; boundary=${boundary}`
-            },
-            body
-          });
-          if (!r.ok) throw new Error(`Drive upload HTTP ${r.status}`);
-          const j = await r.json();
-          if (j && j.id) fileId = j.id;
-        } finally {
-          syncing = false; renderUi();
-        }
+        if (!fileId) fileId = await findVaultFileId();
+        const boundary = "mr_drive_" + Math.random().toString(36).slice(2);
+        const meta = fileId ? { name: VAULT_NAME } : { name: VAULT_NAME, parents: ["appDataFolder"] };
+        const payload = JSON.stringify({ version: 2, updated_at: new Date().toISOString(), tracks: vaultItems || [] });
+        const body =
+          `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n` +
+          `--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${boundary}--`;
+        const url = fileId
+          ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=multipart`
+          : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+        const r = await gfetch(url, {
+          method: fileId ? "PATCH" : "POST",
+          headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+          body
+        });
+        if (!r.ok) throw new Error(`Drive upload HTTP ${r.status}`);
+        const j = await r.json();
+        if (j && j.id) fileId = j.id;
       }
-      async function deleteVault() {
-        if (!token) return;
-        if (!confirm("Trajno obrisati backup datoteku (moje_rute_vault_v1.json) s Google Drivea? Lokalne rute u pregledniku ostaju netaknute.")) return;
+      // Pravo na brisanje: briše SVE datoteke aplikacije u skrivenoj Drive mapi.
+      async function deleteAllDriveData() {
+        if (!session) return;
+        const v = await askChoice(
+          "Obrisati sve rute s Google Drivea?",
+          "Trajno brišemo sve tvoje rute s Google Drivea. Rute u ovom pregledniku ostaju dok ih sam ne obrišeš.",
+          [{ label: "Obriši sve rute s Drivea", value: "delete", danger: true }, { label: "Odustani", value: "cancel", primary: true }]
+        );
+        if (v !== "delete") return;
         syncing = true; renderUi();
         try {
-          if (!fileId) fileId = await findVaultFileId();
-          if (fileId) {
-            const r = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`, {
-              method: "DELETE",
-              headers: { Authorization: `Bearer ${token}` }
-            });
-            if (!r.ok && r.status !== 404) throw new Error(`Drive brisanje HTTP ${r.status}`);
-          }
+          let pageToken = "";
+          let n = 0;
+          do {
+            const pt = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "";
+            const r = await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=nextPageToken,files(id)&pageSize=100${pt}`);
+            if (!r.ok) throw new Error(`Drive popis HTTP ${r.status}`);
+            const j = await r.json();
+            for (const f of (j.files || [])) {
+              const d = await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}`, { method: "DELETE" });
+              if (!d.ok && d.status !== 404) throw new Error(`Drive brisanje HTTP ${d.status}`);
+              n++;
+            }
+            pageToken = j.nextPageToken || "";
+          } while (pageToken);
           fileId = null;
           saveDriveTombstones([]);
-          showSyncToast("Google Drive backup obrisan (lokalne rute su sačuvane).", "ok");
+          showSyncToast(n ? "Sve rute su obrisane s Google Drivea." : "Na Google Driveu nije bilo ruta.", "ok");
         } finally {
           syncing = false; renderUi();
         }
@@ -8098,51 +8196,107 @@
         if (!cid) {
           const panel = document.getElementById("gdriveCfgPanel");
           if (panel) panel.style.display = "flex";
-          showSyncToast("Prvo unesi Google OAuth Client ID (apps.googleusercontent.com).", "err");
+          showSyncToast("Google prijava nije postavljena na ovoj instalaciji.", "err");
           return;
         }
-        await loadGsi();
-        const client = window.google.accounts.oauth2.initTokenClient({
-          client_id: cid,
-          scope: SCOPE,
-          callback: async (resp) => {
-            if (!resp || !resp.access_token) return;
-            token = resp.access_token;
-            try { await pullAndMerge(); } catch (e) { showSyncToast(`Drive greška: ${e.message}`, "err"); }
-          }
-        });
-        client.requestAccessToken({ prompt: token ? "" : "consent" });
-      }
-      function signOut() {
-        const old = token;
-        token = null; fileId = null; renderUi();
-        if (old && window.google?.accounts?.oauth2?.revoke) {
-          try { window.google.accounts.oauth2.revoke(old); } catch (_) {}
+        // Popup mora krenuti iz klika: GIS čekamo samo ako još nije učitan.
+        if (!gisReady()) await loadGsi();
+        try {
+          await getSession().ensureToken({ interactive: true });
+        } catch (e) {
+          if (e && e.code === "popup_closed") return;
+          throw new Error("Prijava s Googleom nije uspjela. Pokušaj ponovno.");
+        } finally {
+          renderUi();
         }
+        try { localStorage.setItem(ONBOARD_KEY, "1"); } catch (_) {}
+        hideOnboarding();
+        try { await pullAndMerge(); } catch (e) { showSyncToast(`Drive greška: ${e.message}`, "err"); }
+      }
+      async function signOut({ ask = true } = {}) {
+        const s = session;
+        account = null; fileId = null; lastSyncAt = 0;
+        if (s) await s.revoke();
+        renderUi();
+        if (!ask) return;
+        const v = await askChoice(
+          "Odjavljen si",
+          "Pristup tvom Google Driveu je opozvan. Želiš li obrisati i rute s ovog uređaja? Preporučeno na dijeljenom ili tuđem računalu. Rute na Google Driveu ostaju.",
+          [{ label: "Obriši rute s ovog uređaja", value: "wipe", danger: true }, { label: "Zadrži ih", value: "keep", primary: true }]
+        );
+        if (v === "wipe") {
+          await wipeLocalRoutes();
+          owner.clear();
+        }
+      }
+      function agoText(ms) {
+        const min = Math.round((Date.now() - ms) / 60000);
+        if (min < 1) return "upravo";
+        if (min < 60) return `prije ${min} min`;
+        return `prije ${Math.round(min / 60)} h`;
+      }
+      function isSignedIn() {
+        return !!(session && account && !session.needsReauth());
+      }
+      function hideOnboarding() {
+        const ob = document.getElementById("cloudOnboarding");
+        if (ob && ob.open) ob.close();
+      }
+      function maybeShowOnboarding() {
+        if (!embeddedClientId() || isSignedIn()) return;
+        if (HAS_LIVE && !WANT_DEMO) return;
+        try { if (localStorage.getItem(ONBOARD_KEY)) return; } catch (_) { return; }
+        const ob = document.getElementById("cloudOnboarding");
+        if (!ob || typeof ob.showModal !== "function") return;
+        document.getElementById("cloudOnboardSignInBtn").onclick = () => signIn().catch(e => showSyncToast(e.message, "err"));
+        document.getElementById("cloudOnboardLocalBtn").onclick = () => {
+          try { localStorage.setItem(ONBOARD_KEY, "1"); } catch (_) {}
+          hideOnboarding();
+        };
+        ob.showModal();
       }
       function renderUi() {
         const box = document.getElementById("gdriveBox");
         if (!box) return;
         box.style.display = (!HAS_LIVE || WANT_DEMO) ? "flex" : "none";
         const st = document.getElementById("gdriveStatus");
+        const who = document.getElementById("gdriveAccount");
         const inBtn = document.getElementById("gdriveSignInBtn");
+        const inLbl = document.getElementById("gdriveSignInLabel");
         const actRow = document.getElementById("gdriveActionsRow");
         const cfgToggle = document.getElementById("gdriveCfgToggle");
         const cid = getClientId();
-        if (st) st.textContent = syncing ? "Sinkroniziram…" : (token ? `Povezano (${LOCAL_ROUTES.length})` : (cid ? "Spremno za prijavu" : "Client ID nije postavljen"));
-        if (inBtn) inBtn.style.display = token ? "none" : "inline-flex";
-        if (actRow) actRow.style.display = token ? "flex" : "none";
-        if (cfgToggle) cfgToggle.style.display = (window.MOJE_RUTE_CLOUD_CONFIG?.googleClientId || token) ? "none" : "block";
+        const signed = isSignedIn();
+        const reauth = !!(session && session.needsReauth());
+        if (cid && !gisReady()) loadGsi().catch(() => {});
+        let status = "Samo na ovom uređaju";
+        if (syncing) status = "Sinkroniziram…";
+        else if (reauth) status = "Prijavi se ponovno";
+        else if (signed) status = lastSyncAt ? `Sinkronizirano ${agoText(lastSyncAt)}` : "Prijavljen";
+        else if (!cid) status = "Prijava nije postavljena";
+        if (st) st.textContent = status;
+        if (who) {
+          who.textContent = signed && account.displayName ? account.displayName : "";
+          who.style.display = signed && account.displayName ? "block" : "none";
+        }
+        if (inLbl) inLbl.textContent = reauth ? "Prijavi se ponovno" : "Prijavi se s Googleom";
+        if (inBtn) inBtn.style.display = signed ? "none" : "inline-flex";
+        if (actRow) actRow.style.display = signed ? "flex" : "none";
+        if (cfgToggle) cfgToggle.style.display = (embeddedClientId() || signed) ? "none" : "block";
       }
       return {
-        isSignedIn: () => !!token,
+        isSignedIn,
         syncNow: () => pullAndMerge(false),
         syncAfterChange: () => pullAndMerge(true),
-        deleteVault,
-        signIn, signOut, renderUi,
+        deleteAllDriveData,
+        signIn, signOut, renderUi, maybeShowOnboarding,
+        hasEmbeddedClientId: () => !!embeddedClientId(),
         saveClientId(val) {
-          try { localStorage.setItem(CLIENT_KEY, String(val || "").trim()); } catch (_) {}
+          const v = String(val || "").trim();
+          if (v && !Cloud.isValidClientId(v)) return false;
+          try { localStorage.setItem(CLIENT_KEY, v); } catch (_) {}
           renderUi();
+          return true;
         },
         getClientId
       };
@@ -8156,9 +8310,9 @@
 
     document.getElementById("gdriveSignInBtn").onclick = () => GoogleDriveSync.signIn().catch(e => showSyncToast(e.message, "err"));
     document.getElementById("gdriveSyncNowBtn").onclick = () => GoogleDriveSync.syncNow().catch(e => showSyncToast(e.message, "err"));
-    document.getElementById("gdriveSignOutBtn").onclick = () => GoogleDriveSync.signOut();
+    document.getElementById("gdriveSignOutBtn").onclick = () => GoogleDriveSync.signOut().catch(e => showSyncToast(e.message, "err"));
     const gdriveDelVaultBtn = document.getElementById("gdriveDeleteVaultBtn");
-    if (gdriveDelVaultBtn) gdriveDelVaultBtn.onclick = () => GoogleDriveSync.deleteVault().catch(e => showSyncToast(e.message, "err"));
+    if (gdriveDelVaultBtn) gdriveDelVaultBtn.onclick = () => GoogleDriveSync.deleteAllDriveData().catch(e => showSyncToast(e.message, "err"));
     document.getElementById("gdriveCfgToggle").onclick = () => {
       const p = document.getElementById("gdriveCfgPanel");
       const inp = document.getElementById("gdriveClientIdInp");
@@ -8168,7 +8322,10 @@
     document.getElementById("gdriveSaveClientIdBtn").onclick = () => {
       const inp = document.getElementById("gdriveClientIdInp");
       const p = document.getElementById("gdriveCfgPanel");
-      GoogleDriveSync.saveClientId(inp ? inp.value : "");
+      if (!GoogleDriveSync.saveClientId(inp ? inp.value : "")) {
+        showSyncToast("Neispravan Client ID (očekuje se ...apps.googleusercontent.com).", "err");
+        return;
+      }
       if (p) p.style.display = "none";
       showSyncToast("Google Client ID spremljen u preglednik.", "ok");
     };
@@ -8190,7 +8347,8 @@
     applyFilters(false);
     setAppView("home");
     refreshFromLocalDb().then(() => {
-      const isStaticHosted = /(?:^|\.)(github\.io|pages\.dev)$/i.test(location.hostname) || location.protocol === "file:";
+      const isStaticHosted = /(?:^|\.)(github\.io|pages\.dev)$/i.test(location.hostname) || location.protocol === "file:" || GoogleDriveSync.hasEmbeddedClientId();
+      GoogleDriveSync.maybeShowOnboarding();
       if (isStaticHosted) {
         serverApiAvailable = false;
         document.getElementById("syncLatestBtn").style.display = "none";

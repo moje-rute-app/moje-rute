@@ -42,4 +42,5 @@ nav:
   - Privatnost i Google Drive: privatni-podaci-i-google-drive.md
   - Self-Hosted instalacija: self-hosted.md
   - Arhitektura i razvoj: arhitektura-i-razvoj.md
+  - Održavanje Google prijave: odrzavanje-google-oauth.md
   - Roadmap objave: ROADMAP_PUBLIC_RELEASE.md

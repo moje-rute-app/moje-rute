@@ -24,3 +24,4 @@ deploy/.htpasswd
 data/
 *.log
 *.bak
+www/cloud-config.js

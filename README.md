@@ -2,9 +2,13 @@
 
 **Moje Rute** je brza **Progressive Web App (PWA)** aplikacija za prikaz svih biciklističkih i planinarskih ruta na jednoj karti, naprednu sportsku analitiku, 3D vizualizaciju terena i real-time terensku navigaciju.
 
+**Odaberi svoj put:**
+* **Želim samo koristiti aplikaciju:** otvori aplikaciju i klikni **Prijavi se s Googleom**. Rute su na tvom Google Driveu i na svim uređajima, bez postavljanja i bez našeg poslužitelja. Garmin, Strava i Komoot aktivnosti uvoziš kao datoteke.
+* **Želim vlastiti poslužitelj i automatski Garmin sync:** [Self-Hosted](#pokretanje-na-vlastitom-poslužitelju-self-hosted), prijava Basic Auth + API token.
+
 Može raditi na tri načina:
 1. **Bez servera i instalacije (*Zero-Backend* / GitHub Pages Demo):** otvori statičku web aplikaciju, pregledaj ugrađenih **10** demo aktivnosti i **2** planirane rute ili učitaj vlastite `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip` (Garmin/Strava) i `.json` datoteke izravno u svoj preglednik (**IndexedDB** — podaci nikad ne napuštaju tvoj uređaj).
-2. **Osobni Cloud bez servera (`Google Drive appDataFolder`):** sinkronizacija lokalnih ruta između više uređaja pomoću skrivene aplikacijske mape tvog osobnog Google Drivea (uz unos vlastitog OAuth `Client ID`-a).
+2. **Prijava s Googleom (`Google Drive appDataFolder`):** jedan klik, rute u skrivenoj mapi tvog Google Drivea na svim uređajima. Službena instalacija ima ugrađen Client ID (vidi [docs/odrzavanje-google-oauth.md](docs/odrzavanje-google-oauth.md)); forkovi mogu upisati vlastiti.
 3. **Samohostano (`Docker Compose` / `systemd` + Garmin Connect Sync):** automatsko preuzimanje arhive aktivnosti s Garmin Connecta, dvosmjerno spremanje planiranih ruta i puna GPX telemetrija (brzina i HR zone po točkama).
 
 > **Javni portal i Live Demo:** [moje-rute-app.github.io/moje-rute](https://moje-rute-app.github.io/moje-rute/) · **Dokumentacija:** [moje-rute-app.github.io/moje-rute/docs](https://moje-rute-app.github.io/moje-rute/docs/) · **Izvorni kod:** [github.com/moje-rute-app/moje-rute](https://github.com/moje-rute-app/moje-rute) (`site/index.html`, `docs/`, `mkdocs.yml`).
