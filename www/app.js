@@ -394,8 +394,10 @@
 
     function parseKmlText(xmlText, fallbackName, sportOverride, targetMode) {
       const doc = new DOMParser().parseFromString(xmlText, "application/xml");
-      const nameNode = doc.querySelector("Placemark > name, Document > name");
-      const rawName = (nameNode && nameNode.textContent.trim()) || fallbackName;
+      const pmName = doc.querySelector("Placemark > name");
+      const docName = doc.querySelector("Document > name");
+      const pick = (pmName && pmName.textContent.trim()) || (docName && docName.textContent.trim()) || fallbackName;
+      const rawName = String(pick || "").replace(/\.(kml|kmz)$/i, "").trim() || fallbackName;
       const coordEls = Array.from(doc.querySelectorAll("LineString > coordinates, gx\\:Track"));
       const pts = [], eles = [];
       coordEls.forEach(el => {
@@ -5587,8 +5589,10 @@
       uploadTypeUserChanged = false;
       const dRow = document.getElementById("uploadDateRow");
       const dInp = document.getElementById("uploadDateInp");
+      const sStrip = document.getElementById("uploadSamplesStrip");
       if (dRow) dRow.style.display = "none";
       if (dInp) dInp.value = "";
+      if (sStrip) sStrip.style.display = "flex";
       const effTarget = (defaultTarget === "server_planned" && !serverApiAvailable) ? "idb_planned" : defaultTarget;
       if (effTarget) uploadTargetSel.value = effTarget;
       else if (!serverApiAvailable && uploadTargetSel.value === "server_planned") uploadTargetSel.value = "idb_completed";
@@ -5600,7 +5604,9 @@
       uploadFiles = Array.from(fileList || []);
       const nameInp = document.getElementById("uploadNameInput");
       const dRow = document.getElementById("uploadDateRow");
+      const sStrip = document.getElementById("uploadSamplesStrip");
       if (dRow) dRow.style.display = "none";
+      if (sStrip) sStrip.style.display = uploadFiles.length ? "none" : "flex";
       if (!uploadFiles.length) {
         document.getElementById("uploadFileName").textContent = "Podržano: .gpx, .tcx, .kml, .kmz, .fit, .zip, .json";
         if (nameInp) nameInp.placeholder = "Naziv rute (opcionalno)";
@@ -5614,6 +5620,7 @@
         const f0 = uploadFiles[0];
         const stem = f0.name.replace(/\.(gpx|kml|kmz|tcx|fit|zip|json)$/i, "");
         nameInp.placeholder = `Predloženo: ${stem}`;
+        if (dRow && /\.kmz$/i.test(f0.name)) dRow.style.display = "block";
         if (/\.(gpx|tcx|kml)$/i.test(f0.name) && typeof f0.slice === "function") {
           f0.slice(0, 65536).text().then((txt) => {
             if (uploadFiles[0] !== f0) return;
@@ -5629,8 +5636,9 @@
                 const cn = doc.querySelector("Course > Name, Activity > Notes");
                 suggested = cn ? cn.textContent.trim() : "";
               } else if (/\.kml$/i.test(f0.name)) {
-                const kn = doc.querySelector("Placemark > name, Document > name");
-                suggested = kn ? kn.textContent.trim() : "";
+                const pn = doc.querySelector("Placemark > name");
+                const dn = doc.querySelector("Document > name");
+                suggested = ((pn && pn.textContent.trim()) || (dn && dn.textContent.trim()) || "").replace(/\.(kml|kmz)$/i, "");
               }
               if (suggested) nameInp.placeholder = `Predloženo: ${suggested}`;
               const extMatch = f0.name.match(/\.(gpx|tcx|kml)$/i);
@@ -5639,8 +5647,8 @@
                 const detected = detectUploadTypeFromXml(doc, ext);
                 if (detected) uploadTypeEl.value = detected;
               }
-              if (dRow && ext === ".gpx") {
-                const hasTime = !!doc.querySelector("trkpt > time, rtept > time");
+              if (dRow && (ext === ".gpx" || ext === ".kml")) {
+                const hasTime = !!doc.querySelector("trkpt > time, rtept > time, when, TimeStamp > when");
                 dRow.style.display = hasTime ? "none" : "block";
               }
             } catch (_) {}
@@ -5649,6 +5657,29 @@
       } else if (nameInp) {
         nameInp.placeholder = "Naziv rute (opcionalno)";
       }
+    }
+
+    async function loadSampleZipPack() {
+      const resp = await fetch("./primjeri.zip");
+      if (!resp.ok) throw new Error(`Ne mogu preuzeti ogledni paket (HTTP ${resp.status}).`);
+      const buf = await resp.arrayBuffer();
+      const nowIso = new Date().toISOString();
+      const added = await parseAnyRouteFile("primjeri.zip", buf, "", "", "completed");
+      for (const it of added) {
+        if (!it.updated_at) it.updated_at = nowIso;
+      }
+      clearDriveTombstonesFor(added.map(r => r.id));
+      await MojeRuteDB.putMany(added);
+      await refreshFromLocalDb(added.length ? added[0].id : null);
+      maybeAutoHideDemoRoutes();
+      await syncCloudIfSignedIn();
+      const totalKm = added.reduce((s, r) => s + (r.km || 0), 0);
+      showSyncToast(`Učitano u preglednik: ${added.length} ${fmtRuteWord(added.length)} (${totalKm.toFixed(1)} km).`, "ok", 5000);
+      if (uploadModal) uploadModal.classList.remove("open");
+    }
+    const loadSamplesModalBtn = document.getElementById("loadSamplesModalBtn");
+    if (loadSamplesModalBtn) {
+      loadSamplesModalBtn.onclick = () => loadSampleZipPack().catch(e => showSyncToast(e.message, "err"));
     }
     document.getElementById("openUploadBtn").onclick = () => openUploadModal("server_planned");
     document.getElementById("openUploadQuickBtn").onclick = () => openUploadModal();
@@ -7938,9 +7969,18 @@
               <button type="button" id="emptyUploadBtn" class="pill-btn brand">Učitaj GPX / FIT / TCX / ZIP</button>
               <a class="pill-btn" href="../docs/korisnicki-vodic/" target="_blank" rel="noopener">Kako izvesti GPX/FIT?</a>
             </div>
+            <div style="width:100%;border-top:1px dashed var(--border);padding-top:10px;margin-top:4px;display:flex;flex-direction:column;gap:6px;align-items:center;font-size:12px;">
+              <span>Nemaš GPX datoteku pri ruci?</span>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;">
+                <button type="button" id="loadSamplesHomeBtn" class="mini-btn" style="border-color:var(--accent);color:var(--accent);">Učitaj ogledni paket (3 rute)</button>
+                <a href="./primjeri.zip" download="primjeri.zip" style="color:var(--accent);text-decoration:underline;text-underline-offset:2px;font-weight:600;">ili preuzmi primjeri.zip</a>
+              </div>
+            </div>
           </div>`;
           const eub = document.getElementById("emptyUploadBtn");
           if (eub) eub.onclick = () => openUploadModal();
+          const lsh = document.getElementById("loadSamplesHomeBtn");
+          if (lsh) lsh.onclick = () => loadSampleZipPack().catch(e => showSyncToast(e.message, "err"));
           moreWrap.innerHTML = "";
           return;
         }

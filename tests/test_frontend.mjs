@@ -1489,3 +1489,17 @@ test("fix/privacy-drive-ui: sanitizeImportedTrack i Drive merge cuvaju p === '',
   assert.ok(html.includes('id="openPrivacyModalBtn"'), "Nedostaje #openPrivacyModalBtn u www/index.html");
   assert.ok(script.includes("function renderPrivacyModal("), "Nedostaje renderPrivacyModal u app.js");
 });
+
+test("feat/primjeri-zip: staticni primjeri.zip, gumbi za ucitavanje i KML naziv bez ekstenzije", () => {
+  const { html, script } = extractInlineAppScript();
+  const zipPath = path.join(ROOT, "www", "primjeri.zip");
+  assert.ok(fs.existsSync(zipPath), "Nedostaje www/primjeri.zip");
+  const stat = fs.statSync(zipPath);
+  assert.ok(stat.size > 1000 && stat.size < 100000, "www/primjeri.zip mora biti kompaktan");
+
+  assert.ok(html.includes('id="uploadSamplesStrip"'), "Nedostaje #uploadSamplesStrip u upload modalu");
+  assert.ok(html.includes('href="./primjeri.zip"'), "Nedostaje link za preuzimanje primjeri.zip");
+  assert.ok(script.includes("async function loadSampleZipPack("), "Nedostaje loadSampleZipPack u app.js");
+  assert.ok(script.includes('id="loadSamplesHomeBtn"'), "Nedostaje #loadSamplesHomeBtn u praznom stanju");
+  assert.ok(script.includes('.replace(/\\.(kml|kmz)$/i, "")'), "parseKmlText mora uklanjati .kml/.kmz ekstenziju");
+});
