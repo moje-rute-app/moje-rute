@@ -153,3 +153,43 @@ U `routes_config.json` možeš definirati jednu ili više kružnih zona privatno
 | `MOJE_RUTE_API_PORT` | `8089` | Port API poslužitelja |
 | `MOJE_RUTE_PYTHON` | *(venv/sys)* | Putanja do Python interpretera |
 | `MOJE_RUTE_SYNC_SCRIPT` | `./sync_garmin_map.py` | Putanja do skripte za sinkronizaciju |
+
+## 5. Ažuriranje postojeće instalacije
+
+Podaci (`.env`, `deploy/.htpasswd`, `data/`, `/var/lib/garmin-map`, `.garminconnect/` i rute) ne diraju se prilikom nadogradnje.
+
+### Docker Compose
+
+```bash
+git pull --ff-only
+./deploy/preflight.sh
+docker compose up -d --build
+```
+
+Ako nadogradnja mijenja način obrade ili kategorizacije ruta, jednokratno osvježi `tracks_data.js`:
+
+```bash
+docker compose run --rm -T api python /app/sync_garmin_map.py --base-dir /data --incremental
+```
+
+> **Preglednik:** na HTTPS-u Service Worker automatski nudi toast **Osvježi**; na lokalnom HTTP-u napravi *hard refresh* (`Ctrl+F5`).
+
+### `systemd` + Nginx/Caddy
+
+```bash
+cd /opt/garmin-map
+sudo git pull --ff-only
+sudo /opt/garmin-map/.venv/bin/pip install -r requirements.txt   # ako se promijenio requirements.txt
+sudo systemctl restart garmin-map-api.service
+```
+
+Ako su se mijenjale unit datoteke ili konfiguracija web poslužitelja u `deploy/`, kopiraj ih i osvježi demone:
+
+```bash
+sudo cp deploy/garmin-map-api.service deploy/garmin-map-sync.service deploy/garmin-map-sync.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl restart garmin-map-api.service
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Po potrebi pokreni jednokratni sync (`sudo systemctl start garmin-map-sync.service`). Podaci u `/var/lib/garmin-map` ostaju netaknuti.
