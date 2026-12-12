@@ -5,6 +5,7 @@
 ## 1. Lokalna pohrana u pregledniku (`IndexedDB`)
 
 Kada aplikaciju koristiš u **Demo / GitHub Pages načinu**:
+
 * Sve datoteke učitane putem **+ Učitaj** spremaju se lokalno u preglednik u `IndexedDB` (`MojeRuteDB`).
 * Tvoje rute nikada se ne šalju na tuđi poslužitelj — sve parsiranje (`.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip`, `.json`) odvija se lokalno u JavaScriptu.
 * Kroz izbornik možeš u bilo kojem trenutku napraviti JSON backup (`Izvezi lokalne rute`) ili obrisati lokalne podatke (`Očisti lokalno`).

@@ -30,6 +30,7 @@ MOJE_RUTE_API_TOKEN="jaki-nasumicni-token" \
 ```
 
 Predlošci za Linux produkciju nalaze se u mapi `deploy/`:
+
 * `deploy/garmin-map-api.service` — `api_server.py` na `127.0.0.1:8089`
 * `deploy/garmin-map-sync.service` i `deploy/garmin-map-sync.timer` — periodički inkrementalni sync
 * `deploy/nginx_rute.conf` i `deploy/Caddyfile.example` — HTTPS reverse proxy konfiguracija.
