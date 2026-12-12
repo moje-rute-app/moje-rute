@@ -1947,13 +1947,13 @@
       const cacheKey = normSearchStr(q);
       let geo = placeGeoCache.get(cacheKey);
       if (!geo) {
-        showSyncToast(`Tražim mjesto "${esc(q)}"…`);
+        showSyncToast(`Tražim mjesto "${q}"…`);
         try {
           const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=hr&q=${encodeURIComponent(q)}`);
           if (!r.ok) throw new Error("HTTP " + r.status);
           const arr = await r.json();
           if (!Array.isArray(arr) || !arr.length) {
-            showSyncToast(`Mjesto "${esc(q)}" nije pronađeno na karti.`, "err");
+            showSyncToast(`Mjesto "${q}" nije pronađeno na karti.`, "err");
             return;
           }
           const top = arr[0];
@@ -1961,7 +1961,7 @@
           geo = { query: q, name: shortName, lat: parseFloat(top.lat), lng: parseFloat(top.lon), radiusKm: 10 };
           cacheSetBounded(placeGeoCache, cacheKey, geo, 50);
         } catch (err) {
-          showSyncToast(`Greška traženja mjesta: ${esc(err.message)}`, "err");
+          showSyncToast(`Greška traženja mjesta: ${err.message}`, "err");
           return;
         }
       }
@@ -1983,7 +1983,7 @@
         map.setView([geo.lat, geo.lng], 12);
       }
       renderHomeView();
-      showSyncToast(`Prikazano ${filteredTracks.length} ruta unutar ${geo.radiusKm} km od "${esc(geo.name)}".`, "ok");
+      showSyncToast(`Prikazano ${filteredTracks.length} ruta unutar ${geo.radiusKm} km od "${geo.name}".`, "ok");
     }
 
     function applyFilters(doFit = false) {
@@ -5391,15 +5391,23 @@
     };
 
     let syncToastTimer = null;
-    function showSyncToast(html, variant = "", durationMs = 4500) {
+    function _setSyncToastState(variant = "", durationMs = 4500) {
       const el = document.getElementById("syncToast");
-      if (!el) return;
+      if (!el) return null;
       clearTimeout(syncToastTimer);
       el.className = variant ? `show ${variant}` : "show";
-      el.innerHTML = html;
       if (durationMs > 0) {
         syncToastTimer = setTimeout(() => { el.className = ""; }, durationMs);
       }
+      return el;
+    }
+    function showSyncToast(text, variant = "", durationMs = 4500) {
+      const el = _setSyncToastState(variant, durationMs);
+      if (el) el.textContent = String(text ?? "");
+    }
+    function showSyncToastHtml(html, variant = "", durationMs = 4500) {
+      const el = _setSyncToastState(variant, durationMs);
+      if (el) el.innerHTML = html;
     }
 
     document.getElementById("syncLatestBtn").onclick = async () => {
@@ -5407,11 +5415,16 @@
       const oldHtml = btn.innerHTML;
       btn.disabled = true;
       btn.innerHTML = `${ic("loader", "spin")} <span class="hide-sm">Sync…</span>`;
-      showSyncToast(`${ic("loader", "spin")} Provjeravam Garmin Connect…`, "", 0);
+      showSyncToastHtml(`${ic("loader", "spin")} Provjeravam Garmin Connect…`, "", 0);
       try {
         const resp = await apiFetch("/api/sync-latest", { method: "POST" });
         const res = await resp.json();
         if (!resp.ok || !res.ok) throw new Error(res.error || `HTTP ${resp.status}`);
+        if (res.garmin === "not_connected") {
+          await reloadDataScript(null);
+          showSyncToast(res.message || "Garmin nije povezan, pokreni --login", "err", 6000);
+          return;
+        }
         const sum = res.summary || {};
         const addedCnt = Number(sum.added_count || 0);
         const newest = (Array.isArray(sum.added) && sum.added[0]) || sum.latest || null;
@@ -5420,13 +5433,13 @@
           const msg = addedCnt === 1 && newest
             ? `${ic("check")} Dodano: <b>${esc(newest.n)}</b> (${Number(newest.km || 0).toFixed(1)} km)`
             : `${ic("check")} Dodano ${addedCnt} novih aktivnosti${newest ? ` · zadnja: <b>${esc(newest.n)}</b>` : ""}`;
-          showSyncToast(msg, "ok", 5500);
+          showSyncToastHtml(msg, "ok", 5500);
         } else {
           const tail = sum.latest ? ` (zadnja: ${esc(sum.latest.d)} · ${esc(sum.latest.n)})` : "";
-          showSyncToast(`${ic("check")} Nema novih aktivnosti${tail}`, "", 4000);
+          showSyncToastHtml(`${ic("check")} Nema novih aktivnosti${tail}`, "", 4000);
         }
       } catch (err) {
-        showSyncToast(`${ic("alert")} Sync nije uspio: ${esc(err.message)}`, "err", 6000);
+        showSyncToastHtml(`${ic("alert")} Sync nije uspio: ${esc(err.message)}`, "err", 6000);
       } finally {
         btn.innerHTML = oldHtml;
         btn.disabled = false;
@@ -5442,6 +5455,12 @@
         const resp = await apiFetch("/api/sync-garmin", { method: "POST" });
         const res = await resp.json();
         if (!resp.ok || !res.ok) throw new Error(res.error || `HTTP ${resp.status}`);
+        if (res.garmin === "not_connected") {
+          await reloadDataScript(null);
+          showSyncToast(res.message || "Garmin nije povezan, pokreni --login", "err", 6000);
+          btn.innerHTML = oldHtml;
+          return;
+        }
         await reloadDataScript(null);
         btn.innerHTML = `${ic("check")} (${res.summary.planned_count} pl.)`;
         setTimeout(() => { btn.innerHTML = oldHtml; }, 2500);

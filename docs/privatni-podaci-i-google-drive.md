@@ -40,7 +40,7 @@ Kada aplikaciju koristiš u **Demo / GitHub Pages načinu**:
 ## 3. Koje se vanjske usluge pozivaju iz preglednika
 
 * **CDN biblioteke (`unpkg.com`):** Leaflet, MapLibre GL JS i Three.js učitavaju se s `unpkg.com` uz strogi `sha384` Subresource Integrity (SRI) i suženi CSP.
-* **Cloudflare Web Analytics (samo na javnom GitHub Pages portalu):** agregirani broj posjeta stranicama bez kolačića i bez osobnih ili GPS podataka. Self-hosted instalacije ne pozivaju Cloudflare.
+* **Cloudflare Web Analytics (isključivo landing i dokumentacija na GitHub Pagesu):** agregirani broj posjeta stranicama bez kolačića i bez osobnih ili GPS podataka. Beacon se **nikada** ne učitava unutar `/demo/` aplikacije niti na self-hosted instalacijama.
 * **Kartografske pločice i javni slojevi:** zadana podloga je **Google Karta**, a dostupni su još Esri, OpenTopoMap, CyclOSM, Waymarked Trails i OpenStreetMap javni GPS tragovi; primaju isključivo HTTP zahtjeve za pločice vidljivog dijela karte.
 * **Geolokacija preglednika (`navigator.geolocation`):** pri otvaranju (ako preglednik dopusti) i pri navigaciji koristi se za centriranje karte i izračun udaljenosti; podaci nikad ne napuštaju tvoj uređaj.
 * **Visinski podaci (3D Kocka / Flyover):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).
@@ -50,5 +50,15 @@ Kada aplikaciju koristiš u **Demo / GitHub Pages načinu**:
 
 * **Povijesno vrijeme (Open-Meteo):** `sync_garmin_map.py` šalje geografsku **sredinu rute** zaokruženu na 2 decimale (`~1.1 km`) i datum; može se potpuno isključiti zastavicom `--no-weather` ili varijablom `MOJE_RUTE_DISABLE_WEATHER=1`.
 * **OSRM spajanje GPS prekida:** za MTB vožnje s prekidima > 350 m koristi se javni OSRM (`router.project-osrm.org`, zadano uključen); može se preusmjeriti na vlastiti poslužitelj (`MOJE_RUTE_OSRM_URL`) ili potpuno isključiti (`--no-osrm` / `MOJE_RUTE_DISABLE_OSRM=1`).
-* **Privacy zone:** u `routes_config.json` možeš definirati `privacy_zones` (koordinate i radijus u metrima) koje automatski režu početak i kraj aktivnosti oko kućne adrese prije generiranja `tracks_data.js`.
+* **Privacy zone (`privacy_zones`):** u `routes_config.json` možeš definirati kružne zone privatnosti (`lat`, `lon`, `radius_m`) koje automatski režu početak i kraj **i odrađenih aktivnosti i planiranih ruta (`planned_gpx/` i Garmin `courses`)** prije zapisa u `tracks_data.js`, dok sirove GPX datoteke ostaju netaknute:
+
+```json
+{
+  "privacy_zones": [
+    { "name": "Kuća", "lat": 45.8150, "lon": 15.9819, "radius_m": 400 }
+  ]
+}
+```
+
+* **Izolacija korisnika (Demo vs Self-Hosted):** u Demo načinu svaki korisnik u svom pregledniku (`IndexedDB`) i svom Google Drive `appDataFolder`-u vidi **isključivo svoje rute**. Nasuprot tome, Self-Hosted instalacija nema višekorisničku izolaciju baze — svi prijavljeni korisnici na istoj instanci dijele zajednički `tracks_data.js`.
 * **Dijeljeni origin na GitHub Pagesu:** ako samostalno hostaš na `<org>.github.io`, zapamti da svi Pages projekti iste organizacije dijele `IndexedDB`/`localStorage` — za produkcijsko samohostanje koristi vlastitu domenu ili jedan Pages repo po organizaciji.

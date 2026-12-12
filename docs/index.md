@@ -4,11 +4,15 @@
 
 ## Tri načina rada
 
-| Način rada | Server potreban? | Pohrana podataka | Za koga je? |
+| Način rada | Server potreban? | Pohrana i vidljivost podataka | Za koga je? |
 | :--- | :---: | :--- | :--- |
-| **Demo & Preglednik** | Ne | `IndexedDB` (`moje_rute_local_db`) | Svakoga — radi odmah na GitHub Pages ili lokalno |
-| **Osobni Cloud** | Ne | `IndexedDB` + Google Drive `appDataFolder` | Korisnike na više uređaja bez vlastitog servera |
-| **Self-Hosted** | Da | Vlastiti Python API + Garmin Connect Sync | Korisnike s vlastitim Linux poslužiteljem / Dockerom |
+| **Demo & Preglednik** | Ne | `IndexedDB` (`moje_rute_local_db`) — **odvojeno po korisniku/pregledniku** | Svakoga — radi odmah na GitHub Pages ili lokalno |
+| **Osobni Cloud** | Ne | `IndexedDB` + Google Drive `appDataFolder` — **odvojeno po Google računu** | Korisnike na više uređaja bez vlastitog servera |
+| **Self-Hosted** | Da | Vlastiti Python API + `tracks_data.js` — **jedna zajednička baza po instanci** | Korisnike s vlastitim Linux poslužiteljem / Dockerom |
+
+!!! info "Tko vidi koje podatke?"
+    * **Demo & Google Drive:** svaki posjetitelj vidi ugrađene demo rute + **isključivo vlastite** lokalne rute iz svog preglednika i svog osobnog Google Drivea. Nitko drugi nema pristup tvojim rutama.
+    * **Self-Hosted (Docker / `systemd`):** aplikacija nema višekorisničku izolaciju baze — svi koji imaju pristup instanci (HTTP Basic Auth / API token) vide **istu zajedničku arhivu** u `tracks_data.js`. Za odvojene račune podigni zasebnu instancu (zasebni `data/` volumen) ili koristi osobni Google Drive sync.
 
 ## Brzi start bez servera
 

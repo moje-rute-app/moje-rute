@@ -12,7 +12,7 @@ services:
       MOJE_RUTE_API_TOKEN: ${MOJE_RUTE_API_TOKEN:?Postavi MOJE_RUTE_API_TOKEN (min. 32 znaka)}
       MOJE_RUTE_ALLOWED_HOSTS: ${MOJE_RUTE_ALLOWED_HOSTS:-localhost,127.0.0.1,127.0.0.1:8080,localhost:8080,::1,api,moje-rute-api}
       MOJE_RUTE_ROUTES_CONFIG: ${MOJE_RUTE_ROUTES_CONFIG:-/data/config/routes.local.json}
-      MOJE_RUTE_DATA_FILE_MODE: ${MOJE_RUTE_DATA_FILE_MODE:-0644}
+      MOJE_RUTE_DATA_FILE_MODE: ${MOJE_RUTE_DATA_FILE_MODE:-0640}
     volumes:
       - ./data:/data
       - ./config:/data/config:ro
@@ -31,7 +31,12 @@ services:
       - ./www:/usr/share/nginx/html:ro
       - ./data/www:/data/www:ro
       - ./deploy/nginx_docker.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./deploy/.htpasswd:/etc/nginx/.htpasswd:ro
+      - type: bind
+        source: ./deploy/.htpasswd
+        target: /etc/nginx/.htpasswd
+        read_only: true
+        bind:
+          create_host_path: false
     ports:
       - "127.0.0.1:8080:80"
     security_opt:

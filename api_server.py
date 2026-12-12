@@ -7,6 +7,7 @@ import argparse
 import base64
 import binascii
 import datetime as dt
+import hashlib
 import io
 import json
 import math
@@ -82,19 +83,21 @@ def acquire_sync_lock():
                 fcntl.flock(lf.fileno(), fcntl.LOCK_UN)
 
 
-def _atomic_write_text(path: Path, text: str, mode: int | None = None) -> None:
+def _atomic_write_text(path: Path, text: str, mode: int | None = 0o640) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_text(text, encoding="utf-8")
-    if mode is not None:
+    if mode is not None and os.name != "nt":
         os.chmod(tmp, mode)
     os.replace(tmp, path)
 
 
-def _atomic_write_bytes(path: Path, data: bytes) -> None:
+def _atomic_write_bytes(path: Path, data: bytes, mode: int | None = 0o640) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_bytes(data)
+    if mode is not None and os.name != "nt":
+        os.chmod(tmp, mode)
     os.replace(tmp, path)
 
 
@@ -941,19 +944,36 @@ class ApiHandler(BaseHTTPRequestHandler):
                         print(f"[api] Garmin upload greška: {exc}", file=sys.stderr, flush=True)
                         garmin_err = "Sinkronizacija s Garmin Connectom nije uspjela"
 
+            created_gpx: Path | None = None
+            meta_file = PLANNED_DIR / "meta.json"
+            prev_meta_bytes: bytes | None = None
+            had_meta_file = False
             if not garmin_cid:
                 PLANNED_DIR.mkdir(parents=True, exist_ok=True)
                 base_stem = safe_stem(route_name)
-                stem = base_stem
-                suffix = 2
-                while (PLANNED_DIR / f"{stem}.gpx").exists():
-                    stem = f"{base_stem}_{suffix}"
-                    suffix += 1
-                _atomic_write_bytes(PLANNED_DIR / f"{stem}.gpx", gpx_bytes)
-                meta_file = PLANNED_DIR / "meta.json"
-                meta = json.loads(meta_file.read_text(encoding="utf-8")) if meta_file.exists() else {}
-                meta[stem] = {"n": route_name, "src": "Upload / Planirano"}
-                _atomic_write_text(meta_file, json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
+                target_digest = hashlib.sha256(gpx_bytes).digest()
+                reused_stem = None
+                candidates = [PLANNED_DIR / f"{base_stem}.gpx", *sorted(PLANNED_DIR.glob(f"{base_stem}_*.gpx"))]
+                for cand in candidates:
+                    if cand.is_file() and hashlib.sha256(cand.read_bytes()).digest() == target_digest:
+                        reused_stem = cand.stem
+                        break
+                if reused_stem:
+                    stem = reused_stem
+                else:
+                    stem = base_stem
+                    suffix = 2
+                    while (PLANNED_DIR / f"{stem}.gpx").exists():
+                        stem = f"{base_stem}_{suffix}"
+                        suffix += 1
+                    had_meta_file = meta_file.exists()
+                    if had_meta_file:
+                        prev_meta_bytes = meta_file.read_bytes()
+                    created_gpx = PLANNED_DIR / f"{stem}.gpx"
+                    _atomic_write_bytes(created_gpx, gpx_bytes)
+                    meta = json.loads(prev_meta_bytes.decode("utf-8")) if prev_meta_bytes is not None else {}
+                    meta[stem] = {"n": route_name, "src": "Upload / Planirano"}
+                    _atomic_write_text(meta_file, json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
                 new_id = f"plan_{stem}"
             else:
                 new_id = f"course_{garmin_cid}"
@@ -961,8 +981,14 @@ class ApiHandler(BaseHTTPRequestHandler):
             try:
                 summary = run_sync_script(planned_only=True)
             except Exception as exc:
+                if created_gpx is not None:
+                    created_gpx.unlink(missing_ok=True)
+                    if prev_meta_bytes is not None:
+                        _atomic_write_bytes(meta_file, prev_meta_bytes)
+                    elif not had_meta_file:
+                        meta_file.unlink(missing_ok=True)
                 print(f"[api] Sync nakon uploada greška: {exc}", file=sys.stderr, flush=True)
-                self._send_json(500, {"ok": False, "error": "Spremljeno, ali regeneracija karte nije uspjela"})
+                self._send_json(500, {"ok": False, "error": "Regeneracija karte nije uspjela; prijenos je poništen"})
                 return
 
         self._send_json(200, {
@@ -977,7 +1003,25 @@ class ApiHandler(BaseHTTPRequestHandler):
             "summary": summary,
         })
 
+    def _sync_without_garmin(self) -> None:
+        summary: dict[str, Any] = {"total": 0, "planned_count": 0}
+        with acquire_sync_lock():
+            if PLANNED_DIR.exists() and any(PLANNED_DIR.glob("*.gpx")):
+                try:
+                    summary = run_sync_script(planned_only=True)
+                except Exception as exc:
+                    print(f"[api] Lokalni sync bez Garmina greška: {exc}", file=sys.stderr, flush=True)
+        self._send_json(200, {
+            "ok": True,
+            "garmin": "not_connected",
+            "message": "Garmin nije povezan, pokreni --login",
+            "summary": summary,
+        })
+
     def _handle_sync(self) -> None:
+        if not has_garmin_tokenstore():
+            self._sync_without_garmin()
+            return
         with acquire_sync_lock():
             try:
                 summary = run_sync_script(incremental=True)
@@ -988,6 +1032,9 @@ class ApiHandler(BaseHTTPRequestHandler):
         self._send_json(200, {"ok": True, "summary": summary})
 
     def _handle_sync_latest(self) -> None:
+        if not has_garmin_tokenstore():
+            self._sync_without_garmin()
+            return
         with acquire_sync_lock():
             try:
                 summary = run_sync_script(latest=True)
@@ -1303,8 +1350,31 @@ class HardenedHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = True
 
 
+def check_writable_dirs(base_dir: Path) -> tuple[bool, str]:
+    """Provjeri prava pisanja za baznu mapu, www/ i planned_gpx/ pri pokretanju."""
+    uid = os.getuid() if hasattr(os, "getuid") else "?"
+    targets = [base_dir, base_dir / "www", base_dir / "planned_gpx"]
+    for d in targets:
+        try:
+            d.mkdir(parents=True, exist_ok=True)
+            if hasattr(os, "geteuid") and not os.access(d, os.W_OK | os.X_OK):
+                raise PermissionError(f"Nema W_OK/X_OK za {d}")
+            probe = d / f".write_probe.{os.getpid()}.{threading.get_ident()}"
+            probe.write_text("ok", encoding="utf-8")
+            probe.unlink(missing_ok=True)
+        except OSError as exc:
+            return False, (
+                f"Nema prava pisanja u {d} (uid={uid}: {exc}). "
+                f"Za Docker pokreni: mkdir -p data/www && sudo chown -R 10001:10001 data && "
+                f"sudo chown 10001:101 data/www && sudo chmod 751 data && sudo chmod 2750 data/www"
+            )
+    return True, ""
+
+
 def main() -> int:
     global INSECURE_NO_AUTH, BIND_HOST
+    if hasattr(os, "umask"):
+        os.umask(0o027)
     parser = argparse.ArgumentParser(description="Moje Rute API poslužitelj")
     parser.add_argument("--host", default=os.environ.get("MOJE_RUTE_API_HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.environ.get("MOJE_RUTE_API_PORT", "8089")))
@@ -1319,18 +1389,9 @@ def main() -> int:
     if not ok_tok:
         print(f"[api] GREŠKA: {err_msg}", file=sys.stderr, flush=True)
         return 2
-    try:
-        BASE_DIR.mkdir(parents=True, exist_ok=True)
-        probe = BASE_DIR / f".write_probe.{os.getpid()}"
-        probe.write_text("ok", encoding="utf-8")
-        probe.unlink(missing_ok=True)
-    except PermissionError:
-        print(
-            f"[api] GREŠKA: Nema prava pisanja u {BASE_DIR} (uid={os.getuid() if hasattr(os, 'getuid') else '?'}). "
-            f"Pokreni: mkdir -p data && sudo chown -R 10001:10001 data",
-            file=sys.stderr,
-            flush=True,
-        )
+    ok_wr, wr_msg = check_writable_dirs(BASE_DIR)
+    if not ok_wr:
+        print(f"[api] GREŠKA: {wr_msg}", file=sys.stderr, flush=True)
         return 2
     if INSECURE_NO_AUTH:
         print("[api] UPOZORENJE: pokrenuto uz --insecure-no-auth (API autentifikacija iskljucena).", file=sys.stderr, flush=True)

@@ -46,18 +46,29 @@ jobs:
           python3 - <<'PY'
           import os, pathlib, re
           tok = os.environ.get("CF_WEB_ANALYTICS_TOKEN", "").strip()
+          targets = [pathlib.Path("_pages/index.html"), *pathlib.Path("_pages/docs").rglob("*.html")]
           if tok:
               assert re.fullmatch(r"[A-Za-z0-9_-]{16,128}", tok), "Neispravan CF_WEB_ANALYTICS_TOKEN format"
               tag = f'<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon=\'{{"token": "{tok}"}}\'></script>'
-              for p in pathlib.Path("_pages").rglob("*.html"):
+              for p in targets:
+                  if not p.exists():
+                      continue
                   txt = p.read_text(encoding="utf-8")
                   if "static.cloudflareinsights.com/beacon.min.js" not in txt and "</body>" in txt:
                       idx = txt.rfind("</body>")
                       p.write_text(txt[:idx] + tag + "\n" + txt[idx:], encoding="utf-8")
-              print("Cloudflare Web Analytics beacon injected.")
+              print("Cloudflare Web Analytics beacon injected on landing and docs only.")
           else:
               print("CF_WEB_ANALYTICS_TOKEN not set; skipping analytics beacon.")
           PY
+
+      - name: Provjeri da /demo/ ne sadrži Cloudflare beacon
+        run: |
+          if grep -ri "cloudflareinsights" _pages/demo/; then
+            echo "GREŠKA: _pages/demo/ ne smije sadržavati cloudflareinsights!" >&2
+            exit 1
+          fi
+          echo "OK: _pages/demo/ bez cloudflareinsights."
 
       - name: Setup Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
