@@ -17,10 +17,18 @@
     }
     let HAD_LIVE = false;
     try { HAD_LIVE = localStorage.getItem("moje_rute_has_live") === "1"; } catch (_) {}
-    const WANT_DEMO = new URLSearchParams(location.search).get("demo") === "1";
+    const _urlParams = new URLSearchParams(location.search);
+    const WANT_DEMO = _urlParams.get("demo") === "1";
+    const WANT_APP_PARAM = _urlParams.get("app") === "1";
+    if (WANT_APP_PARAM) {
+      try { localStorage.setItem("moje_rute_mode", "app"); } catch (_) {}
+    }
+    let _savedMode = "";
+    try { _savedMode = localStorage.getItem("moje_rute_mode") || ""; } catch (_) {}
+    const WANT_APP = !WANT_DEMO && (WANT_APP_PARAM || _savedMode === "app");
     let HIDE_DEMO = false;
     try { HIDE_DEMO = localStorage.getItem("moje_rute_hide_demo") === "1"; } catch (_) {}
-    const IS_DEMO_MODE = WANT_DEMO || (!HAS_LIVE && !HAD_LIVE && !!window.GARMIN_MAP_DEMO_DATA);
+    const IS_DEMO_MODE = WANT_DEMO || (!WANT_APP && !HAS_LIVE && !HAD_LIVE && !!window.GARMIN_MAP_DEMO_DATA);
     const IS_OFFLINE_MISSING = !HAS_LIVE && HAD_LIVE && !WANT_DEMO;
     let BASE_DATA = (IS_DEMO_MODE && window.GARMIN_MAP_DEMO_DATA)
       ? window.GARMIN_MAP_DEMO_DATA
@@ -36,7 +44,7 @@
       const dbl = document.getElementById("demoBannerTxt");
       const dbr = document.getElementById("demoReloadBtn");
       const dbc = document.getElementById("demoCloseBtn");
-      const showDemo = (WANT_DEMO || !HAS_LIVE) && ((IS_DEMO_MODE && (!HIDE_DEMO || LOCAL_ROUTES.length === 0)) || IS_OFFLINE_MISSING);
+      const showDemo = !WANT_APP && (WANT_DEMO || !HAS_LIVE) && ((IS_DEMO_MODE && (!HIDE_DEMO || LOCAL_ROUTES.length === 0)) || IS_OFFLINE_MISSING);
       if (!db) return;
       if (!showDemo) { db.style.display = "none"; return; }
       if (dbl) {
@@ -3661,8 +3669,20 @@
       const totalEle = TRACKS.reduce((s, t) => s + (t.ele || 0), 0);
       const totalHrs = TRACKS.reduce((s, t) => s + (t.dur || 0), 0) / 3600;
 
-      document.getElementById("statsSub").textContent =
-        `Razdoblje ${DATA.summary.min_date || ""} – ${DATA.summary.max_date || ""} · Ukupno ${TRACKS.length} GPS aktivnosti`;
+      document.getElementById("statsSub").textContent = TRACKS.length
+        ? `Razdoblje ${DATA.summary.min_date || ""} – ${DATA.summary.max_date || ""} · Ukupno ${TRACKS.length} GPS aktivnosti`
+        : "Nema učitanih ruta";
+
+      if (!TRACKS.length) {
+        body.innerHTML = `<div class="e-card" style="padding:26px;text-align:center;color:var(--muted);font-size:13.5px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <strong style="color:var(--text);font-size:15px;">Još nemaš ruta za statistiku</strong>
+          <span>Učitaj svoje GPX, FIT, TCX ili ZIP datoteke u Pregledu kako bi se prikazali grafikoni, rekordi i trening opterećenje.</span>
+          <button type="button" id="statsEmptyUploadBtn" class="pill-btn brand">Učitaj GPX / FIT / TCX / ZIP</button>
+        </div>`;
+        const sb = document.getElementById("statsEmptyUploadBtn");
+        if (sb) sb.onclick = () => openUploadModal();
+        return;
+      }
 
       if (activeTab === "ytd") activeTab = "records";
       if (activeTab === "summary") {
@@ -7440,10 +7460,12 @@
         badge.textContent = `IndexedDB (${localCnt})`;
         meta.textContent = `Koristiš lokalne podatke spremljene privatno u pregledniku (${TRACKS.length} aktivnosti, ${PLANNED.length} planiranih).${tokenNote}`;
       } else {
-        badge.textContent = serverApiAvailable ? "Server spreman" : "Demo način";
+        badge.textContent = serverApiAvailable ? "Server spreman" : (IS_DEMO_MODE ? "Demo način" : "Spreman za rute");
         meta.textContent = serverApiAvailable
           ? `Backend poslužitelj je aktivan.${tokenNote} Učitaj rute na poslužitelj ili u svoj preglednik.`
-          : "Prikazane su demo rute. Učitaj vlastite GPX, FIT, TCX, KML ili Garmin/Strava ZIP datoteke u svoj preglednik (bez servera).";
+          : (IS_DEMO_MODE
+              ? "Prikazane su demo rute. Učitaj vlastite GPX, FIT, TCX, KML ili Garmin/Strava ZIP datoteke u svoj preglednik (bez servera)."
+              : "Učitaj vlastite GPX, FIT, TCX, KML ili Garmin/Strava ZIP datoteke u svoj preglednik ili se prijavi s Googleom.");
       }
       syncBtn.style.display = serverApiAvailable ? "inline-flex" : "none";
       const sgBtn = document.getElementById("syncGarminBtn");
@@ -7754,6 +7776,20 @@
       homeFeedPage = Math.min(Math.max(1, homeFeedPage), totalPages);
       const slice = pool.slice((homeFeedPage - 1) * HOME_FEED_PER_PAGE, homeFeedPage * HOME_FEED_PER_PAGE);
       if (!slice.length) {
+        if (TRACKS.length === 0 && PLANNED.length === 0 && !rawQ && !dFrom && !dTo && !activePlaceFilter) {
+          listEl.innerHTML = `<div class="e-card" style="padding:24px;text-align:center;color:var(--muted);font-size:13.5px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+            <strong style="color:var(--text);font-size:15px;">Još nemaš ruta — Učitaj GPX / FIT / TCX / ZIP</strong>
+            <span>Dodaj svoje rute s Garmin Connecta, Strave, Komoota ili uređaja izravno u preglednik.</span>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+              <button type="button" id="emptyUploadBtn" class="pill-btn brand">Učitaj GPX / FIT / TCX / ZIP</button>
+              <a class="pill-btn" href="../docs/korisnicki-vodic/" target="_blank" rel="noopener">Kako izvesti GPX/FIT?</a>
+            </div>
+          </div>`;
+          const eub = document.getElementById("emptyUploadBtn");
+          if (eub) eub.onclick = () => openUploadModal();
+          moreWrap.innerHTML = "";
+          return;
+        }
         const placeSuggest = (rawQ && !activePlaceFilter)
           ? `<div style="margin-top:10px;"><button type="button" id="emptyPlaceSearchBtn" class="pill-btn active">${ic("locate")} Traži rute u blizini mjesta "${esc(rawQ)}" (10 km)</button></div>`
           : "";
@@ -8507,9 +8543,12 @@
         if (ob && ob.open) ob.close();
       }
       function maybeShowOnboarding() {
-        if (!embeddedClientId() || isSignedIn()) return;
-        if (HAS_LIVE && !WANT_DEMO) return;
-        try { if (localStorage.getItem(ONBOARD_KEY)) return; } catch (_) { return; }
+        if (!embeddedClientId() || isSignedIn() || owner.get()) return;
+        if (HAS_LIVE && !WANT_DEMO && !WANT_APP) return;
+        try { if (!WANT_APP && localStorage.getItem(ONBOARD_KEY)) return; } catch (_) { return; }
+        if (WANT_APP) {
+          try { if (localStorage.getItem(ONBOARD_KEY)) return; } catch (_) { return; }
+        }
         const ob = document.getElementById("cloudOnboarding");
         if (!ob || typeof ob.showModal !== "function") return;
         document.getElementById("cloudOnboardSignInBtn").onclick = () => signIn().catch(e => showSyncToast(e.message, "err"));
@@ -8533,17 +8572,19 @@
         const signed = isSignedIn();
         const reauth = !!(session && session.needsReauth());
         if (cid && !gisReady()) loadGsi().catch(() => {});
+        const hasBoundOwner = Boolean(owner.get());
         let status = "Samo na ovom uređaju";
         if (syncing) status = "Sinkroniziram…";
         else if (reauth) status = "Prijavi se ponovno";
         else if (signed) status = lastSyncAt ? `Sinkronizirano ${agoText(lastSyncAt)}` : "Prijavljen";
+        else if (hasBoundOwner) status = "Nastavi s Google Driveom — Prijavi se";
         else if (!cid) status = "Prijava nije postavljena";
         if (st) st.textContent = status;
         if (who) {
           who.textContent = signed && account.displayName ? account.displayName : "";
           who.style.display = signed && account.displayName ? "block" : "none";
         }
-        if (inLbl) inLbl.textContent = reauth ? "Prijavi se ponovno" : "Prijavi se s Googleom";
+        if (inLbl) inLbl.textContent = reauth ? "Prijavi se ponovno" : (hasBoundOwner ? "Prijavi se" : "Prijavi se s Googleom");
         if (inBtn) inBtn.style.display = signed ? "none" : "inline-flex";
         if (actRow) actRow.style.display = signed ? "flex" : "none";
         if (cfgToggle) cfgToggle.style.display = (embeddedClientId() || signed) ? "none" : "block";

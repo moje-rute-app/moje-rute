@@ -1149,3 +1149,68 @@ test("A4: bez poslužitelja openUploadModal('server_planned') bira idb_planned i
   assert.equal(garminRow.style.display, "none");
   assert.ok(script.includes('getElementById("syncGarminBtn")'), "renderHomeSourceCard mora sakriti syncGarminBtn");
 });
+
+test("B1: ?app=1 gasi demo mode i pamti moje_rute_mode, a ?demo=1 zadržava demo", () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("WANT_APP"), "Nedostaje WANT_APP u app.js");
+  assert.ok(script.includes("moje_rute_mode"), "Nedostaje moje_rute_mode u app.js");
+
+  const i0 = script.indexOf("const LIVE_DATA = window.GARMIN_MAP_DATA;");
+  const i1 = script.indexOf("function syncDemoBanner()", i0);
+  assert.ok(i0 !== -1 && i1 !== -1);
+  const block = script.slice(i0, i1);
+
+  const runMode = (search, initialMode = null) => {
+    const ls = new Map();
+    if (initialMode) ls.set("moje_rute_mode", initialMode);
+    const ctx = {
+      window: {
+        GARMIN_MAP_DATA: null,
+        GARMIN_MAP_DEMO_DATA: { summary: {}, gear: [], tracks: [{ id: "demo_1" }], planned: [] },
+      },
+      location: { search },
+      URLSearchParams,
+      localStorage: {
+        getItem: (k) => (ls.has(k) ? ls.get(k) : null),
+        setItem: (k, v) => ls.set(k, String(v)),
+      },
+    };
+    vm.createContext(ctx);
+    vm.runInContext(`${block}\nthis.__res = { IS_DEMO_MODE, WANT_APP, WANT_DEMO, baseLen: (BASE_DATA.tracks || []).length, mode: localStorage.getItem("moje_rute_mode") };`, ctx);
+    return ctx.__res;
+  };
+
+  const rApp = runMode("?app=1");
+  assert.equal(rApp.IS_DEMO_MODE, false);
+  assert.equal(rApp.baseLen, 0);
+  assert.equal(rApp.mode, "app");
+
+  const rRemembered = runMode("", "app");
+  assert.equal(rRemembered.IS_DEMO_MODE, false);
+  assert.equal(rRemembered.baseLen, 0);
+
+  const rDemo = runMode("?demo=1", "app");
+  assert.equal(rDemo.IS_DEMO_MODE, true);
+  assert.equal(rDemo.baseLen, 1);
+  assert.equal(rDemo.mode, "app");
+
+  const rBoth = runMode("?app=1&demo=1");
+  assert.equal(rBoth.IS_DEMO_MODE, true);
+});
+
+test("B1/B2: prazno stanje bez NaN/Infinity, manifest start_url ./?app=1 i landing linkovi", () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("Još nemaš ruta"), "Nedostaje prazno stanje u Pregledu");
+  assert.ok(script.includes("Nastavi s Google Driveom"), "Nedostaje one-click reauth traka");
+
+  const man = JSON.parse(fs.readFileSync(path.join(ROOT, "www", "manifest.webmanifest"), "utf8"));
+  assert.equal(man.start_url, "./?app=1");
+  assert.equal(man.id, "./");
+
+  const sitePath = path.join(ROOT, "site", "index.html");
+  if (fs.existsSync(sitePath)) {
+    const siteHtml = fs.readFileSync(sitePath, "utf8");
+    assert.ok(siteHtml.includes('href="./demo/?app=1"'), "Landing mora imati ./demo/?app=1");
+    assert.ok(siteHtml.includes('href="./demo/?demo=1"'), "Landing mora zadržati ./demo/?demo=1");
+  }
+});
