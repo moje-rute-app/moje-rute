@@ -3,6 +3,7 @@ site_description: Open-source PWA karta svih biciklističkih i planinarskih ruta
 site_url: https://moje-rute-app.github.io/moje-rute/docs/
 repo_url: https://github.com/moje-rute-app/moje-rute
 repo_name: moje-rute-app/moje-rute
+copyright: "Moje Rute · MIT · Igor Mihevc"
 
 theme:
   name: material

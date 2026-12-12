@@ -886,6 +886,30 @@ test("pages.yml: cloud-config.js se generira iz repo varijable, bez secreta i be
   assert.ok(wf.includes("_pages/demo/cloud-config.js"), "cloud-config.js ide samo uz aplikaciju");
 });
 
+test("feat/autor: aplikacija, licenca, landing i docs sadrze diskretan potpis autora", () => {
+  const html = fs.readFileSync(path.join(ROOT, "www", "index.html"), "utf8");
+  assert.ok(html.includes('<p class="home-about">'), "Nedostaje .home-about u www/index.html");
+  assert.ok(html.includes('href="https://github.com/moje-rute-app/moje-rute"'), "Nedostaje link na repo u .home-about");
+  assert.ok(html.includes('href="https://www.linkedin.com/in/igor-m-233625a/"'), "Nedostaje LinkedIn link u .home-about");
+  assert.ok(html.includes("Igor Mihevc"), "Nedostaje ime autora");
+
+  const lic = fs.readFileSync(path.join(ROOT, "LICENSE"), "utf8");
+  assert.ok(lic.includes("Copyright (c) 2026 Igor Mihevc and Moje Rute contributors"), "LICENSE mora imati azurirani copyright");
+
+  const sitePath = path.join(ROOT, "site", "index.html");
+  if (fs.existsSync(sitePath)) {
+    const siteHtml = fs.readFileSync(sitePath, "utf8");
+    const ghLinks = siteHtml.match(/https:\/\/github\.com\/[^\s"'<>)]+/g) || [];
+    assert.ok(ghLinks.every((u) => u.startsWith("https://github.com/moje-rute-app/moje-rute")), "Landing ne smije sadrzavati privatni GitHub profil");
+    assert.ok(siteHtml.includes('href="https://www.linkedin.com/in/igor-m-233625a/"'), "Landing footer mora imati LinkedIn link autora");
+  }
+  const mkPath = path.join(ROOT, "mkdocs.yml");
+  if (fs.existsSync(mkPath)) {
+    const mk = fs.readFileSync(mkPath, "utf8");
+    assert.ok(mk.includes('copyright: "Moje Rute · MIT · Igor Mihevc"'), "mkdocs.yml mora imati copyright");
+  }
+});
+
 test("feat/sakrij-demo: uvoz rute automatski skriva demo ture uz toast Vrati, ?demo=1 zadrzava demo", () => {
   const { html, script } = extractInlineAppScript();
   assert.ok(html.includes("Ukloni demo ture"), "index.html mora imati tekst gumba 'Ukloni demo ture'");
