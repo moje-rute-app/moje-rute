@@ -1,4 +1,4 @@
-const CACHE_NAME = "moje-rute-v68-7a68f916";
+const CACHE_NAME = "moje-rute-v68-dec56ddc";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
 const MAX_TILE_CACHE_ENTRIES = 1200;
@@ -50,19 +50,20 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    Promise.all([
-      caches.keys().then((keys) =>
-        Promise.all(
-          keys
-            .filter((k) => k !== CACHE_NAME && k !== DATA_CACHE && k !== TILE_CACHE)
-            .map((k) => caches.delete(k))
-        )
-      ),
-      caches.open(TILE_CACHE).then((cache) => pruneCache(cache, MAX_TILE_CACHE_ENTRIES)),
-      caches.open(CACHE_NAME).then((cache) => pruneCache(cache, MAX_APP_CACHE_ENTRIES))
-    ]).then(() => self.clients.claim()).then(async () => {
-      const cls = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      for (const c of cls) c.postMessage({ type: "SW_UPDATED", cache: CACHE_NAME });
+    caches.keys().then((keys) => {
+      const oldAppKeys = keys.filter((k) => k !== CACHE_NAME && k !== DATA_CACHE && k !== TILE_CACHE);
+      const removedOldAppCache = oldAppKeys.length > 0;
+      return Promise.all([
+        Promise.all(oldAppKeys.map((k) => caches.delete(k))),
+        caches.open(TILE_CACHE).then((cache) => pruneCache(cache, MAX_TILE_CACHE_ENTRIES)),
+        caches.open(CACHE_NAME).then((cache) => pruneCache(cache, MAX_APP_CACHE_ENTRIES))
+      ])
+        .then(() => self.clients.claim())
+        .then(async () => {
+          if (!removedOldAppCache) return;
+          const cls = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+          for (const c of cls) c.postMessage({ type: "SW_UPDATED", cache: CACHE_NAME });
+        });
     })
   );
 });

@@ -1305,3 +1305,30 @@ test("B1/B2: prazno stanje bez NaN/Infinity, manifest start_url ./?app=1 i landi
     assert.ok(siteHtml.includes('href="./demo/?demo=1"'), "Landing mora zadržati ./demo/?demo=1");
   }
 });
+
+test("backlog: deklinacija ruta, min/max timestamp trajanje, pace bez 0 km/h, Kat samo za bike, ?app=1 bez gumba i SW cache guard", () => {
+  const { script } = extractInlineAppScript();
+  const swCode = fs.readFileSync(path.join(ROOT, "www", "sw.js"), "utf8");
+
+  assert.ok(script.includes("function fmtRuteWord("), "Nedostaje helper fmtRuteWord");
+  const fnMatch = script.match(/function fmtRuteWord\(n\)\s*\{[\s\S]*?\n\s*\}/);
+  assert.ok(fnMatch, "Ne mogu izdvojiti fmtRuteWord");
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(`${fnMatch[0]}\nthis.fmt = fmtRuteWord;`, ctx);
+  assert.equal(ctx.fmt(1), "ruta");
+  assert.equal(ctx.fmt(2), "rute");
+  assert.equal(ctx.fmt(3), "rute");
+  assert.equal(ctx.fmt(4), "rute");
+  assert.equal(ctx.fmt(5), "ruta");
+  assert.equal(ctx.fmt(11), "ruta");
+  assert.equal(ctx.fmt(22), "rute");
+
+  assert.ok(script.includes("!WANT_APP && !WANT_DEMO && !HIDE_DEMO && IS_DEMO_MODE"), "Gumb Ukloni demo ture mora biti skriven u ?app=1");
+  assert.ok(script.includes("moje_rute_sw_cache"), "SW obavijest mora pamtiti zadnji viđeni CACHE_NAME");
+  assert.ok(swCode.includes("removedOldAppCache"), "sw.js smije slati SW_UPDATED samo kad je obrisan stari cache");
+  assert.ok(!script.includes("Tempo (${t.spd} km/h)"), "Detalji ne smiju prikazivati Tempo (0 km/h) bez trajanja");
+  assert.ok(script.includes("showClimbCat"), "Kat. 1-4 oznake smiju se prikazivati samo za biciklističke rute");
+  assert.ok(script.includes("isBikeEditType"), "Checkbox Vožnja na posao smije se prikazivati samo za biciklističke rute");
+  assert.ok(script.includes("computeTracksDateRange"), "statsSub mora računati min/max datum iz TRACKS");
+});
