@@ -67,8 +67,10 @@ test("GARMIN_MAP_DEMO_DATA ima ispravne demorute i weather policy (samo MTB i hi
   vm.runInNewContext(demoCode, ctx);
   const demo = ctx.window.GARMIN_MAP_DEMO_DATA;
   assert.ok(demo && demo.demo === true);
-  assert.equal(demo.tracks.length, 10);
+  assert.equal(demo.tracks.length, 12);
   assert.equal(demo.planned.length, 2);
+  assert.ok(demo.tracks.some((t) => t.c === "bike_road"), "Demo mora imati barem 1 cestovnu rutu");
+  assert.ok(demo.tracks.some((t) => t.c === "bike_gravel"), "Demo mora imati barem 1 gravel rutu");
 
   for (const t of demo.tracks) {
     assert.ok(Array.isArray(t.sp) && t.sp.length === 80, `${t.id} treba imati sp profil za Flyover`);
@@ -1329,7 +1331,10 @@ test("backlog: deklinacija ruta, min/max timestamp trajanje, pace bez 0 km/h, Ka
   assert.equal(ctx.fmt(4), "rute");
   assert.equal(ctx.fmt(5), "ruta");
   assert.equal(ctx.fmt(11), "ruta");
+  assert.equal(ctx.fmt(12), "ruta");
+  assert.equal(ctx.fmt(21), "ruta");
   assert.equal(ctx.fmt(22), "rute");
+  assert.equal(ctx.fmt(25), "ruta");
 
   assert.ok(script.includes("!WANT_APP && !WANT_DEMO && !HIDE_DEMO && IS_DEMO_MODE"), "Gumb Ukloni demo ture mora biti skriven u ?app=1");
   assert.ok(script.includes("moje_rute_sw_cache"), "SW obavijest mora pamtiti zadnji viđeni CACHE_NAME");
@@ -1373,4 +1378,48 @@ test("PWA instalacija: beforeinstallprompt prikazuje gumb Instaliraj, klik poziv
   installBtn.style.display = "inline-flex";
   listeners.appinstalled();
   assert.equal(installBtn.style.display, "none");
+});
+
+test("fix/backlog-2: GPX tip aktivnosti, privacy zone za cijelu rutu i retroaktivno rezanje, nginx ^~ /api/", () => {
+  const { html, script } = extractInlineAppScript();
+
+  const dStart = script.indexOf("function detectUploadTypeFromXml(");
+  const dEnd = script.indexOf("let uploadTypeUserChanged =", dStart);
+  assert.ok(dStart !== -1 && dEnd > dStart, "Ne mogu izdvojiti detectUploadTypeFromXml");
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(`${script.slice(dStart, dEnd)}\nthis.detect = detectUploadTypeFromXml;`, ctx);
+  const mkDoc = (typeTxt, hasTime = true) => ({
+    querySelector: (sel) => {
+      if (sel.includes("type") || sel.includes("keywords")) return typeTxt ? { textContent: typeTxt } : null;
+      if (sel.includes("time")) return hasTime ? { textContent: "2026-10-01T10:00:00Z" } : null;
+      return null;
+    }
+  });
+  assert.equal(ctx.detect(mkDoc("cycling"), ".gpx"), "mountain_biking");
+  assert.equal(ctx.detect(mkDoc("road_biking"), ".gpx"), "road_biking");
+  assert.equal(ctx.detect(mkDoc("gravel"), ".gpx"), "gravel_cycling");
+  assert.equal(ctx.detect(mkDoc("hiking"), ".gpx"), "hiking");
+  assert.equal(ctx.detect(mkDoc("walking"), ".gpx"), "walking");
+  assert.equal(ctx.detect(mkDoc("", true), ".gpx"), null);
+  assert.equal(ctx.detect(mkDoc("", false), ".gpx"), "hiking");
+
+  const trimStart = script.indexOf("function trimPointsWithPrivacyZones(");
+  const trimEnd = script.indexOf("function computeCommuteFlag(", trimStart);
+  assert.ok(trimStart !== -1 && trimEnd > trimStart, "Ne mogu izdvojiti trimPointsWithPrivacyZones");
+  const pCtx = { Math, Array, Number };
+  vm.createContext(pCtx);
+  vm.runInContext(`${script.slice(trimStart, trimEnd)}\nthis.trim = trimPointsWithPrivacyZones;`, pCtx);
+  const inside = [[45.8000, 15.9000], [45.8005, 15.9005], [45.8010, 15.9010]];
+  const res = pCtx.trim(inside, [{ lat: 45.8005, lon: 15.9005, radius_m: 500 }]);
+  assert.equal(res.length, 0, "Ako je cijela ruta unutar privacy zone, mora vratiti prazan niz");
+
+  assert.ok(script.includes("function applyPrivacyZonesToLocalRoutes("), "Nedostaje applyPrivacyZonesToLocalRoutes");
+  assert.ok(html.includes('id="applyPrivacyLocalBtn"'), "Nedostaje gumb applyPrivacyLocalBtn");
+  assert.ok(html.includes('id="uploadDateRow"'), "Nedostaje opcionalno polje datuma za GPX bez vremena");
+
+  for (const conf of ["nginx_rute.conf", "nginx_docker.conf"]) {
+    const txt = fs.readFileSync(path.join(ROOT, "deploy", conf), "utf8");
+    assert.ok(txt.includes("location ^~ /api/"), `${conf} mora koristiti location ^~ /api/`);
+  }
 });

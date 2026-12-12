@@ -294,7 +294,7 @@
       const { c, ty } = mapSportToCat(sportRaw, km, spd, targetMode);
       const cm = c.startsWith("bike_") ? computeCommuteFlag(pts, null, null) : 0;
       const pubPts = trimPointsWithPrivacyZones(pts);
-      const poly = encodePolyline(pubPts);
+      const poly = pubPts.length >= 2 ? encodePolyline(pubPts) : "";
       const id = (c === "planned" ? "plan_idb_" : "idb_") + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
       const outRoute = {
         id,
@@ -673,7 +673,37 @@
       let e = pts.length;
       while (e > s && inZone(pts[e - 1])) e--;
       const trimmed = pts.slice(s, e);
-      return trimmed.length >= 2 ? trimmed : pts;
+      return trimmed.length >= 2 ? trimmed : [];
+    }
+
+    async function applyPrivacyZonesToLocalRoutes() {
+      const zones = getEffectiveBrowserPrivacyZones();
+      if (!zones.length) {
+        showSyncToast("Nema definiranih privacy zona ni mjesta vožnje na posao.", "err");
+        return 0;
+      }
+      const all = await MojeRuteDB.getAll();
+      const changed = [];
+      const nowIso = new Date().toISOString();
+      for (const r of all) {
+        if (!r || !r.p) continue;
+        const pts = decodePolyline(r.p);
+        if (!pts.length) continue;
+        const trimmed = trimPointsWithPrivacyZones(pts, zones);
+        const newPoly = trimmed.length >= 2 ? encodePolyline(trimmed) : "";
+        if (newPoly !== r.p) {
+          changed.push({ ...r, p: newPoly, updated_at: nowIso });
+        }
+      }
+      if (!changed.length) {
+        showSyncToast("Sve lokalne rute već su usklađene s privacy zonama.", "ok");
+        return 0;
+      }
+      await MojeRuteDB.putMany(changed);
+      await refreshFromLocalDb(null);
+      await syncCloudIfSignedIn();
+      showSyncToast(`Privacy zone primijenjene na ${changed.length} ${fmtRuteWord(changed.length)}.`, "ok");
+      return changed.length;
     }
 
     function computeCommuteFlag(pts, places = null, manualCm = null) {
@@ -2183,7 +2213,7 @@
         map.setView([geo.lat, geo.lng], 12);
       }
       renderHomeView();
-      showSyncToast(`Prikazano ${filteredTracks.length} ruta unutar ${geo.radiusKm} km od "${geo.name}".`, "ok");
+      showSyncToast(`Prikazano ${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} unutar ${geo.radiusKm} km od "${geo.name}".`, "ok");
     }
 
     function applyFilters(doFit = false) {
@@ -2256,7 +2286,7 @@
       renderList();
       updateMapPlaceBadge();
       const homeBadge = document.getElementById("homeMapCountBadge");
-      if (homeBadge) homeBadge.textContent = `${filteredTracks.length} ruta na karti`;
+      if (homeBadge) homeBadge.textContent = `${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} na karti`;
     }
 
     function renderList() {
@@ -2603,7 +2633,7 @@
       renderList();
       updateMapPlaceBadge();
       const homeBadge = document.getElementById("homeMapCountBadge");
-      if (homeBadge) homeBadge.textContent = `${filteredTracks.length} ruta na karti`;
+      if (homeBadge) homeBadge.textContent = `${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} na karti`;
     }
 
     function renderTrackMarkersAndBtns(t) {
@@ -2795,7 +2825,7 @@
       renderList();
       updateMapPlaceBadge();
       const homeBadge = document.getElementById("homeMapCountBadge");
-      if (homeBadge) homeBadge.textContent = `${filteredTracks.length} ruta na karti`;
+      if (homeBadge) homeBadge.textContent = `${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} na karti`;
     }
 
     document.getElementById("revDirBtn").onclick = () => {
@@ -5493,6 +5523,31 @@
     uploadTargetSel.addEventListener("change", syncUploadTargetUi);
     syncUploadTargetUi();
 
+    function detectUploadTypeFromXml(doc, ext) {
+      if (!doc || typeof doc.querySelector !== "function") return null;
+      const e = String(ext || "").toLowerCase();
+      let rawType = "";
+      if (e === ".gpx") {
+        const tn = doc.querySelector("trk > type, rte > type, type, metadata > keywords");
+        rawType = tn ? String(tn.textContent || "").trim().toLowerCase() : "";
+      } else if (e === ".tcx") {
+        const act = doc.querySelector("Activity");
+        rawType = act && typeof act.getAttribute === "function" ? String(act.getAttribute("Sport") || "").trim().toLowerCase() : "";
+      }
+      if (rawType) {
+        if (/road/.test(rawType)) return "road_biking";
+        if (/gravel/.test(rawType)) return "gravel_cycling";
+        if (/cycl|bike|biking|mtb/.test(rawType)) return "mountain_biking";
+        if (/hik|trek/.test(rawType)) return "hiking";
+        if (/walk/.test(rawType)) return "walking";
+      }
+      if (e === ".gpx") {
+        const hasTime = !!doc.querySelector("trkpt > time, rtept > time");
+        if (!hasTime) return "hiking";
+      }
+      return null;
+    }
+
     let uploadTypeUserChanged = false;
     const uploadTypeEl = document.getElementById("uploadTypeSel");
     if (uploadTypeEl) uploadTypeEl.onchange = () => { uploadTypeUserChanged = true; };
@@ -5500,6 +5555,10 @@
     function openUploadModal(defaultTarget = null) {
       uploadStatus.textContent = "";
       uploadTypeUserChanged = false;
+      const dRow = document.getElementById("uploadDateRow");
+      const dInp = document.getElementById("uploadDateInp");
+      if (dRow) dRow.style.display = "none";
+      if (dInp) dInp.value = "";
       const effTarget = (defaultTarget === "server_planned" && !serverApiAvailable) ? "idb_planned" : defaultTarget;
       if (effTarget) uploadTargetSel.value = effTarget;
       else if (!serverApiAvailable && uploadTargetSel.value === "server_planned") uploadTargetSel.value = "idb_completed";
@@ -5510,6 +5569,8 @@
     function setUploadFiles(fileList) {
       uploadFiles = Array.from(fileList || []);
       const nameInp = document.getElementById("uploadNameInput");
+      const dRow = document.getElementById("uploadDateRow");
+      if (dRow) dRow.style.display = "none";
       if (!uploadFiles.length) {
         document.getElementById("uploadFileName").textContent = "Podržano: .gpx, .tcx, .kml, .kmz, .fit, .zip, .json";
         if (nameInp) nameInp.placeholder = "Naziv rute (opcionalno)";
@@ -5542,12 +5603,15 @@
                 suggested = kn ? kn.textContent.trim() : "";
               }
               if (suggested) nameInp.placeholder = `Predloženo: ${suggested}`;
-              if (!uploadTypeUserChanged && uploadTypeEl && /\.gpx$/i.test(f0.name)) {
+              const extMatch = f0.name.match(/\.(gpx|tcx|kml)$/i);
+              const ext = extMatch ? extMatch[0].toLowerCase() : "";
+              if (!uploadTypeUserChanged && uploadTypeEl) {
+                const detected = detectUploadTypeFromXml(doc, ext);
+                if (detected) uploadTypeEl.value = detected;
+              }
+              if (dRow && ext === ".gpx") {
                 const hasTime = !!doc.querySelector("trkpt > time, rtept > time");
-                const gpxType = (doc.querySelector("trk > type, rte > type, metadata > keywords")?.textContent || "").toLowerCase();
-                if (!hasTime && !/cycl|bike|mtb|road|gravel/.test(gpxType)) {
-                  uploadTypeEl.value = "hiking";
-                }
+                dRow.style.display = hasTime ? "none" : "block";
               }
             } catch (_) {}
           }).catch(() => {});
@@ -5685,12 +5749,18 @@
           shouldClose = presentServerUploadOutcome(res, wantedGarmin, uploadStatus).shouldAutoClose;
         } else {
           const targetMode = mode === "idb_planned" ? "planned" : "completed";
+          const customDate = document.getElementById("uploadDateInp")?.value || "";
           const nowIso = new Date().toISOString();
           const added = [];
           for (const f of uploadFiles) {
             const buf = await f.arrayBuffer();
             const items = await parseAnyRouteFile(f.name, buf, customName, sportType, targetMode);
             for (const it of items) {
+              if (customDate && !it.dur && /^\d{4}-\d{2}-\d{2}$/.test(customDate)) {
+                it.d = customDate;
+                it.y = parseInt(customDate.slice(0, 4), 10);
+                it.m = parseInt(customDate.slice(5, 7), 10);
+              }
               if (!it.updated_at) it.updated_at = nowIso;
               added.push(it);
             }
@@ -5702,7 +5772,7 @@
           await syncCloudIfSignedIn();
           uploadStatus.style.color = "var(--m-dist)";
           const totalKm = added.reduce((s, r) => s + (r.km || 0), 0);
-          uploadStatus.textContent = `Spremljeno u IndexedDB: ${added.length} ${added.length === 1 ? "ruta" : "ruta"} (${totalKm.toFixed(1)} km).`;
+          uploadStatus.textContent = `Spremljeno u IndexedDB: ${added.length} ${fmtRuteWord(added.length)} (${totalKm.toFixed(1)} km).`;
         }
         uploadFiles = [];
         document.getElementById("uploadNameInput").value = "";
@@ -7527,6 +7597,8 @@
       if (typeof syncUploadTargetUi === "function") syncUploadTargetUi();
       if (tokBtn) tokBtn.style.display = (serverApiAvailable && serverAuthRequired && !serverTokenValid) ? "inline-flex" : "none";
       localTools.style.display = localCnt > 0 ? "flex" : "none";
+      const apBtn = document.getElementById("applyPrivacyLocalBtn");
+      if (apBtn) apBtn.style.display = (localCnt > 0 && getEffectiveBrowserPrivacyZones().length > 0) ? "inline-flex" : "none";
       if (!HAS_LIVE && !WANT_APP && !WANT_DEMO && !HIDE_DEMO && IS_DEMO_MODE && localCnt > 0 && window.GARMIN_MAP_DEMO_DATA) {
         demoToggleBtn.style.display = "block";
         demoToggleBtn.textContent = "Ukloni demo ture";
@@ -8053,7 +8125,7 @@
       renderHomeGoals();
       renderHomeFeed();
       const mapBadge = document.getElementById("homeMapCountBadge");
-      if (mapBadge) mapBadge.textContent = `${filteredTracks.length} ruta na karti`;
+      if (mapBadge) mapBadge.textContent = `${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} na karti`;
     }
 
     function setAppView(view, opts = {}) {
@@ -8265,7 +8337,7 @@
     document.getElementById("homePlaceSearchBtn").onclick = () => searchPlaceRoutes(document.getElementById("homeSearchInput")?.value || "", true);
     document.getElementById("homeSyncMapBtn").onclick = () => {
       syncHomeFiltersToMap(false);
-      showSyncToast(`Karta ažurirana (${filteredTracks.length} ruta).`, "ok");
+      showSyncToast(`Karta ažurirana (${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)}).`, "ok");
     };
     document.getElementById("homeClearSearchBtn").onclick = clearAllSearchFilters;
     document.getElementById("mapPlaceBtn").onclick = () => searchPlaceRoutes(document.getElementById("searchInput")?.value || "", true);
@@ -8689,8 +8761,11 @@
       showSyncToast("Google Client ID spremljen u preglednik.", "ok");
     };
 
+    const applyPrivBtn = document.getElementById("applyPrivacyLocalBtn");
+    if (applyPrivBtn) applyPrivBtn.onclick = () => applyPrivacyZonesToLocalRoutes().catch(e => showSyncToast(e.message, "err"));
+
     document.getElementById("clearLocalBtn").onclick = async () => {
-      if (!confirm(`Obrisati svih ${LOCAL_ROUTES.length} lokalno spremljenih ruta iz preglednika? (Google Drive backup ostaje netaknut.)`)) return;
+      if (!confirm(`Obrisati svih ${LOCAL_ROUTES.length} lokalno spremljenih ${fmtRuteWord(LOCAL_ROUTES.length)} iz preglednika? (Google Drive backup ostaje netaknut.)`)) return;
       await MojeRuteDB.clearAll();
       try { localStorage.removeItem("moje_rute_commute_places"); } catch (_) {}
       await refreshFromLocalDb(null);
