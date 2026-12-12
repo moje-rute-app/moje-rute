@@ -1127,9 +1127,10 @@
             <button id="homeUploadBtn" class="pill-btn brand" style="justify-content:center;"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg> Učitaj GPX / FIT / TCX / ZIP</button>
             <button id="homeSyncBtn" class="pill-btn" style="justify-content:center;"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> Sync Garmin Connect</button>
             <button id="homeApiTokenBtn" type="button" class="mini-btn" style="display:none;justify-content:center;border-color:rgba(245,158,11,0.45);color:var(--m-cal);" title="Unesi MOJE_RUTE_API_TOKEN za pristup API-ju">Unesi API token</button>
-            <div id="homeLocalTools" style="display:none;gap:6px;">
+            <div id="homeLocalTools" style="display:none;gap:6px;flex-wrap:wrap;">
               <button id="exportLocalBtn" class="mini-btn" title="Izvezi lokalne rute u JSON"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg> Izvoz JSON</button>
               <button id="clearLocalBtn" class="mini-btn" style="color:var(--m-hr);" title="Obriši sve lokalne rute iz IndexedDB"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> Očisti lokalno</button>
+              <button id="applyPrivacyLocalBtn" type="button" class="mini-btn" style="display:none;flex:1 1 100%;" title="Ponovno odreži postojeće lokalne rute prema spremljenim privacy zonama">Primijeni privacy zone</button>
             </div>
             <button id="toggleDemoHideBtn" class="mini-btn" style="display:none;">Ukloni demo ture</button>
             <div id="gdriveBox" class="gdrive-box" style="display:none;">
@@ -1462,6 +1463,10 @@
             <option value="walking">Hodanje</option>
           </select>
         </div>
+        <div id="uploadDateRow" style="display:none;">
+          <div class="sec-title"><span>Datum ture (GPX nema vrijeme · opcionalno)</span></div>
+          <input id="uploadDateInp" class="input" type="date" />
+        </div>
         <label id="uploadGarminRow" style="display:none;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
           <input id="uploadGarminChk" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent);" />
           <span>Pošalji i spremi kao Course na Garmin Connect</span>
@@ -1676,6 +1681,6 @@
   <script src="tracks_data.demo.js"></script>
   <script src="cloud-config.js"></script>
   <script src="cloud-account.js?v=fb88900d"></script>
-  <script src="app.js?v=dec56ddc"></script>
+  <script src="app.js?v=139b419f"></script>
 </body>
 </html>
