@@ -886,6 +886,73 @@ test("pages.yml: cloud-config.js se generira iz repo varijable, bez secreta i be
   assert.ok(wf.includes("_pages/demo/cloud-config.js"), "cloud-config.js ide samo uz aplikaciju");
 });
 
+test("feat/sakrij-demo: uvoz rute automatski skriva demo ture uz toast Vrati, ?demo=1 zadrzava demo", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(html.includes("Ukloni demo ture"), "index.html mora imati tekst gumba 'Ukloni demo ture'");
+  assert.ok(script.includes("function maybeAutoHideDemoRoutes("), "Nedostaje maybeAutoHideDemoRoutes u app.js");
+  assert.ok(script.includes("Demo ture su sakrivene — prikazujemo samo tvoje."), "Nedostaje toast poruka");
+  assert.ok(script.includes("undoHideDemoBtn"), "Nedostaje gumb Vrati u toastu");
+
+  const iAm = script.indexOf("function applyMergedTracks()");
+  const iAmEnd = script.indexOf("function decodePolyline(", iAm);
+  const iAuto = script.indexOf("function maybeAutoHideDemoRoutes()");
+  const iAutoEnd = script.indexOf("document.getElementById(\"toggleDemoHideBtn\")", iAuto);
+  assert.ok(iAm !== -1 && iAmEnd !== -1 && iAuto !== -1 && iAutoEnd !== -1);
+
+  const ls = new Map();
+  const toasts = [];
+  const undoBtn = { onclick: null };
+  const fakeDoc = { getElementById: (id) => (id === "undoHideDemoBtn" ? undoBtn : null) };
+  const ctx = {
+    HAS_LIVE: false,
+    IS_DEMO_MODE: true,
+    WANT_DEMO: false,
+    HIDE_DEMO: false,
+    BASE_DATA: { summary: {}, gear: [], tracks: [{ id: "demo_1", n: "Demo 1", c: "hike", d: "2026-01-01", t: "10:00", p: "_p~iF~ps|U_ulLnnqC" }], planned: [] },
+    LOCAL_ROUTES: [{ id: "idb_1", n: "Moja ruta", c: "hike", d: "2026-12-12", t: "09:00", p: "_p~iF~ps|U_ulLnnqC", local: true }],
+    TRACKS: [],
+    PLANNED: [],
+    GEAR: [],
+    SEA_TILES: [],
+    DATA: {},
+    COMPLETED_CAT_KEYS: ["bike_road", "bike_gravel", "bike_mtb", "bike_ride", "hike", "walk"],
+    decodedCache: new Map(),
+    lodCache: new Map(),
+    endpointCache: null,
+    explorerStatsCache: null,
+    localStorage: { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)) },
+    document: fakeDoc,
+    Set,
+    normalizeCategory: (c) => ({ c, cm: 0 }),
+    rebuildTrackIndex: () => {},
+    syncDemoBanner: () => {},
+    refreshYearSelects: () => {},
+    renderCatButtons: () => {},
+    applyFilters: () => {},
+    renderHomeView: () => {},
+    showSyncToastHtml: (msg) => toasts.push(msg),
+    showSyncToast: (msg) => toasts.push(msg),
+  };
+  vm.createContext(ctx);
+  vm.runInContext(`${script.slice(iAm, iAmEnd)}\n${script.slice(iAuto, iAutoEnd)}`, ctx);
+
+  ctx.applyMergedTracks();
+  assert.equal(ctx.TRACKS.length, 2);
+  const hid = ctx.maybeAutoHideDemoRoutes();
+  assert.equal(hid, true);
+  assert.equal(ctx.HIDE_DEMO, true);
+  assert.equal(ls.get("moje_rute_hide_demo"), "1");
+  assert.equal(ctx.TRACKS.length, 1);
+  assert.equal(ctx.TRACKS[0].id, "idb_1");
+  assert.ok(toasts.some((t) => t.includes("Vrati")));
+
+  // ?demo=1 mora prikazati demo bez brisanja moje_rute_hide_demo
+  ctx.WANT_DEMO = true;
+  ctx.applyMergedTracks();
+  assert.equal(ctx.TRACKS.length, 2);
+  assert.equal(ls.get("moje_rute_hide_demo"), "1");
+});
+
 test("nova klasifikacija biciklizma: normalizeCategory, vault migracija, commute mjesta i filter", () => {
   const { html, script } = extractInlineAppScript();
   assert.ok(script.includes("function normalizeCategory("), "Nedostaje normalizeCategory u app.js");

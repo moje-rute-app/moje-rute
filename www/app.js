@@ -44,7 +44,7 @@
       const dbl = document.getElementById("demoBannerTxt");
       const dbr = document.getElementById("demoReloadBtn");
       const dbc = document.getElementById("demoCloseBtn");
-      const showDemo = !WANT_APP && (WANT_DEMO || !HAS_LIVE) && ((IS_DEMO_MODE && (!HIDE_DEMO || LOCAL_ROUTES.length === 0)) || IS_OFFLINE_MISSING);
+      const showDemo = !WANT_APP && (WANT_DEMO || !HAS_LIVE) && ((IS_DEMO_MODE && (WANT_DEMO || !HIDE_DEMO || LOCAL_ROUTES.length === 0)) || IS_OFFLINE_MISSING);
       if (!db) return;
       if (!showDemo) { db.style.display = "none"; return; }
       if (dbl) {
@@ -836,7 +836,7 @@
 
     function applyMergedTracks() {
       const serverIds = new Set([...(BASE_DATA.tracks || []), ...(BASE_DATA.planned || [])].map(x => x.id));
-      const useDemoBase = !(!HAS_LIVE && HIDE_DEMO && LOCAL_ROUTES.length > 0);
+      const useDemoBase = WANT_DEMO || !(!HAS_LIVE && HIDE_DEMO && LOCAL_ROUTES.length > 0);
       const normalizeLiveTrack = (t) => {
         if (!t || t.c === "planned") return t;
         if (COMPLETED_CAT_KEYS.includes(t.c) && (!t.cm || t.cm_src === "manual" || t.cm_src === "places")) return t;
@@ -5656,6 +5656,7 @@
           clearDriveTombstonesFor(added.map(r => r.id));
           await MojeRuteDB.putMany(added);
           await refreshFromLocalDb(added.length === 1 ? added[0].id : null);
+          maybeAutoHideDemoRoutes();
           await syncCloudIfSignedIn();
           uploadStatus.style.color = "var(--m-dist)";
           const totalKm = added.reduce((s, r) => s + (r.km || 0), 0);
@@ -7475,9 +7476,9 @@
       if (typeof syncUploadTargetUi === "function") syncUploadTargetUi();
       if (tokBtn) tokBtn.style.display = (serverApiAvailable && serverAuthRequired && !serverTokenValid) ? "inline-flex" : "none";
       localTools.style.display = localCnt > 0 ? "flex" : "none";
-      if ((!HAS_LIVE || WANT_DEMO) && localCnt > 0 && window.GARMIN_MAP_DEMO_DATA) {
+      if (!HAS_LIVE && !WANT_DEMO && !HIDE_DEMO && localCnt > 0 && window.GARMIN_MAP_DEMO_DATA) {
         demoToggleBtn.style.display = "block";
-        demoToggleBtn.textContent = HIDE_DEMO ? "Prikaži i demo rute" : "Sakrij demo rute (samo moje)";
+        demoToggleBtn.textContent = "Ukloni demo ture";
       } else {
         demoToggleBtn.style.display = "none";
       }
@@ -7876,6 +7877,7 @@
               recordDriveTombstone(track.id);
               await MojeRuteDB.remove(track.id);
               await refreshFromLocalDb(null);
+          if (state.activeRoutes.length > 0) maybeAutoHideDemoRoutes();
               await syncCloudIfSignedIn();
             } else {
               openTrackAction(track, act);
@@ -7953,7 +7955,7 @@
         seen.add(extra.id);
       }
 
-      const isDemoActive = !HAS_LIVE && IS_DEMO_MODE && (!HIDE_DEMO || !LOCAL_ROUTES.length);
+      const isDemoActive = !HAS_LIVE && IS_DEMO_MODE && (WANT_DEMO || !HIDE_DEMO || !LOCAL_ROUTES.length);
       const footTxt = LOCAL_ROUTES.length && !serverApiAvailable && !HAS_LIVE
         ? "Sve rute na jednoj karti · Lokalna baza"
         : (isDemoActive && !LOCAL_ROUTES.length
@@ -8425,6 +8427,7 @@
             await MojeRuteDB.putMany(state.activeRoutes);
           }
           await refreshFromLocalDb(null);
+          if (state.activeRoutes.length > 0) maybeAutoHideDemoRoutes();
           const needsPush = (pushAfter || state.vaultItems.length > remoteItems.length || (!fileId && state.vaultItems.length > 0));
           if (needsPush && canPushRouteVault(state.vaultItems, remoteItems) && state.vaultItems.length > 0) {
             await pushRoutes(state.vaultItems, remoteItems);
@@ -8641,9 +8644,40 @@
       try { localStorage.removeItem("moje_rute_commute_places"); } catch (_) {}
       await refreshFromLocalDb(null);
     };
+    function maybeAutoHideDemoRoutes() {
+      if (HAS_LIVE || WANT_DEMO || !IS_DEMO_MODE || HIDE_DEMO || LOCAL_ROUTES.length === 0) return false;
+      let savedPref = null;
+      try { savedPref = localStorage.getItem("moje_rute_hide_demo"); } catch (_) {}
+      if (savedPref === "0") return false;
+      HIDE_DEMO = true;
+      try { localStorage.setItem("moje_rute_hide_demo", "1"); } catch (_) {}
+      applyMergedTracks();
+      decodedCache.clear(); lodCache.clear(); endpointCache = null; explorerStatsCache = null;
+      refreshYearSelects(); renderCatButtons(); applyFilters(false);
+      if (typeof renderHomeView === "function") renderHomeView();
+      showSyncToastHtml(
+        `Demo ture su sakrivene — prikazujemo samo tvoje. <button id="undoHideDemoBtn" type="button" class="mini-btn" style="margin-left:8px;padding:2px 8px;">Vrati</button>`,
+        "ok",
+        10000
+      );
+      const ubtn = document.getElementById("undoHideDemoBtn");
+      if (ubtn) {
+        ubtn.onclick = () => {
+          HIDE_DEMO = false;
+          try { localStorage.setItem("moje_rute_hide_demo", "0"); } catch (_) {}
+          applyMergedTracks();
+          decodedCache.clear(); lodCache.clear(); endpointCache = null; explorerStatsCache = null;
+          refreshYearSelects(); renderCatButtons(); applyFilters(false);
+          if (typeof renderHomeView === "function") renderHomeView();
+          showSyncToast("Demo ture su vraćene.", "");
+        };
+      }
+      return true;
+    }
+
     document.getElementById("toggleDemoHideBtn").onclick = () => {
-      HIDE_DEMO = !HIDE_DEMO;
-      try { localStorage.setItem("moje_rute_hide_demo", HIDE_DEMO ? "1" : "0"); } catch (_) {}
+      HIDE_DEMO = true;
+      try { localStorage.setItem("moje_rute_hide_demo", "1"); } catch (_) {}
       applyMergedTracks();
       decodedCache.clear(); lodCache.clear(); endpointCache = null; explorerStatsCache = null;
       refreshYearSelects(); renderCatButtons(); applyFilters(false); renderHomeView();
