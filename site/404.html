@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<title>Moje Rute</title>
+<meta name="robots" content="noindex">
+<script>
+  // GitHub Pages servira ovu datoteku za svaku nepostojeću putanju ispod sitea.
+  // Preusmjeri na početnu stranicu sitea (radi i pod /moje-rute/ i na vlastitoj domeni).
+  (function () {
+    var seg = location.pathname.split("/")[1];
+    var base = (location.hostname.endsWith(".github.io") && seg) ? "/" + seg + "/" : "/";
+    location.replace(base);
+  })();
+</script>
+</head>
+<body style="background:#10141a;color:#fff;font-family:system-ui,sans-serif">
+<p>Stranica ne postoji. Preusmjeravam na <a href="./" style="color:#29a9f8">Moje Rute</a>…</p>
+</body>
+</html>
