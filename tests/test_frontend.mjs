@@ -1629,4 +1629,7 @@ test("fix/i18n-2: guard za prijevode u index.html, fmtNum bez hardkodiranog hr-H
   assert.ok(script.includes('tr("na karti", "on map")'), "Oznake na karti moraju koristiti tr()");
   assert.ok(script.includes('tr("Dostupna je nova verzija, osvježi", "A new version is available, refresh")'), "SW toast mora koristiti tr()");
   assert.ok(script.includes('_tr(" (samo self-hosted)", " (self-hosted only)")'), "uploadTargetSel self-hosted oznaka mora koristiti _tr()");
+  assert.ok(!script.includes('uploadStatus.textContent = `Greška:'), "uploadStatus greška mora koristiti tr()");
+  assert.ok(script.includes('more ${needNext === 1 ? "day" : "days"}'), "Eddington mora razlikovati 1 day vs days");
+  assert.ok(script.includes('WebGL 3D view is not supported in this browser:'), "WebGL poruka mora biti prevedena na EN");
 });

@@ -4391,7 +4391,7 @@
             ${bestMonth ? `<div class="sk-card"><b style="color:var(--m-dist);">${fmtDist(bestMonth[1], 0)}</b><span>${tr("Najbolji mjesec:", "Best month:")} ${esc(bestMonth[0])}</span></div>` : ""}
             ${bestWeek ? `<div class="sk-card"><b style="color:var(--m-dist);">${fmtDist(bestWeek[1], 0)}</b><span>${tr("Najbolji tjedan:", "Best week:")} ${esc(bestWeek[0])}</span></div>` : ""}
             <div class="sk-card"><b style="color:var(--wx-hot);">${maxDayStreak} ${tr("dana", "days")}</b><span>${tr("Najdulji dnevni niz aktivnosti", "Longest daily streak")}</span></div>
-            <div class="sk-card"><b style="color:var(--m-cal);">E = ${eddington}</b><span>${tr(`Eddingtonov broj (još ${needNext} dana ≥${eddington + 1} ${distUnit()} za E+1)`, `Eddington number (${needNext} more days ≥${eddington + 1} ${distUnit()} for E+1)`)}</span></div>
+            <div class="sk-card"><b style="color:var(--m-cal);">E = ${eddington}</b><span>${tr(`Eddingtonov broj (još ${needNext} ${needNext === 1 ? "dan" : "dana"} ≥${eddington + 1} ${distUnit()} za E+1)`, `Eddington number (${needNext} more ${needNext === 1 ? "day" : "days"} ≥${eddington + 1} ${distUnit()} for E+1)`)}</span></div>
             <div class="sk-card"><b style="color:var(--accent);">${fmtNum(exp.total)} ${tr("kv.", "sq.")}</b><span>${tr("Osvojeni kvadrati", "Explorer tiles")} (Z14 · Max cluster ${exp.maxClusterSize})</span></div>
             <div class="sk-card"><b style="color:var(--highlight);">${exp.maxSq.size} × ${exp.maxSq.size}</b><span>${tr("Max kvadrat (Explorer Tiles)", "Max square (Explorer Tiles)")}</span></div>
           </div>
@@ -5985,7 +5985,7 @@
         }
       } catch (err) {
         uploadStatus.style.color = "var(--m-hr)";
-        uploadStatus.textContent = `Greška: ${err.message}`;
+        uploadStatus.textContent = `${tr("Greška:", "Error:")} ${err.message}`;
       } finally {
         btn.disabled = false;
       }
@@ -6938,7 +6938,7 @@
             fitBoundsOptions: { padding: { top: 64, bottom: 110, left: 36, right: 36 }, pitch: targetPitch, maxZoom: 15 }
           });
         } catch (err) {
-          m3dErr.textContent = "WebGL 3D prikaz nije podržan u ovom pregledniku: " + err.message;
+          m3dErr.textContent = tr("WebGL 3D prikaz nije podržan u ovom pregledniku: ", "WebGL 3D view is not supported in this browser: ") + err.message;
           m3dErr.style.display = "flex";
           return;
         }
