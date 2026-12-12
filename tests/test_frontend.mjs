@@ -333,3 +333,113 @@ test("TRAINING_HELPERS: TRIMP, CTL/ATL/TSB i Z1-Z5 raspodjela pulsa", () => {
   assert.ok(curve.curTsb < 0);
   assert.equal(curve.hrPct, 75);
 });
+
+test("MojeRuteDB: putMany([r1, r2]) pa getAll() vraca 2 zapisa", async () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("const MojeRuteDB = (() => {");
+  const i1 = script.indexOf("function encodePolyline(", i0);
+  assert.ok(i0 !== -1 && i1 !== -1, "Nije pronađen MojeRuteDB blok");
+
+  const stores = new Map();
+  const makeReq = (fn) => {
+    const req = { onsuccess: null, onerror: null, onupgradeneeded: null, result: null, error: null };
+    queueMicrotask(() => {
+      try {
+        req.result = fn(req);
+        if (req.onupgradeneeded) req.onupgradeneeded();
+        if (req.onsuccess) req.onsuccess();
+      } catch (err) {
+        req.error = err;
+        if (req.onerror) req.onerror();
+      }
+    });
+    return req;
+  };
+  const fakeIndexedDb = {
+    open(name) {
+      return makeReq(() => {
+        if (!stores.has(name)) stores.set(name, new Map());
+        const storeNames = new Set();
+        return {
+          objectStoreNames: { contains: (s) => storeNames.has(s) },
+          createObjectStore: (s) => { storeNames.add(s); },
+          transaction() {
+            const data = stores.get(name);
+            const tx = {
+              oncomplete: null,
+              onerror: null,
+              error: null,
+              objectStore() {
+                return {
+                  put: (item) => makeReq(() => { data.set(item.id, structuredClone(item)); return item.id; }),
+                  getAll: () => makeReq(() => Array.from(data.values()).map((x) => structuredClone(x))),
+                  delete: (id) => makeReq(() => { data.delete(id); }),
+                  clear: () => makeReq(() => { data.clear(); })
+                };
+              }
+            };
+            setTimeout(() => { if (tx.oncomplete) tx.oncomplete(); }, 5);
+            return tx;
+          },
+          close() {}
+        };
+      });
+    }
+  };
+
+  const ctx = { indexedDB: fakeIndexedDb, Error, Array, Promise };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1) + "\nthis.__MojeRuteDB = MojeRuteDB;", ctx);
+  const db = ctx.__MojeRuteDB;
+  await db.putMany([{ id: "r1", n: "Prva" }, { id: "r2", n: "Druga" }]);
+  const all = await db.getAll();
+  assert.equal(all.length, 2);
+  assert.deepEqual(all.map((x) => x.id).sort(), ["r1", "r2"]);
+});
+
+test("Google Drive vault merge: import, tombstone brisanje i blokada praznog pusha", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("function sanitizeImportedTrack(");
+  const i1 = script.indexOf("async function parseAnyRouteFile(", i0);
+  const ctx = { String, Number, Boolean, Array, Date, Math, Map };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+
+  assert.equal(typeof ctx.mergeRouteVaultState, "function", "Nedostaje mergeRouteVaultState");
+  assert.equal(typeof ctx.canPushRouteVault, "function", "Nedostaje canPushRouteVault");
+
+  const mk = (id, u = "2026-12-10T10:00:00Z") => ({ id, p: "_p~iF~ps|U_ulLnnqC", n: `Ruta ${id}`, c: "bike_mtb", km: 10, updated_at: u });
+  const remote3 = [mk("a"), mk("b"), mk("c")];
+
+  const sA = ctx.mergeRouteVaultState([mk("d", "2026-12-12T10:00:00Z")], remote3, []);
+  assert.equal(sA.activeRoutes.length, 4);
+  assert.equal(sA.vaultItems.length, 4);
+  assert.equal(ctx.canPushRouteVault(sA.vaultItems, remote3), true);
+
+  const sB = ctx.mergeRouteVaultState(
+    [mk("a"), mk("c")],
+    remote3,
+    [{ id: "b", deleted: true, updated_at: "2026-12-12T11:00:00Z" }]
+  );
+  assert.equal(sB.activeRoutes.length, 2);
+  assert.equal(sB.tombstones.length, 1);
+  assert.equal(sB.tombstones[0].id, "b");
+  assert.equal(sB.tombstones[0].deleted, true);
+  assert.equal(sB.vaultItems.length, 3);
+  assert.equal(ctx.canPushRouteVault(sB.vaultItems, remote3), true);
+
+  assert.equal(ctx.canPushRouteVault([], remote3), false);
+  assert.equal(ctx.canPushRouteVault([mk("a")], remote3), false);
+
+  const clearIdx = script.indexOf('document.getElementById("clearLocalBtn").onclick');
+  const clearEnd = script.indexOf('document.getElementById("toggleDemoHideBtn").onclick', clearIdx);
+  assert.ok(clearIdx !== -1 && clearEnd !== -1);
+  assert.ok(!script.slice(clearIdx, clearEnd).includes("syncCloudIfSignedIn"), "Očisti lokalno ne smije dirati Drive");
+});
+
+test("API health: 401 prikazuje gumb za unos tokena bez prompta pri ucitavanju", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(html.includes('id="homeApiTokenBtn"'), "Nedostaje gumb homeApiTokenBtn u index.html");
+  assert.ok(script.includes("serverAuthRequired"), "Nedostaje pracenje serverAuthRequired statusa");
+  assert.ok(script.includes("homeApiTokenBtn"), "Nedostaje rukovatelj za homeApiTokenBtn");
+});
