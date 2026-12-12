@@ -1505,4 +1505,7 @@ test("feat/primjeri-zip: staticni primjeri.zip, gumbi za ucitavanje i KML naziv 
   assert.ok(script.includes("detectUploadTypeFromXml(doc, extM[0])"), "ZIP petlja mora koristiti detectUploadTypeFromXml po datoteci");
   assert.ok(script.includes("stats.skipped = (stats.skipped || 0) + 1"), "ZIP petlja mora brojati preskočene datoteke");
   assert.ok(script.includes('doc.querySelector("metadata > time")'), "parseGpxText mora čitati fallback metadata > time");
+  assert.ok(script.includes('fetch("./primjeri.zip", { cache: "no-cache" })'), "loadSampleZipPack mora koristiti cache: no-cache");
+  const swCode = fs.readFileSync(path.join(ROOT, "www", "sw.js"), "utf8");
+  assert.ok(swCode.includes('url.pathname.endsWith("/primjeri.zip")'), "sw.js mora imati network-first za primjeri.zip");
 });

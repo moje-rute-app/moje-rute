@@ -1,4 +1,4 @@
-const CACHE_NAME = "moje-rute-v68-64ae5b84";
+const CACHE_NAME = "moje-rute-v68-eb6849cd";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
 const MAX_TILE_CACHE_ENTRIES = 1200;
@@ -153,7 +153,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith("/app.js") || url.pathname.endsWith("/cloud-config.js") || url.pathname.endsWith("/cloud-account.js")) {
+  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith("/app.js") || url.pathname.endsWith("/cloud-config.js") || url.pathname.endsWith("/cloud-account.js") || url.pathname.endsWith("/primjeri.zip")) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         fetch(new Request(req, { cache: "no-cache" }))

@@ -5678,7 +5678,7 @@
     }
 
     async function loadSampleZipPack() {
-      const resp = await fetch("./primjeri.zip");
+      const resp = await fetch("./primjeri.zip", { cache: "no-cache" });
       if (!resp.ok) throw new Error(`Ne mogu preuzeti ogledni paket (HTTP ${resp.status}).`);
       const buf = await resp.arrayBuffer();
       const nowIso = new Date().toISOString();
