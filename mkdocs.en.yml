@@ -1,0 +1,52 @@
+site_name: Moje Rute — Documentation
+site_description: Open-source PWA map of all your cycling, walking and hiking routes, 3D terrain visualization and private sports analytics.
+site_url: https://moje-rute-app.github.io/moje-rute/docs/en/
+repo_url: https://github.com/moje-rute-app/moje-rute
+repo_name: moje-rute-app/moje-rute
+copyright: "Moje Rute · MIT · Igor Mihevc"
+docs_dir: docs/en
+
+theme:
+  name: material
+  language: en
+  palette:
+    - scheme: slate
+      primary: custom
+      accent: light blue
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+    - scheme: default
+      primary: custom
+      accent: light blue
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+  features:
+    - navigation.instant
+    - navigation.sections
+    - navigation.top
+    - search.highlight
+    - content.code.copy
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+
+extra:
+  alternate:
+    - name: Hrvatski
+      link: /moje-rute/docs/
+      lang: hr
+    - name: English
+      link: /moje-rute/docs/en/
+      lang: en
+
+nav:
+  - Home: index.md
+  - User Guide: korisnicki-vodic.md
+  - Privacy & Google Drive: privatni-podaci-i-google-drive.md
+  - Self-Hosted Setup: self-hosted.md
+  - Architecture & Development: arhitektura-i-razvoj.md

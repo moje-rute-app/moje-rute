@@ -9,6 +9,15 @@
     };
     const COMPLETED_CAT_KEYS = ["bike_road", "bike_gravel", "bike_mtb", "bike_ride", "hike", "walk"];
     const MONTHS_HR = ["Sij","Velj","Ožu","Tra","Svi","Lip","Srp","Kol","Ruj","Lis","Stu","Pro"];
+    const MONTHS_EN = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+    const MONTHS_LONG_HR = ["Siječanj","Veljača","Ožujak","Travanj","Svibanj","Lipanj","Srpanj","Kolovoz","Rujan","Listopad","Studeni","Prosinac"];
+    const MONTHS_LONG_EN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    const WEEKDAYS_HR = ["Pon","Uto","Sri","Čet","Pet","Sub","Ned"];
+    const WEEKDAYS_EN = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+    function getMonthsShort() { return APP_LANG === "en" ? MONTHS_EN : MONTHS_HR; }
+    function getMonthsFull() { return APP_LANG === "en" ? MONTHS_LONG_EN : MONTHS_LONG_HR; }
+    function getWeekdaysShort() { return APP_LANG === "en" ? WEEKDAYS_EN : WEEKDAYS_HR; }
+    function fmtNum(n, opts) { return Number(n || 0).toLocaleString(APP_LANG === "en" ? "en-US" : "hr-HR", opts); }
 
     const LIVE_DATA = window.GARMIN_MAP_DATA;
     const HAS_LIVE = !!(LIVE_DATA && (((LIVE_DATA.tracks || []).length > 0) || ((LIVE_DATA.planned || []).length > 0)));
@@ -55,7 +64,7 @@
 
     let APP_LANG = "hr";
     try {
-      const uLang = URL_PARAMS.get("lang");
+      const uLang = _urlParams.get("lang");
       const sLang = localStorage.getItem("moje_rute_lang");
       const nLang = (typeof navigator !== "undefined" && (navigator.language || (navigator.languages && navigator.languages[0]))) || "";
       APP_LANG = detectInitialLang(nLang, sLang, uLang);
@@ -734,7 +743,7 @@
     async function applyPrivacyZonesToLocalRoutes() {
       const zones = getEffectiveBrowserPrivacyZones();
       if (!zones.length) {
-        showSyncToast("Nema definiranih privacy zona ni mjesta vožnje na posao.", "err");
+        showSyncToast(tr("Nema definiranih privacy zona ni mjesta vožnje na posao.", "No privacy zones or commute places defined."), "err");
         return 0;
       }
       const all = await MojeRuteDB.getAll();
@@ -748,13 +757,13 @@
         }
       }
       if (!changed.length) {
-        showSyncToast("Sve lokalne rute već su usklađene s privacy zonama.", "ok");
+        showSyncToast(tr("Sve lokalne rute već su usklađene s privacy zonama.", "All local routes already match your privacy zones."), "ok");
         return 0;
       }
       await MojeRuteDB.putMany(changed);
       await refreshFromLocalDb(null);
       await syncCloudIfSignedIn();
-      showSyncToast(`Privacy zone primijenjene na ${changed.length} ${fmtRuteWord(changed.length)}.`, "ok");
+      showSyncToast(tr(`Privacy zone primijenjene na ${changed.length} ${fmtRuteWord(changed.length)}.`, `Privacy zones applied to ${changed.length} ${fmtRuteWord(changed.length)}.`), "ok");
       return changed.length;
     }
 
@@ -1024,6 +1033,25 @@
     function spdUnit() { return isImperial() ? "mph" : "km/h"; }
     function fmtSpd(kmh, dec = 1) { return `${spdVal(kmh).toFixed(dec)} ${spdUnit()}`; }
     function fmtTemp(c) { return isImperial() ? `${Math.round(Number(c) * 9 / 5 + 32)} °F` : `${Math.round(Number(c))} °C`; }
+    function fmtShortDistM(m) {
+      const valM = Number(m || 0);
+      if (isImperial()) {
+        const ft = valM * 3.28084;
+        return ft < 528 ? `${Math.round(ft)} ft` : `${(valM / 1609.344).toFixed(2)} mi`;
+      }
+      return valM >= 1000 ? `${(valM / 1000).toFixed(2)} km` : `${Math.round(valM)} m`;
+    }
+    const SOURCE_LABELS_EN = {
+      "Lokalna ruta": "Local route",
+      "Lokalno (GPX)": "Local (GPX)",
+      "Uvezeno izravno u preglednik (IndexedDB)": "Imported directly in browser (IndexedDB)",
+      "Uvezena ruta": "Imported route",
+      "Uvezeno s Google Drivea": "Imported from Google Drive"
+    };
+    function fmtSourceLabel(s) {
+      const str = String(s || "");
+      return APP_LANG === "en" ? (SOURCE_LABELS_EN[str] || str) : str;
+    }
 
     function fmtDur(sec) {
       if (!sec) return "–";
@@ -1989,7 +2017,7 @@
       if (regBtn) {
         if (bigRegs.length > 1) {
           regBtn.style.display = "";
-          regBtn.innerHTML = `${ic("map")} Regije (${bigRegs.length})`;
+          regBtn.innerHTML = `${ic("map")} ${tr("Regije", "Regions")} (${bigRegs.length})`;
         } else {
           regBtn.style.display = "none";
         }
@@ -1998,9 +2026,9 @@
       if (mini) {
         mini.innerHTML = exp.maxSq.size ? `${ic("grid")} ${exp.maxSq.size}×${exp.maxSq.size}` : ic("grid");
       }
-      const regNote = regSq ? ` · Fokus: <b>${regSq.size}×${regSq.size}</b>` : "";
+      const regNote = regSq ? ` · ${tr("Fokus:", "Focus:")} <b>${regSq.size}×${regSq.size}</b>` : "";
       document.getElementById("explorerSummary").innerHTML =
-        `${ic("grid")} Osvojeno: <b>${exp.total.toLocaleString("hr-HR")}</b> kv. · Max kvadrat: <b>${exp.maxSq.size}×${exp.maxSq.size}</b> · Klaster: <b>${exp.maxClusterSize}</b>${regNote}`;
+        `${ic("grid")} ${tr("Osvojeno:", "Tiles:")} <b>${fmtNum(exp.total)}</b> ${tr("kv.", "sq.")} · ${tr("Max kvadrat:", "Max square:")} <b>${exp.maxSq.size}×${exp.maxSq.size}</b> · ${tr("Klaster:", "Cluster:")} <b>${exp.maxClusterSize}</b>${regNote}`;
     }
     document.getElementById("explorerBtn").onclick = () => {
       explorerMode = !explorerMode;
@@ -2115,7 +2143,7 @@
       const btn = document.getElementById("overlayPlannedBtn");
       btn.style.borderColor = showPlannedOverlay ? "#c026d3" : "var(--border)";
       btn.style.color = showPlannedOverlay ? "#e879f9" : "var(--muted)";
-      btn.innerHTML = ic("map") + (showPlannedOverlay ? " Sakrij planirane s karte" : " Prikaži planirane na karti");
+      btn.innerHTML = ic("map") + (showPlannedOverlay ? tr(" Sakrij planirane s karte", " Hide planned from map") : tr(" Prikaži planirane na karti", " Show planned on map"));
       applyFilters(false);
     };
 
@@ -2130,7 +2158,7 @@
         btn.className = "cat-btn" + (activeCats.has(key) ? "" : " off");
         btn.innerHTML = `
           <div class="cat-head"><span class="swatch" style="background:${cfg.color}"></span><span>${cfg.label}</span></div>
-          <div class="cat-meta">${subset.length} · ${Math.round(kmSum).toLocaleString("hr-HR")} km</div>
+          <div class="cat-meta">${subset.length} · ${fmtNum(Math.round(distVal(kmSum)))} ${distUnit()}</div>
         `;
         btn.onclick = () => {
           if (activeCats.has(key)) activeCats.delete(key); else activeCats.add(key);
@@ -2255,7 +2283,8 @@
         return;
       }
       row.style.display = "flex";
-      row.innerHTML = `<button type="button" class="feed-filter-chip" id="clearMapPlaceChip" title="Ukloni filter mjesta">${ic("locate")} ${esc(activePlaceFilter.name)} (&le;${activePlaceFilter.radiusKm} km) ${ic("x")}</button>`;
+      const placeRadiusStr = isImperial() ? `${(activePlaceFilter.radiusKm * 0.621371).toFixed(0)} mi` : `${activePlaceFilter.radiusKm} km`;
+      row.innerHTML = `<button type="button" class="feed-filter-chip" id="clearMapPlaceChip" title="${tr("Ukloni filter mjesta", "Remove place filter")}">${ic("locate")} ${esc(activePlaceFilter.name)} (&le;${placeRadiusStr}) ${ic("x")}</button>`;
       const chip = document.getElementById("clearMapPlaceChip");
       if (chip) chip.onclick = () => { activePlaceFilter = null; applyFilters(true); renderHomeFeed(); };
     }
@@ -2263,19 +2292,19 @@
     async function searchPlaceRoutes(rawQuery, syncBoth = true) {
       const q = String(rawQuery || "").trim();
       if (!q) {
-        showSyncToast("Upisi naziv mjesta ili grada (npr. Samobor, Porec, Velebit).", "err");
+        showSyncToast(tr("Upiši naziv mjesta ili grada (npr. Samobor, Poreč, Velebit).", "Enter a place or city name (e.g. Zagreb, Alps, London)."), "err");
         return;
       }
       const cacheKey = normSearchStr(q);
       let geo = placeGeoCache.get(cacheKey);
       if (!geo) {
-        showSyncToast(`Tražim mjesto "${q}"…`);
+        showSyncToast(tr(`Tražim mjesto "${q}"…`, `Searching for "${q}"…`));
         try {
-          const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=hr&q=${encodeURIComponent(q)}`);
+          const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=${APP_LANG === "en" ? "en" : "hr"}&q=${encodeURIComponent(q)}`);
           if (!r.ok) throw new Error("HTTP " + r.status);
           const arr = await r.json();
           if (!Array.isArray(arr) || !arr.length) {
-            showSyncToast(`Mjesto "${q}" nije pronađeno na karti.`, "err");
+            showSyncToast(tr(`Mjesto "${q}" nije pronađeno na karti.`, `Place "${q}" not found on map.`), "err");
             return;
           }
           const top = arr[0];
@@ -2283,7 +2312,7 @@
           geo = { query: q, name: shortName, lat: parseFloat(top.lat), lng: parseFloat(top.lon), radiusKm: 10 };
           cacheSetBounded(placeGeoCache, cacheKey, geo, 50);
         } catch (err) {
-          showSyncToast(`Greška traženja mjesta: ${err.message}`, "err");
+          showSyncToast(tr(`Greška traženja mjesta: ${err.message}`, `Place search error: ${err.message}`), "err");
           return;
         }
       }
@@ -2305,7 +2334,8 @@
         map.setView([geo.lat, geo.lng], 12);
       }
       renderHomeView();
-      showSyncToast(`Prikazano ${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} unutar ${geo.radiusKm} km od "${geo.name}".`, "ok");
+      const radStr = isImperial() ? `${(geo.radiusKm * 0.621371).toFixed(0)} mi` : `${geo.radiusKm} km`;
+      showSyncToast(tr(`Prikazano ${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} unutar ${radStr} od "${geo.name}".`, `Showing ${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} within ${radStr} of "${geo.name}".`), "ok");
     }
 
     function applyFilters(doFit = false) {
@@ -2378,7 +2408,7 @@
       renderList();
       updateMapPlaceBadge();
       const homeBadge = document.getElementById("homeMapCountBadge");
-      if (homeBadge) homeBadge.textContent = `${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} na karti`;
+      if (homeBadge) homeBadge.textContent = `${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} ${tr("na karti", "on map")}`;
     }
 
     function renderList() {
@@ -2386,17 +2416,17 @@
       const titleEl = document.getElementById("listTitle");
       let slice;
       if (viewMode === "planned") {
-        titleEl.textContent = "Planirane rute";
+        titleEl.textContent = tr("Planirane rute", "Planned routes");
         slice = filteredTracks.slice(0, 120);
-        document.getElementById("listNote").textContent = filteredTracks.length > 120 ? "prvih 120" : `${filteredTracks.length}`;
+        document.getElementById("listNote").textContent = filteredTracks.length > 120 ? tr("prvih 120", "first 120") : `${filteredTracks.length}`;
       } else {
-        titleEl.textContent = "Zadnjih 5 ruta (bez vožnji na posao)";
+        titleEl.textContent = tr("Zadnjih 5 ruta (bez vožnji na posao)", "Last 5 routes (excl. commutes)");
         const longNonCommute = filteredTracks.filter(t => !t.cm);
         slice = longNonCommute.slice(0, 5);
         document.getElementById("listNote").textContent = longNonCommute.length > 5 ? `5 / ${longNonCommute.length}` : `${longNonCommute.length}`;
       }
       el.innerHTML = slice.length ? slice.map(t => {
-        const subLeft = t.c === "planned" ? esc(t.src || "Planirano") : `${esc(t.d)} ${esc(t.t)}`;
+        const subLeft = t.c === "planned" ? esc(fmtSourceLabel(t.src || tr("Planirano", "Planned"))) : `${esc(t.d)} ${esc(t.t)}`;
         return `
         <div class="act-item ${selectedTrack && selectedTrack.id === t.id ? "sel" : ""}" data-id="${esc(t.id)}">
           <div class="act-top">
@@ -2408,7 +2438,7 @@
             <span><b>${fmtDist(t.km || 0, 2)}</b> · ${fmtEle(t.ele || 0, true)}</span>
           </div>
         </div>`;
-      }).join("") : `<div style="font-size:11.5px;color:var(--muted);padding:8px;">Nema ruta za zadani filter (&gt;10 km bez commutea).</div>`;
+      }).join("") : `<div style="font-size:11.5px;color:var(--muted);padding:8px;">${tr("Nema ruta za zadani filter.", "No routes match the current filter.")}</div>`;
       el.querySelectorAll(".act-item").forEach(node => {
         node.onclick = () => {
           const found = filteredTracks.find(x => x.id === node.dataset.id);
@@ -2595,9 +2625,10 @@
         `<line id="eleCross" x1="-10" y1="0" x2="-10" y2="54" stroke="#facc15" stroke-width="1.5" style="display:none;" />`;
       if (climbsEl) {
         const showClimbCat = !t || (CATS[t.c]?.group === "bike");
-        climbsEl.innerHTML = climbs.map((c, idx) =>
-          `<button class="climb-chip" data-cidx="${idx}" title="${tr("Klikni za prikaz uspona na karti", "Click to show climb on map")} (${fmtDist(c.startKm, 1)}–${fmtDist(c.endKm, 1)} · ${tr("maks.", "max")} ${c.maxGrade.toFixed(1)}%)"><span class="climb-dot" style="background:${c.color}"></span>${showClimbCat ? `<span class="climb-cat ${esc(c.catCls || "cat-4")}">${esc(c.cat || "Kat. 4")}</span>` : ""}<span>${tr("Uspon", "Climb")} ${idx + 1}: ${fmtDist(c.lenKm, 1)} · ${fmtEle(c.gainM, true)} (${c.avgGrade.toFixed(1)}%)</span></button>`
-        ).join("");
+        climbsEl.innerHTML = climbs.map((c, idx) => {
+          const catTxt = APP_LANG === "en" ? String(c.cat || "Kat. 4").replace("Kat.", "Cat.") : (c.cat || "Kat. 4");
+          return `<button class="climb-chip" data-cidx="${idx}" title="${tr("Klikni za prikaz uspona na karti", "Click to show climb on map")} (${fmtDist(c.startKm, 1)}–${fmtDist(c.endKm, 1)} · ${tr("maks.", "max")} ${c.maxGrade.toFixed(1)}%)"><span class="climb-dot" style="background:${c.color}"></span>${showClimbCat ? `<span class="climb-cat ${esc(c.catCls || "cat-4")}">${esc(catTxt)}</span>` : ""}<span>${tr("Uspon", "Climb")} ${idx + 1}: ${fmtDist(c.lenKm, 1)} · ${fmtEle(c.gainM, true)} (${c.avgGrade.toFixed(1)}%)</span></button>`;
+        }).join("");
         climbsEl.querySelectorAll("[data-cidx]").forEach((btn) => {
           btn.onclick = () => {
             const c = climbs[parseInt(btn.dataset.cidx, 10)];
@@ -2651,14 +2682,15 @@
       const prevIdx = Math.max(0, idx - 1);
       const stepM = ((t.km || 1) * 1000) / Math.max(1, ep.length - 1);
       const grade = idx > 0 && stepM > 15 ? (((ep[idx] - ep[prevIdx]) / stepM) * 100) : 0;
-      const distKm = (frac * (t.km || 0)).toFixed(1);
+      const distKm = frac * (t.km || 0);
       const cross = document.getElementById("eleCross");
       if (cross) {
         cross.setAttribute("x1", (frac * 300).toFixed(1));
         cross.setAttribute("x2", (frac * 300).toFixed(1));
         cross.style.display = "block";
       }
-      document.getElementById("eleTip").textContent = `${distKm} km · ${ep[idx]} m n.v. · nagib ${grade >= 0 ? "+" : ""}${grade.toFixed(1)}%`;
+      const eleLine = isImperial() ? `${eleVal(ep[idx])} ft` : `${ep[idx]} m n.v.`;
+      document.getElementById("eleTip").textContent = `${fmtDist(distKm, 1)} · ${eleLine} · ${tr("nagib", "grade")} ${grade >= 0 ? "+" : ""}${grade.toFixed(1)}%`;
       if (coords && coords.length >= 2) {
         const pt = coords[Math.min(coords.length - 1, Math.round(frac * (coords.length - 1)))];
         if (!eleCursorMarker) {
@@ -2712,7 +2744,7 @@
     function setDetailMinimized(min) {
       const card = document.getElementById("detailCard");
       card.classList.toggle("minimized", min);
-      document.getElementById("toggleMinBtn").title = min ? "Proširi karticu" : "Minimiziraj karticu";
+      document.getElementById("toggleMinBtn").title = min ? tr("Proširi karticu", "Expand card") : tr("Minimiziraj karticu", "Minimize card");
     }
     function closeDetailCard() {
       const card = document.getElementById("detailCard");
@@ -2725,7 +2757,7 @@
       renderList();
       updateMapPlaceBadge();
       const homeBadge = document.getElementById("homeMapCountBadge");
-      if (homeBadge) homeBadge.textContent = `${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} na karti`;
+      if (homeBadge) homeBadge.textContent = `${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)} ${tr("na karti", "on map")}`;
     }
 
     function renderTrackMarkersAndBtns(t) {
@@ -2740,7 +2772,7 @@
       if (coords.length >= 2) {
         const hi = L.polyline(segs, { renderer: hiRenderer, interactive: false, color: isPlan ? "#e879f9" : "#facc15", weight: 4.5, opacity: 1, dashArray: isPlan ? "8 5" : null }).addTo(highlightLayer);
         L.circleMarker(coords[0], { renderer: hiRenderer, interactive: false, radius: 6, color: "#14532d", fillColor: "#22c55e", fillOpacity: 1, weight: 2 }).bindTooltip("Start").addTo(highlightLayer);
-        L.circleMarker(coords[coords.length - 1], { renderer: hiRenderer, interactive: false, radius: 6, color: "#7f1d1d", fillColor: "#ef4444", fillOpacity: 1, weight: 2 }).bindTooltip("Cilj").addTo(highlightLayer);
+        L.circleMarker(coords[coords.length - 1], { renderer: hiRenderer, interactive: false, radius: 6, color: "#7f1d1d", fillColor: "#ef4444", fillOpacity: 1, weight: 2 }).bindTooltip(tr("Cilj", "Finish")).addTo(highlightLayer);
         // Prekidi GPS zapisa (segmenti koje sync nije premostio): isprekidana siva linija + tooltip s razmakom,
         // da rupa na ruti ne izgleda kao greška u prikazu.
         for (let si = 0; si < segs.length - 1; si++) {
@@ -2749,14 +2781,14 @@
           const gapM = havM(a, b);
           gaps.push(gapM);
           L.polyline([a, b], { renderer: hiRenderer, interactive: true, color: "#94a3b8", weight: 3, opacity: 0.9, dashArray: "2 7", lineCap: "round" })
-            .bindTooltip(`Prekid GPS zapisa · ${gapM >= 1000 ? (gapM / 1000).toFixed(2) + " km" : Math.round(gapM) + " m"} bez točaka`, { sticky: true })
+            .bindTooltip(`${tr("Prekid GPS zapisa", "GPS gap")} · ${fmtShortDistM(gapM)} ${tr("bez točaka", "without points")}`, { sticky: true })
             .addTo(highlightLayer);
         }
         bounds = hi.getBounds();
         document.getElementById("navStartBtn").href = `https://www.google.com/maps/dir/?api=1&destination=${coords[0][0].toFixed(5)},${coords[0][1].toFixed(5)}`;
       }
       const revBtn = document.getElementById("revDirBtn");
-      revBtn.textContent = isReversed ? "⇄ Obrnuto ✓" : "⇄ Obrni";
+      revBtn.textContent = isReversed ? tr("⇄ Obrnuto ✓", "⇄ Reversed ✓") : tr("⇄ Obrni", "⇄ Reverse");
       revBtn.style.borderColor = isReversed ? "#facc15" : "var(--border)";
       return { coords, bounds, gaps };
     }
@@ -2766,11 +2798,11 @@
       if (!btn) return;
       const isThisActive = liveNav.active && selectedTrack && liveNav.track && liveNav.track.id === selectedTrack.id;
       if (isThisActive) {
-        btn.innerHTML = `${ic("stop")} Zaustavi praćenje`;
+        btn.innerHTML = `${ic("stop")} ${tr("Zaustavi praćenje", "Stop tracking")}`;
         btn.style.background = "linear-gradient(135deg,#dc2626,#ef4444)";
         btn.style.borderColor = "#f87171";
       } else {
-        btn.innerHTML = `${ic("nav")} Prati rutu`;
+        btn.innerHTML = `${ic("nav")} ${tr("Prati rutu", "Follow route")}`;
         btn.style.background = "linear-gradient(135deg,#059669,#10b981)";
         btn.style.borderColor = "#34d399";
       }
@@ -2793,14 +2825,14 @@
       const isPlan = t.c === "planned";
 
       document.getElementById("detTitle").textContent = t.n;
-      const mergedBadge = (t.merged && t.merged.length > 1) ? ` · spojeno (${t.merged.length} dijela)` : "";
+      const mergedBadge = (t.merged && t.merged.length > 1) ? ` · ${tr("spojeno", "merged")} (${t.merged.length})` : "";
       document.getElementById("detDate").textContent = isPlan
-        ? `${tr("Planirana ruta", "Planned route")} · ${fmtDist(t.km, 1)} · ${fmtEle(t.ele, true)} · ${t.src || tr("Planirano", "Planned")}`
+        ? `${tr("Planirana ruta", "Planned route")} · ${fmtDist(t.km, 1)} · ${fmtEle(t.ele, true)} · ${fmtSourceLabel(t.src || tr("Planirano", "Planned"))}`
         : `${t.d} ${tr("u", "at")} ${t.t} · ${fmtDist(t.km, 1)} · ${fmtEle(t.ele, true)} · ${CATS[t.c].label}${mergedBadge}`;
       const gapTxt = gaps.length
-        ? `${gaps.length} ${gaps.length === 1 ? "prekid" : "prekida"} GPS zapisa (${gaps.map(g => g >= 1000 ? (g / 1000).toFixed(1) + " km" : Math.round(g) + " m").join(", ")}) – isprekidano na karti`
+        ? `${gaps.length} ${tr(gaps.length === 1 ? "prekid" : "prekida", gaps.length === 1 ? "gap" : "gaps")} GPS (${gaps.map(g => fmtShortDistM(g)).join(", ")}) – ${tr("isprekidano na karti", "dashed on map")}`
         : "";
-      document.getElementById("detGear").textContent = [t.g ? `Oprema: ${t.g}` : "", gapTxt].filter(Boolean).join(" · ");
+      document.getElementById("detGear").textContent = [t.g ? `${tr("Oprema:", "Gear:")} ${t.g}` : "", gapTxt].filter(Boolean).join(" · ");
       const wxEl = document.getElementById("detWx");
       if (t.wx && !t.cm && (CATS[t.c]?.group === "bike" || t.c === "hike")) {
         const tTxt = t.wx.t1 === t.wx.t2 ? fmtTemp(t.wx.t1) : `${isImperial() ? Math.round(t.wx.t1 * 9 / 5 + 32) : t.wx.t1}–${fmtTemp(t.wx.t2)}`;
@@ -2836,9 +2868,9 @@
       const matches = getMatchedRides(t);
       if (matches.length >= 2) {
         const bestSpd = [...matches].sort((a, b) => (b.spd || 0) - (a.spd || 0))[0];
-        mBox.innerHTML = `<span>${ic("repeat")} Prijeđeno <b>${matches.length}×</b></span>` +
-          (bestSpd && bestSpd.id !== t.id ? `<button class="matched-link" id="jumpBestMatch">Najbrži prolaz: ${bestSpd.spd} km/h (${bestSpd.d})</button>` : `<span style="color:#86efac;">${ic("star")} Ovo je najbrži prolaz!</span>`) +
-          `<button class="matched-link" id="openCompareBtn">${ic("chart")} Usporedi sve (${matches.length})</button>`;
+        mBox.innerHTML = `<span>${ic("repeat")} ${tr("Prijeđeno", "Completed")} <b>${matches.length}×</b></span>` +
+          (bestSpd && bestSpd.id !== t.id ? `<button class="matched-link" id="jumpBestMatch">${tr("Najbrži prolaz:", "Fastest pass:")} ${fmtSpd(bestSpd.spd)} (${bestSpd.d})</button>` : `<span style="color:#86efac;">${ic("star")} ${tr("Ovo je najbrži prolaz!", "This is your fastest pass!")}</span>`) +
+          `<button class="matched-link" id="openCompareBtn">${ic("chart")} ${tr("Usporedi sve", "Compare all")} (${matches.length})</button>`;
         mBox.classList.add("show");
         const jb = document.getElementById("jumpBestMatch");
         if (jb) jb.onclick = () => selectTrack(bestSpd, true);
@@ -2849,16 +2881,16 @@
         mBox.innerHTML = "";
       }
       const offBtn = document.getElementById("offlineCacheBtn");
-      if (offBtn) { offBtn.innerHTML = `${ic("download")} Offline karta`; offBtn.disabled = false; }
+      if (offBtn) { offBtn.innerHTML = `${ic("download")} ${tr("Offline karta", "Offline map")}`; offBtn.disabled = false; }
 
-      const mergedInfo = (t.merged && t.merged.length > 1) ? ` Spojeni Garmin Connect ID-ovi: ${t.merged.join(", ")}.` : "";
-      document.getElementById("detDesc").textContent = (t.desc || "") + mergedInfo;
+      const mergedInfo = (t.merged && t.merged.length > 1) ? ` ${tr("Spojeni Garmin Connect ID-ovi:", "Merged Garmin Connect IDs:")} ${t.merged.join(", ")}.` : "";
+      document.getElementById("detDesc").textContent = (t.desc ? fmtSourceLabel(t.desc) : "") + mergedInfo;
       const cachedOsm = osmCache.get(t.id);
       document.getElementById("osmResult").innerHTML = cachedOsm ? cachedOsm.html : "";
       if (cachedOsm) plotPois(cachedOsm.pois);
       const surfBox = document.getElementById("surfaceBox");
       const surfBtn = document.getElementById("surfaceBtn");
-      if (surfBtn) { surfBtn.disabled = false; surfBtn.textContent = "Podloga (OSM)"; }
+      if (surfBtn) { surfBtn.disabled = false; surfBtn.textContent = tr("Podloga (OSM)", "Surface (OSM)"); }
       if (surfBox) {
         const cachedSurf = surfaceCache.get(t.id);
         if (cachedSurf) {
@@ -2874,7 +2906,7 @@
       if (hrBtn) {
         hrBtn.style.display = (!isPlan && t.hr > 0) ? "" : "none";
         hrBtn.disabled = false;
-        hrBtn.textContent = "Zone pulsa";
+        hrBtn.textContent = tr("Zone pulsa", "HR Zones");
       }
       if (hrBox) {
         const cachedHr = hrZonesCache.get(t.id);
@@ -2901,7 +2933,7 @@
       if (editBtn) {
         editBtn.disabled = demoLocked;
         editBtn.style.display = demoLocked ? "none" : "";
-        editBtn.title = demoLocked ? "Demo rute se ne mogu uređivati" : "Preimenuj ili promijeni kategoriju";
+        editBtn.title = demoLocked ? tr("Demo rute se ne mogu uređivati", "Demo routes cannot be edited") : tr("Preimenuj ili promijeni kategoriju", "Rename or change category");
       }
       document.getElementById("delPlanBtn").style.display = (t.local || (isPlan && t.id.startsWith("plan_"))) ? "" : "none";
       document.getElementById("webSearchBtn").href = `https://www.google.com/search?q=${encodeURIComponent(t.n + " gpx ruta")}`;
@@ -3148,9 +3180,9 @@
       });
 
       const lines = [];
-      lines.push(names.length ? `<b>Mjesta:</b> ${names.map(esc).join(" → ")}` : "Nije moguće dohvatiti nazive mjesta.");
+      lines.push(names.length ? `<b>${tr("Mjesta:", "Places:")}</b> ${names.map(esc).join(" → ")}` : tr("Nije moguće dohvatiti nazive mjesta.", "Unable to fetch place names."));
       if (poiNames.length) {
-        lines.push(`<b>Zanimljivosti uz rutu:</b> ${poiNames.slice(0, 14).map(esc).join(", ")}`);
+        lines.push(`<b>${tr("Zanimljivosti uz rutu:", "Points of interest:")}</b> ${poiNames.slice(0, 14).map(esc).join(", ")}`);
       }
       const html = lines.join("<br>");
       cacheSetBounded(osmCache, t.id, { html, pois: osmPois }, 40);
@@ -3161,11 +3193,11 @@
     };
 
     const SURFACE_META = [
-      { key: "paved",   label: "Asfalt / Beton",        color: "#64748b" },
-      { key: "gravel",  label: "Makadam / Šljunak",     color: "#f59e0b" },
-      { key: "dirt",    label: "Šumski / Zemljani put", color: "#b45309" },
-      { key: "path",    label: "Staza / Singletrack",   color: "#22c55e" },
-      { key: "unknown", label: "Ostalo",                color: "#475569" }
+      { key: "paved",   label: "Asfalt / Beton",        labelEn: "Paved / Asphalt",    color: "#64748b" },
+      { key: "gravel",  label: "Makadam / Šljunak",     labelEn: "Gravel",             color: "#f59e0b" },
+      { key: "dirt",    label: "Šumski / Zemljani put", labelEn: "Forest / Dirt road", color: "#b45309" },
+      { key: "path",    label: "Staza / Singletrack",   labelEn: "Trail / Singletrack",color: "#22c55e" },
+      { key: "unknown", label: "Ostalo",                labelEn: "Other",              color: "#475569" }
     ];
 
     function ptToSegDistM(lat, lon, aLat, aLon, bLat, bLon) {
@@ -3200,18 +3232,18 @@
       const coords = getFlatCoords(t);
       if (coords.length < 2) return;
       btn.disabled = true;
-      btn.textContent = "Analiziram...";
-      box.innerHTML = `<div class="surf-head"><span>Dohvaćam OSM podlogu duž rute...</span></div>`;
+      btn.textContent = tr("Analiziram...", "Analyzing...");
+      box.innerHTML = `<div class="surf-head"><span>${tr("Dohvaćam OSM podlogu duž rute...", "Fetching OSM surface data along route...")}</span></div>`;
       box.classList.add("show");
 
       const sample = samplePoints(coords, Math.min(18, Math.max(8, Math.round((t.km || 5) * 0.9))));
       const ways = await fetchOverpassWays(sample);
       if (!selectedTrack || selectedTrack.id !== t.id) return;
       btn.disabled = false;
-      btn.textContent = "Podloga (OSM)";
+      btn.textContent = tr("Podloga (OSM)", "Surface (OSM)");
 
       if (!ways) {
-        box.innerHTML = `<div class="surf-head"><span style="color:#fca5a5;">Overpass API privremeno nije dostupan. Pokušaj ponovno za minutu.</span></div>`;
+        box.innerHTML = `<div class="surf-head"><span style="color:#fca5a5;">${tr("Overpass API privremeno nije dostupan. Pokušaj ponovno za minutu.", "Overpass API is temporarily unavailable. Try again in a minute.")}</span></div>`;
         return;
       }
       const counts = { paved: 0, gravel: 0, dirt: 0, path: 0, unknown: 0 };
@@ -3236,14 +3268,15 @@
         const cnt = counts[m.key];
         if (!cnt) continue;
         const pct = Math.round((cnt / n) * 100);
-        const kmPart = (totalKm * (cnt / n)).toFixed(1);
-        barSegs.push(`<div style="width:${(cnt / n) * 100}%;background:${m.color};" title="${esc(m.label)}: ${pct}% (${kmPart} km)"></div>`);
-        legItems.push(`<span class="surf-item"><i class="surf-dot" style="background:${m.color}"></i><b>${esc(m.label)}</b> ${pct}% (${kmPart} km)</span>`);
+        const kmPart = fmtDist(totalKm * (cnt / n), 1);
+        const mLbl = APP_LANG === "en" ? (m.labelEn || m.label) : m.label;
+        barSegs.push(`<div style="width:${(cnt / n) * 100}%;background:${m.color};" title="${esc(mLbl)}: ${pct}% (${kmPart})"></div>`);
+        legItems.push(`<span class="surf-item"><i class="surf-dot" style="background:${m.color}"></i><b>${esc(mLbl)}</b> ${pct}% (${kmPart})</span>`);
       }
       const html = `
         <div class="surf-head">
-          <span>Podloga (OSM · ${sample.length} dionica)</span>
-          <strong>${totalKm.toFixed(1)} km</strong>
+          <span>${tr(`Podloga (OSM · ${sample.length} dionica)`, `Surface (OSM · ${sample.length} segments)`)}</span>
+          <strong>${fmtDist(totalKm, 1)}</strong>
         </div>
         <div class="surf-bar">${barSegs.join("")}</div>
         <div class="surf-legend">${legItems.join("")}</div>
@@ -3275,12 +3308,13 @@
           const s = zonesSec[idx];
           if (s <= 0) return;
           const pct = Math.round((s / tot) * 100);
-          barSegs.push(`<div style="width:${(s / tot) * 100}%;background:${z.color};" title="${esc(z.name)}: ${pct}% (${fmtMmSsHr(s)})"></div>`);
+          const zName = APP_LANG === "en" ? (z.nameEn || z.name) : z.name;
+          barSegs.push(`<div style="width:${(s / tot) * 100}%;background:${z.color};" title="${esc(zName)}: ${pct}% (${fmtMmSsHr(s)})"></div>`);
           legItems.push(`<span class="surf-item"><i class="surf-dot" style="background:${z.color}"></i><b>Z${idx + 1}</b> ${pct}% (${fmtMmSsHr(s)})</span>`);
         });
         return `
           <div class="surf-head">
-            <span>Zone pulsa (HRmax ${prefs.hrMax} bpm · GPX)</span>
+            <span>${tr("Zone pulsa", "HR Zones")} (HRmax ${prefs.hrMax} bpm · GPX)</span>
             <strong>TRIMP ${trimp}</strong>
           </div>
           <div class="surf-bar">${barSegs.join("")}</div>
@@ -3289,9 +3323,10 @@
       }
       const zi = hrZoneIndex(t.hr || 0, prefs.hrMax);
       const z = HR_ZONES[zi];
+      const zName = APP_LANG === "en" ? (z.nameEn || z.name) : z.name;
       return `
         <div class="surf-head">
-          <span>Prosj. zona: <b style="color:${z.color};">${esc(z.name)}</b> (${Number(t.hr)} bpm)</span>
+          <span>${tr("Prosj. zona:", "Avg zone:")} <b style="color:${z.color};">${esc(zName)}</b> (${Number(t.hr)} bpm)</span>
           <strong>TRIMP ${trimp}</strong>
         </div>
         <div class="surf-bar"><div style="width:100%;background:${z.color};"></div></div>
@@ -3366,19 +3401,19 @@
     function buildActFilterPillsHtml(attrName, curVal) {
       return `
         <div class="top10-pills">
-          <button type="button" class="top10-pill ${curVal === "all" ? "active" : ""}" ${attrName}="all">Sve</button>
-          <button type="button" class="top10-pill ${curVal === "bike" ? "active" : ""}" ${attrName}="bike">${ic("bike")} Bicikl</button>
-          <button type="button" class="top10-pill ${curVal === "foot" ? "active" : ""}" ${attrName}="foot">${ic("hike")} Pješačenje</button>
+          <button type="button" class="top10-pill ${curVal === "all" ? "active" : ""}" ${attrName}="all">${tr("Sve", "All")}</button>
+          <button type="button" class="top10-pill ${curVal === "bike" ? "active" : ""}" ${attrName}="bike">${ic("bike")} ${tr("Bicikl", "Bike")}</button>
+          <button type="button" class="top10-pill ${curVal === "foot" ? "active" : ""}" ${attrName}="foot">${ic("hike")} ${tr("Pješačenje", "Foot")}</button>
         </div>`;
     }
 
     // TRAINING_HELPERS_START
     const HR_ZONES = [
-      { id: "z1", name: "Z1 Oporavak",     minPct: 0.00, maxPct: 0.60, color: "#64748b", lbl: "< 60%" },
-      { id: "z2", name: "Z2 Aerobna baza", minPct: 0.60, maxPct: 0.70, color: "#3b82f6", lbl: "60–70%" },
-      { id: "z3", name: "Z3 Tempo",        minPct: 0.70, maxPct: 0.80, color: "#22c55e", lbl: "70–80%" },
-      { id: "z4", name: "Z4 Prag",         minPct: 0.80, maxPct: 0.90, color: "#f59e0b", lbl: "80–90%" },
-      { id: "z5", name: "Z5 Maksimum",     minPct: 0.90, maxPct: 9.99, color: "#ef4444", lbl: "≥ 90%" }
+      { id: "z1", name: "Z1 Oporavak",     nameEn: "Z1 Recovery",     minPct: 0.00, maxPct: 0.60, color: "#64748b", lbl: "< 60%" },
+      { id: "z2", name: "Z2 Aerobna baza", nameEn: "Z2 Aerobic base", minPct: 0.60, maxPct: 0.70, color: "#3b82f6", lbl: "60–70%" },
+      { id: "z3", name: "Z3 Tempo",        nameEn: "Z3 Tempo",        minPct: 0.70, maxPct: 0.80, color: "#22c55e", lbl: "70–80%" },
+      { id: "z4", name: "Z4 Prag",         nameEn: "Z4 Threshold",    minPct: 0.80, maxPct: 0.90, color: "#f59e0b", lbl: "80–90%" },
+      { id: "z5", name: "Z5 Maksimum",     nameEn: "Z5 Maximum",      minPct: 0.90, maxPct: 9.99, color: "#ef4444", lbl: "≥ 90%" }
     ];
 
     function estimateDefaultHrMax(tracks) {
@@ -3485,10 +3520,11 @@
           if (tr > 0) { weekTrimp += tr; weekCnt++; }
         }
       }
-      let stateLabel = "Održavanje", stateColor = "#38bdf8";
-      if (last.tsb >= 5) { stateLabel = "Svjež / Spreman"; stateColor = "#34d399"; }
-      else if (last.tsb < -28) { stateLabel = "Visok umor"; stateColor = "#ef4444"; }
-      else if (last.tsb < -10) { stateLabel = "Optimalan trening"; stateColor = "#f59e0b"; }
+      const isEn = typeof APP_LANG !== "undefined" && APP_LANG === "en";
+      let stateLabel = isEn ? "Maintenance" : "Održavanje", stateColor = "#38bdf8";
+      if (last.tsb >= 5) { stateLabel = isEn ? "Fresh / Ready" : "Svjež / Spreman"; stateColor = "#34d399"; }
+      else if (last.tsb < -28) { stateLabel = isEn ? "High fatigue" : "Visok umor"; stateColor = "#ef4444"; }
+      else if (last.tsb < -10) { stateLabel = isEn ? "Optimal training" : "Optimalan trening"; stateColor = "#f59e0b"; }
 
       return {
         endIso,
@@ -3526,9 +3562,9 @@
       if (totalPages <= 1) return "";
       return `
         <div class="pager-bar" data-pager-scope="${scope}">
-          <button type="button" class="mini-btn pager-btn" data-pg="${page - 1}" ${page <= 1 ? "disabled" : ""}>${ic("chev-l")} <span>Prethodna</span></button>
-          <span class="pager-info">Str. <b>${page}</b> / ${totalPages} <span class="hide-xs">(${totalItems} ${unitLbl})</span></span>
-          <button type="button" class="mini-btn pager-btn" data-pg="${page + 1}" ${page >= totalPages ? "disabled" : ""}><span>Sljedeća</span> ${ic("chev-r")}</button>
+          <button type="button" class="mini-btn pager-btn" data-pg="${page - 1}" ${page <= 1 ? "disabled" : ""}>${ic("chev-l")} <span>${tr("Prethodna", "Previous")}</span></button>
+          <span class="pager-info">${tr("Str.", "Pg.")} <b>${page}</b> / ${totalPages} <span class="hide-xs">(${totalItems} ${unitLbl})</span></span>
+          <button type="button" class="mini-btn pager-btn" data-pg="${page + 1}" ${page >= totalPages ? "disabled" : ""}><span>${tr("Sljedeća", "Next")}</span> ${ic("chev-r")}</button>
         </div>`;
     }
 
@@ -3614,16 +3650,16 @@
 
       const cat = CATS[t.c] || { label: t.c, color: "#38bdf8", group: "bike" };
       const spdTxt = t.spd
-        ? (cat.group === "foot" ? fmtPace(t.km, t.dur) : `${t.spd.toFixed(1)} km/h`)
+        ? (cat.group === "foot" ? fmtPace(t.km, t.dur) : fmtSpd(t.spd, 1))
         : "–";
-      const wxTxt = t.wx ? `${wxIc(t.wx.ic)} ${t.wx.t1}–${t.wx.t2}°C (${esc(t.wx.txt)})` : "";
+      const wxTxt = t.wx ? `${wxIc(t.wx.ic)} ${isImperial() ? `${Math.round(Number(t.wx.t1) * 9/5 + 32)}–${Math.round(Number(t.wx.t2) * 9/5 + 32)}°F` : `${t.wx.t1}–${t.wx.t2}°C`} (${esc(t.wx.txt)})` : "";
 
       let daySwitcher = "";
       if (dayIds.length > 1) {
         daySwitcher = `<div class="sp-day-pills">${dayIds.map(did => {
           const dt = trackById.get(did);
           if (!dt) return "";
-          return `<button type="button" class="top10-pill ${did === id ? "active" : ""}" data-day-pick="${esc(did)}">${esc(dt.n)} (${Number(dt.km || 0).toFixed(1)} km)</button>`;
+          return `<button type="button" class="top10-pill ${did === id ? "active" : ""}" data-day-pick="${esc(did)}">${esc(dt.n)} (${fmtDist(dt.km || 0, 1)})</button>`;
         }).join("")}</div>`;
       }
 
@@ -3635,16 +3671,16 @@
         <div class="sp-head">
           <div>
             <div class="sp-title"><span class="swatch" style="background:${cat.color}"></span><span>${esc(t.n)}</span></div>
-            <div class="sp-sub">${esc(t.d)} u ${esc(t.t)} · ${esc(cat.label)}${t.g ? ` · ${esc(t.g)}` : ""}</div>
+            <div class="sp-sub">${esc(t.d)} ${tr("u", "at")} ${esc(t.t)} · ${esc(cat.label)}${t.g ? ` · ${esc(t.g)}` : ""}</div>
           </div>
           <div class="sp-actions">
-            <button type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:4px 10px;border-color:var(--accent);color:var(--accent);" data-open-map="${esc(t.id)}">${ic("map")} Velika karta</button>
-            <button type="button" class="mini-btn" style="flex:0 0 auto;padding:4px 8px;" data-close-preview="1" aria-label="Zatvori pregled">✕</button>
+            <button type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:4px 10px;border-color:var(--accent);color:var(--accent);" data-open-map="${esc(t.id)}">${ic("map")} ${tr("Velika karta", "Full map")}</button>
+            <button type="button" class="mini-btn" style="flex:0 0 auto;padding:4px 8px;" data-close-preview="1" aria-label="${tr("Zatvori pregled", "Close preview")}">✕</button>
           </div>
         </div>
         <div class="sp-chips">
-          <span class="sp-chip">${ic("ruler")} <b>${Number(t.km || 0).toFixed(2)} km</b></span>
-          <span class="sp-chip">${ic("mountain")} <b>+${Number(t.ele || 0)} m</b></span>
+          <span class="sp-chip">${ic("ruler")} <b>${fmtDist(t.km || 0, 2)}</b></span>
+          <span class="sp-chip">${ic("mountain")} <b>${fmtEle(t.ele || 0, true)}</b></span>
           <span class="sp-chip">${ic("clock")} <b>${fmtDur(t.dur)}</b></span>
           <span class="sp-chip">${ic("gauge")} <b>${spdTxt}</b></span>
           ${t.hr ? `<span class="sp-chip">${ic("heart")} <b>${Number(t.hr)}</b> bpm</span>` : ""}
@@ -3723,17 +3759,21 @@
     function fmtIsoDateHr(iso) {
       if (!iso) return "";
       const [yy, mm, dd] = iso.split("-").map(Number);
-      return `${dd}. ${MONTHS_HR[(mm || 1) - 1].toLowerCase()} ${yy}.`;
+      const ms = getMonthsShort();
+      if (APP_LANG === "en") return `${ms[(mm || 1) - 1]} ${dd}, ${yy}`;
+      return `${dd}. ${ms[(mm || 1) - 1].toLowerCase()} ${yy}.`;
     }
 
     function computeSummaryPeriod() {
       const anchor = new Date((sumAnchorIso || new Date().toISOString().slice(0, 10)) + "T00:00:00Z");
       const pad2 = (n) => String(n).padStart(2, "0");
       const toIso = (d) => `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
-      const wdNames = ["Ponedjeljak", "Utorak", "Srijeda", "Četvrtak", "Petak", "Subota", "Nedjelja"];
-      const mFull = ["Siječanj", "Veljača", "Ožujak", "Travanj", "Svibanj", "Lipanj", "Srpanj", "Kolovoz", "Rujan", "Listopad", "Studeni", "Prosinac"];
+      const wdNames = APP_LANG === "en"
+        ? ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+        : ["Ponedjeljak", "Utorak", "Srijeda", "Četvrtak", "Petak", "Subota", "Nedjelja"];
+      const mFull = getMonthsFull();
 
-      let startIso = "2000-01-01", endIso = "2099-12-31", rangeLabel = "Sve zabilježene aktivnosti";
+      let startIso = "2000-01-01", endIso = "2099-12-31", rangeLabel = tr("Sve zabilježene aktivnosti", "All recorded activities");
       let buckets = [];
 
       if (sumViewType === "week") {
@@ -3751,15 +3791,17 @@
         const daysInM = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
         startIso = `${yy}-${pad2(mm + 1)}-01`;
         endIso = `${yy}-${pad2(mm + 1)}-${pad2(daysInM)}`;
-        rangeLabel = `${mFull[mm]} ${yy}.`;
+        rangeLabel = APP_LANG === "en" ? `${mFull[mm]} ${yy}` : `${mFull[mm]} ${yy}.`;
+        const ms = getMonthsShort();
         for (let d = 1; d <= daysInM; d++) {
           const k = `${yy}-${pad2(mm + 1)}-${pad2(d)}`;
-          buckets.push({ key: k, label: `${d}. ${MONTHS_HR[mm].toLowerCase()}`, km: 0, dur: 0, ele: 0, cal: 0, cnt: 0, firstId: null, ids: [] });
+          const lbl = APP_LANG === "en" ? `${ms[mm]} ${d}` : `${d}. ${ms[mm].toLowerCase()}`;
+          buckets.push({ key: k, label: lbl, km: 0, dur: 0, ele: 0, cal: 0, cnt: 0, firstId: null, ids: [] });
         }
       } else if (sumViewType === "year") {
         const yy = anchor.getUTCFullYear();
         startIso = `${yy}-01-01`; endIso = `${yy}-12-31`;
-        rangeLabel = `Godina ${yy}.`;
+        rangeLabel = APP_LANG === "en" ? `Year ${yy}` : `Godina ${yy}.`;
         for (let m = 0; m < 12; m++) {
           const k = `${yy}-${pad2(m + 1)}`;
           buckets.push({ key: k, label: mFull[m], km: 0, dur: 0, ele: 0, cal: 0, cnt: 0, firstId: null, ids: [] });
@@ -3768,9 +3810,9 @@
         const allYrs = Array.from(new Set(TRACKS.map(t => t.y))).filter(Boolean).sort((a, b) => a - b);
         const minY = allYrs[0] || new Date().getFullYear(), maxY = allYrs[allYrs.length - 1] || minY;
         startIso = `${minY}-01-01`; endIso = `${maxY}-12-31`;
-        rangeLabel = `${minY}. – ${maxY}. (Sveukupno)`;
+        rangeLabel = APP_LANG === "en" ? `${minY} – ${maxY} (All-time)` : `${minY}. – ${maxY}. (Sveukupno)`;
         allYrs.forEach(y => {
-          buckets.push({ key: String(y), label: `${y}.`, km: 0, dur: 0, ele: 0, cal: 0, cnt: 0, firstId: null, ids: [] });
+          buckets.push({ key: String(y), label: APP_LANG === "en" ? String(y) : `${y}.`, km: 0, dur: 0, ele: 0, cal: 0, cnt: 0, firstId: null, ids: [] });
         });
       }
 
@@ -3822,14 +3864,14 @@
 
       const dr = computeTracksDateRange(TRACKS);
       document.getElementById("statsSub").textContent = TRACKS.length
-        ? `Razdoblje ${dr.min_date} – ${dr.max_date} · Ukupno ${TRACKS.length} GPS aktivnosti`
-        : "Nema učitanih ruta";
+        ? tr(`Razdoblje ${dr.min_date} – ${dr.max_date} · Ukupno ${TRACKS.length} GPS aktivnosti`, `Period ${dr.min_date} – ${dr.max_date} · Total ${TRACKS.length} GPS activities`)
+        : tr("Nema učitanih ruta", "No routes loaded");
 
       if (!TRACKS.length) {
         body.innerHTML = `<div class="e-card" style="padding:26px;text-align:center;color:var(--muted);font-size:13.5px;display:flex;flex-direction:column;align-items:center;gap:10px;">
-          <strong style="color:var(--text);font-size:15px;">Još nemaš ruta za statistiku</strong>
-          <span>Učitaj svoje GPX, FIT, TCX ili ZIP datoteke u Pregledu kako bi se prikazali grafikoni, rekordi i trening opterećenje.</span>
-          <button type="button" id="statsEmptyUploadBtn" class="pill-btn brand">Učitaj GPX / FIT / TCX / ZIP</button>
+          <strong style="color:var(--text);font-size:15px;">${tr("Još nemaš ruta za statistiku", "No routes for statistics yet")}</strong>
+          <span>${tr("Učitaj svoje GPX, FIT, TCX ili ZIP datoteke u Pregledu kako bi se prikazali grafikoni, rekordi i trening opterećenje.", "Upload your GPX, FIT, TCX or ZIP files in Overview to see charts, records and training load.")}</span>
+          <button type="button" id="statsEmptyUploadBtn" class="pill-btn brand">${tr("Učitaj GPX / FIT / TCX / ZIP", "Upload GPX / FIT / TCX / ZIP")}</button>
         </div>`;
         const sb = document.getElementById("statsEmptyUploadBtn");
         if (sb) sb.onclick = () => openUploadModal();
@@ -3855,73 +3897,73 @@
           <div class="e-card sum-ctrl-card">
             <div class="sum-ctrl-bar">
               <div class="sum-seg-4" id="sumViewTabs">
-                <button class="seg-btn ${sumViewType === "week" ? "active" : ""}" data-sv="week">Tjedan</button>
-                <button class="seg-btn ${sumViewType === "month" ? "active" : ""}" data-sv="month">Mjesec</button>
-                <button class="seg-btn ${sumViewType === "year" ? "active" : ""}" data-sv="year">Godina</button>
-                <button class="seg-btn ${sumViewType === "lifetime" ? "active" : ""}" data-sv="lifetime">Sveukupno</button>
+                <button class="seg-btn ${sumViewType === "week" ? "active" : ""}" data-sv="week">${tr("Tjedan", "Week")}</button>
+                <button class="seg-btn ${sumViewType === "month" ? "active" : ""}" data-sv="month">${tr("Mjesec", "Month")}</button>
+                <button class="seg-btn ${sumViewType === "year" ? "active" : ""}" data-sv="year">${tr("Godina", "Year")}</button>
+                <button class="seg-btn ${sumViewType === "lifetime" ? "active" : ""}" data-sv="lifetime">${tr("Sveukupno", "All-time")}</button>
               </div>
               <div class="sum-ctrl-right">
-                <select id="sumCatSel" aria-label="Tip aktivnosti" style="width:auto;min-width:155px;padding:6px 10px;">
-                  <option value="all" ${sumCatFilter === "all" ? "selected" : ""}>Svi tipovi</option>
+                <select id="sumCatSel" aria-label="${tr("Tip aktivnosti", "Activity type")}" style="width:auto;min-width:155px;padding:6px 10px;">
+                  <option value="all" ${sumCatFilter === "all" ? "selected" : ""}>${tr("Svi tipovi", "All types")}</option>
                   ${COMPLETED_CAT_KEYS.map(k => `<option value="${k}" ${sumCatFilter === k ? "selected" : ""}>${CATS[k].label}</option>`).join("")}
                 </select>
                 <span class="sum-range-pill">${esc(sp.rangeLabel)}</span>
                 <div class="sum-nav-grp">
-                  <button id="sumPrevBtn" class="pill-btn" style="padding:6px 9px;" ${navDisabled} title="Prethodno razdoblje">${ic("chev-l")}</button>
+                  <button id="sumPrevBtn" class="pill-btn" style="padding:6px 9px;" ${navDisabled} title="${tr("Prethodno razdoblje", "Previous period")}">${ic("chev-l")}</button>
                   <input id="sumDateInput" class="input feed-date-inp" type="date" value="${esc(sumAnchorIso)}" style="width:138px;" ${navDisabled} />
-                  <button id="sumNextBtn" class="pill-btn" style="padding:6px 9px;" ${navDisabled} title="Sljedeće razdoblje">${ic("chev-r")}</button>
+                  <button id="sumNextBtn" class="pill-btn" style="padding:6px 9px;" ${navDisabled} title="${tr("Sljedeće razdoblje", "Next period")}">${ic("chev-r")}</button>
                 </div>
               </div>
             </div>
           </div>
 
           <div class="sum-kpi-row">
-            <div class="sum-kpi-card"><div class="sum-kpi-lbl">Udaljenost</div><div class="sum-kpi-val" style="color:var(--m-dist);">${sp.totKm.toFixed(2)}<span class="fm-unit">km</span></div></div>
-            <div class="sum-kpi-card"><div class="sum-kpi-lbl">Trajanje</div><div class="sum-kpi-val">${fmtDur(sp.totDur)}</div></div>
-            <div class="sum-kpi-card"><div class="sum-kpi-lbl">Uspon</div><div class="sum-kpi-val" style="color:var(--m-ele);">${Math.round(sp.totEle).toLocaleString("hr-HR")}<span class="fm-unit">m</span></div></div>
-            <div class="sum-kpi-card"><div class="sum-kpi-lbl">Kalorije</div><div class="sum-kpi-val" style="color:var(--m-cal);">${Math.round(sp.totCal).toLocaleString("hr-HR")}<span class="fm-unit">kcal</span></div></div>
-            <div class="sum-kpi-card"><div class="sum-kpi-lbl">Aktivnosti</div><div class="sum-kpi-val">${sp.periodTracks.length}</div></div>
+            <div class="sum-kpi-card"><div class="sum-kpi-lbl">${tr("Udaljenost", "Distance")}</div><div class="sum-kpi-val" style="color:var(--m-dist);">${distVal(sp.totKm).toFixed(2)}<span class="fm-unit">${distUnit()}</span></div></div>
+            <div class="sum-kpi-card"><div class="sum-kpi-lbl">${tr("Trajanje", "Duration")}</div><div class="sum-kpi-val">${fmtDur(sp.totDur)}</div></div>
+            <div class="sum-kpi-card"><div class="sum-kpi-lbl">${tr("Uspon", "Elevation")}</div><div class="sum-kpi-val" style="color:var(--m-ele);">${fmtNum(eleVal(sp.totEle))}<span class="fm-unit">${eleUnit()}</span></div></div>
+            <div class="sum-kpi-card"><div class="sum-kpi-lbl">${tr("Kalorije", "Calories")}</div><div class="sum-kpi-val" style="color:var(--m-cal);">${fmtNum(Math.round(sp.totCal))}<span class="fm-unit">kcal</span></div></div>
+            <div class="sum-kpi-card"><div class="sum-kpi-lbl">${tr("Aktivnosti", "Activities")}</div><div class="sum-kpi-val">${sp.periodTracks.length}</div></div>
           </div>
 
           <div class="sum-split-grid">
             <div class="e-card" style="padding:12px;">
-              <div class="e-card-title" style="margin-bottom:8px;"><span>Dinamika (${sumViewType === "week" ? "po danima" : sumViewType === "month" ? "po danima u mjesecu" : sumViewType === "year" ? "po mjesecima" : "po godinama"})</span></div>
+              <div class="e-card-title" style="margin-bottom:8px;"><span>${tr("Dinamika", "Breakdown")} (${sumViewType === "week" ? tr("po danima", "by day") : sumViewType === "month" ? tr("po danima u mjesecu", "by day of month") : sumViewType === "year" ? tr("po mjesecima", "by month") : tr("po godinama", "by year")})</span></div>
               <div class="tbl-wrap" style="max-height:none;overflow:visible;">
                 <table class="stbl sum-tbl">
-                  <thead><tr><th>Razdoblje</th><th>Udaljenost</th><th>Trajanje</th><th>Uspon</th><th class="sum-hide-sm">Kalorije</th><th>Akt.</th></tr></thead>
+                  <thead><tr><th>${tr("Razdoblje", "Period")}</th><th>${tr("Udaljenost", "Distance")}</th><th>${tr("Trajanje", "Duration")}</th><th>${tr("Uspon", "Elevation")}</th><th class="sum-hide-sm">${tr("Kalorije", "Calories")}</th><th>${tr("Akt.", "Act.")}</th></tr></thead>
                   <tbody>
                     ${brSlice.map(b => b.cnt > 0
-                      ? `<tr class="sum-has" data-jump="${esc(b.firstId)}" data-day-ids="${esc(b.ids.join(","))}"><td><b>${esc(b.label)}</b></td><td style="color:var(--m-dist);font-weight:600;">${b.km.toFixed(2)} km</td><td>${fmtDur(b.dur)}</td><td style="color:var(--m-ele);">${Math.round(b.ele)} m</td><td class="sum-hide-sm" style="color:var(--m-cal);">${Math.round(b.cal).toLocaleString("hr-HR")} kcal</td><td><b>${b.cnt}</b></td></tr>`
-                      : `<tr class="sum-empty"><td>${esc(b.label)}</td><td>0.00 km</td><td>0m</td><td>0 m</td><td class="sum-hide-sm">0 kcal</td><td>0</td></tr>`
+                      ? `<tr class="sum-has" data-jump="${esc(b.firstId)}" data-day-ids="${esc(b.ids.join(","))}"><td><b>${esc(b.label)}</b></td><td style="color:var(--m-dist);font-weight:600;">${fmtDist(b.km)}</td><td>${fmtDur(b.dur)}</td><td style="color:var(--m-ele);">${fmtEle(b.ele)}</td><td class="sum-hide-sm" style="color:var(--m-cal);">${fmtNum(Math.round(b.cal))} kcal</td><td><b>${b.cnt}</b></td></tr>`
+                      : `<tr class="sum-empty"><td>${esc(b.label)}</td><td>${fmtDist(0)}</td><td>0m</td><td>${fmtEle(0)}</td><td class="sum-hide-sm">0 kcal</td><td>0</td></tr>`
                     ).join("")}
                   </tbody>
                 </table>
               </div>
-              ${buildPagerHtml("break", sumBreakPage, brTotalPages, sp.buckets.length, "stavki")}
+              ${buildPagerHtml("break", sumBreakPage, brTotalPages, sp.buckets.length, tr("stavki", "items"))}
             </div>
 
             <div class="sum-right-col">
               <div class="e-card" style="padding:12px;">
-                <div class="e-card-title" style="margin-bottom:8px;"><span>Po tipu aktivnosti</span></div>
+                <div class="e-card-title" style="margin-bottom:8px;"><span>${tr("Po tipu aktivnosti", "By activity type")}</span></div>
                 ${typeRows.length ? `
                   <div class="tbl-wrap" style="max-height:none;overflow:visible;">
                     <table class="stbl sum-tbl">
-                      <thead><tr><th>Tip</th><th>Udaljenost</th><th>Trajanje</th><th>Uspon</th><th>Akt.</th></tr></thead>
+                      <thead><tr><th>${tr("Tip", "Type")}</th><th>${tr("Udaljenost", "Distance")}</th><th>${tr("Trajanje", "Duration")}</th><th>${tr("Uspon", "Elevation")}</th><th>${tr("Akt.", "Act.")}</th></tr></thead>
                       <tbody>
-                        ${typeRows.map(r => `<tr><td><span class="sport-pill ${esc(r.c)}">${esc(CATS[r.c].label)}</span></td><td style="color:var(--m-dist);font-weight:600;">${r.km.toFixed(2)} km</td><td>${fmtDur(r.dur)}</td><td style="color:var(--m-ele);">${Math.round(r.ele)} m</td><td><b>${r.cnt}</b></td></tr>`).join("")}
+                        ${typeRows.map(r => `<tr><td><span class="sport-pill ${esc(r.c)}">${esc(CATS[r.c].label)}</span></td><td style="color:var(--m-dist);font-weight:600;">${fmtDist(r.km)}</td><td>${fmtDur(r.dur)}</td><td style="color:var(--m-ele);">${fmtEle(r.ele)}</td><td><b>${r.cnt}</b></td></tr>`).join("")}
                       </tbody>
                     </table>
-                  </div>` : `<div style="font-size:13px;color:var(--muted);">Nema aktivnosti u odabranom razdoblju.</div>`}
+                  </div>` : `<div style="font-size:13px;color:var(--muted);">${tr("Nema aktivnosti u odabranom razdoblju.", "No activities in the selected period.")}</div>`}
               </div>
 
               ${sp.periodTracks.length ? `
               <div class="e-card" style="padding:12px;">
-                <div class="e-card-title" style="margin-bottom:8px;"><span>Aktivnosti u razdoblju (${sp.periodTracks.length})</span></div>
+                <div class="e-card-title" style="margin-bottom:8px;"><span>${tr("Aktivnosti u razdoblju", "Activities in period")} (${sp.periodTracks.length})</span></div>
                 <div class="tbl-wrap" style="max-height:none;overflow:visible;">
                   <table class="stbl sum-tbl">
-                    <thead><tr><th>Naziv</th><th>Datum</th><th>Udaljenost</th><th class="sum-hide-sm">Trajanje</th><th>Uspon</th></tr></thead>
+                    <thead><tr><th>${tr("Naziv", "Name")}</th><th>${tr("Datum", "Date")}</th><th>${tr("Udaljenost", "Distance")}</th><th class="sum-hide-sm">${tr("Trajanje", "Duration")}</th><th>${tr("Uspon", "Elevation")}</th></tr></thead>
                     <tbody>
-                      ${actSlice.map(t => `<tr class="yr-row" data-jump="${esc(t.id)}"><td><b>${esc(t.n)}</b></td><td style="white-space:nowrap;">${esc(t.d)}</td><td style="color:var(--m-dist);font-weight:600;white-space:nowrap;">${Number(t.km || 0).toFixed(2)} km</td><td class="sum-hide-sm" style="white-space:nowrap;">${fmtDur(t.dur)}</td><td style="color:var(--m-ele);white-space:nowrap;">+${Number(t.ele || 0)} m</td></tr>`).join("")}
+                      ${actSlice.map(t => `<tr class="yr-row" data-jump="${esc(t.id)}"><td><b>${esc(t.n)}</b></td><td style="white-space:nowrap;">${esc(t.d)}</td><td style="color:var(--m-dist);font-weight:600;white-space:nowrap;">${fmtDist(t.km || 0)}</td><td class="sum-hide-sm" style="white-space:nowrap;">${fmtDur(t.dur)}</td><td style="color:var(--m-ele);white-space:nowrap;">${fmtEle(t.ele || 0, true)}</td></tr>`).join("")}
                     </tbody>
                   </table>
                 </div>
@@ -3979,35 +4021,36 @@
         const filtKm = yrTracks.reduce((s, t) => s + t.km, 0);
         const filtEle = yrTracks.reduce((s, t) => s + (t.ele || 0), 0);
         const filtHrs = yrTracks.reduce((s, t) => s + (t.dur || 0), 0) / 3600;
-        const yrFilterLbl = yearsActFilter === "bike" ? "Samo Biciklizam" : (yearsActFilter === "foot" ? "Samo Pješačenje" : "Sve aktivnosti");
+        const yrFilterLbl = yearsActFilter === "bike" ? tr("Samo Biciklizam", "Cycling only") : (yearsActFilter === "foot" ? tr("Samo Pješačenje", "Foot only") : tr("Sve aktivnosti", "All activities"));
+        const ms = getMonthsShort();
 
         body.innerHTML = `
           <div class="stats-kpi">
-            <div class="sk-card clickable ${yearsActFilter === "bike" ? "filter-bike" : ""}" data-yfilter="bike" title="Klikni za filtriranje samo biciklističkih aktivnosti (ponovni klik miče filter)">
-              ${yearsActFilter === "bike" ? `<span class="sk-filter-tag">✓ Filtrirano</span>` : ""}
-              <b>${Math.round(totalBikeKm).toLocaleString("hr-HR")} km</b>
-              <span>Biciklizam (${TRACKS.filter(t=>CATS[t.c].group==="bike").length} vožnji)</span>
+            <div class="sk-card clickable ${yearsActFilter === "bike" ? "filter-bike" : ""}" data-yfilter="bike" title="${tr("Klikni za filtriranje samo biciklističkih aktivnosti (ponovni klik miče filter)", "Click to filter cycling activities only (click again to clear)")}">
+              ${yearsActFilter === "bike" ? `<span class="sk-filter-tag">✓ ${tr("Filtrirano", "Filtered")}</span>` : ""}
+              <b>${fmtNum(Math.round(distVal(totalBikeKm)))} ${distUnit()}</b>
+              <span>${tr("Biciklizam", "Cycling")} (${TRACKS.filter(t=>CATS[t.c].group==="bike").length} ${tr("vožnji", "rides")})</span>
             </div>
-            <div class="sk-card clickable ${yearsActFilter === "foot" ? "filter-foot" : ""}" data-yfilter="foot" title="Klikni za filtriranje samo pješačenja i planinarenja (ponovni klik miče filter)">
-              ${yearsActFilter === "foot" ? `<span class="sk-filter-tag">✓ Filtrirano</span>` : ""}
-              <b style="color:var(--m-cal);">${Math.round(totalFootKm).toLocaleString("hr-HR")} km</b>
-              <span>Pješačenje / Hiking (${TRACKS.filter(t=>CATS[t.c].group==="foot").length})</span>
+            <div class="sk-card clickable ${yearsActFilter === "foot" ? "filter-foot" : ""}" data-yfilter="foot" title="${tr("Klikni za filtriranje samo pješačenja i planinarenja (ponovni klik miče filter)", "Click to filter hiking and walking only (click again to clear)")}">
+              ${yearsActFilter === "foot" ? `<span class="sk-filter-tag">✓ ${tr("Filtrirano", "Filtered")}</span>` : ""}
+              <b style="color:var(--m-cal);">${fmtNum(Math.round(distVal(totalFootKm)))} ${distUnit()}</b>
+              <span>${tr("Pješačenje / Hiking", "Walking / Hiking")} (${TRACKS.filter(t=>CATS[t.c].group==="foot").length})</span>
             </div>
-            <div class="sk-card"><b style="color:var(--m-ele);">+${Math.round(filtEle).toLocaleString("hr-HR")} m</b><span>Ukupan uspon · ${Math.round(filtHrs)} sati</span></div>
-            <div class="sk-card ${yearsActFilter !== "all" ? "clickable" : ""}" data-yfilter="all" title="${yearsActFilter !== "all" ? "Klikni za poništavanje filtera" : ""}">
-              <b style="color:var(--text);">${Math.round(filtKm).toLocaleString("hr-HR")} km</b>
-              <span>${yearsActFilter === "all" ? "Sveukupno" : `Filtrirano (${yrTracks.length}) · klikni za reset`}</span>
+            <div class="sk-card"><b style="color:var(--m-ele);">+${fmtNum(eleVal(filtEle))} ${eleUnit()}</b><span>${tr("Ukupan uspon", "Total elevation")} · ${Math.round(filtHrs)} ${tr("sati", "hrs")}</span></div>
+            <div class="sk-card ${yearsActFilter !== "all" ? "clickable" : ""}" data-yfilter="all" title="${yearsActFilter !== "all" ? tr("Klikni za poništavanje filtera", "Click to clear filter") : ""}">
+              <b style="color:var(--text);">${fmtNum(Math.round(distVal(filtKm)))} ${distUnit()}</b>
+              <span>${yearsActFilter === "all" ? tr("Sveukupno", "All-time") : `${tr("Filtrirano", "Filtered")} (${yrTracks.length}) · ${tr("klikni za reset", "click to reset")}`}</span>
             </div>
           </div>
           <div class="e-card">
-            <div class="sec-title"><span>Kilometri po godinama · ${yrFilterLbl} (klikni godinu za mjesečni detalj)</span><span>Plava = Bicikl · Amber = Pješačenje</span></div>
+            <div class="sec-title"><span>${tr("Kilometri po godinama", "Distance by year")} · ${yrFilterLbl} (${tr("klikni godinu za mjesečni detalj", "click a year for monthly detail")})</span><span>${tr("Plava = Bicikl · Amber = Pješačenje", "Blue = Bike · Amber = Foot")}</span></div>
             <div class="bars-wrap">
               ${yRows.map(r => {
                 const bH = Math.round((r.bkm / maxYearKm) * 115);
                 const fH = Math.round((r.fkm / maxYearKm) * 115);
                 return `
                   <div class="bar-col ${r.y === selectedStatsYear ? "active" : ""}" data-yr="${r.y}">
-                    <div class="bar-top">${Math.round(r.bkm + r.fkm)}</div>
+                    <div class="bar-top">${Math.round(distVal(r.bkm + r.fkm))}</div>
                     <div class="bar-stack"><div class="bar-seg-bike" style="height:${bH}px"></div><div class="bar-seg-foot" style="height:${fH}px"></div></div>
                     <div class="bar-lbl">${r.y}</div>
                   </div>`;
@@ -4015,25 +4058,25 @@
             </div>
           </div>
           <div class="e-card">
-            <div class="sec-title"><span>Mjesečni pregled za ${selectedStatsYear}. godinu · ${yrFilterLbl}</span><button class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:4px 12px;" id="filterYearBtn">Prikaži ${selectedStatsYear}. na karti</button></div>
+            <div class="sec-title"><span>${APP_LANG === "en" ? `Monthly breakdown for ${selectedStatsYear}` : `Mjesečni pregled za ${selectedStatsYear}. godinu`} · ${yrFilterLbl}</span><button class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:4px 12px;" id="filterYearBtn">${APP_LANG === "en" ? `Show ${selectedStatsYear} on map` : `Prikaži ${selectedStatsYear}. na karti`}</button></div>
             <div class="bars-wrap" style="height:125px;">
               ${mRows.map(r => {
                 const bH = Math.round((r.bkm / maxMonthKm) * 82), fH = Math.round((r.fkm / maxMonthKm) * 82);
-                return `<div class="bar-col"><div class="bar-top">${(r.bkm+r.fkm)>0?Math.round(r.bkm+r.fkm):""}</div><div class="bar-stack"><div class="bar-seg-bike" style="height:${bH}px"></div><div class="bar-seg-foot" style="height:${fH}px"></div></div><div class="bar-lbl">${MONTHS_HR[r.m-1]}</div></div>`;
+                return `<div class="bar-col"><div class="bar-top">${(r.bkm+r.fkm)>0?Math.round(distVal(r.bkm+r.fkm)):""}</div><div class="bar-stack"><div class="bar-seg-bike" style="height:${bH}px"></div><div class="bar-seg-foot" style="height:${fH}px"></div></div><div class="bar-lbl">${ms[r.m-1]}</div></div>`;
               }).join("")}
             </div>
             <div class="tbl-wrap" style="margin-top:10px;max-height:190px;">
               <table class="stbl">
-                <thead><tr><th>Mjesec</th><th>Vožnje</th><th>Bicikl km</th><th>Pješ.</th><th>Pješ. km</th><th>Uspon</th><th>Sati</th></tr></thead>
-                <tbody>${mRows.filter(r => r.bc + r.fc > 0).map(r => `<tr><td><b>${MONTHS_HR[r.m-1]} ${selectedStatsYear}</b></td><td>${r.bc}</td><td>${r.bkm.toFixed(1)}</td><td>${r.fc}</td><td>${r.fkm.toFixed(1)}</td><td>+${Math.round(r.ele)} m</td><td>${(r.dur/3600).toFixed(1)} h</td></tr>`).join("")}</tbody>
+                <thead><tr><th>${tr("Mjesec", "Month")}</th><th>${tr("Vožnje", "Rides")}</th><th>${tr("Bicikl", "Bike")} ${distUnit()}</th><th>${tr("Pješ.", "Foot")}</th><th>${tr("Pješ.", "Foot")} ${distUnit()}</th><th>${tr("Uspon", "Elev.")}</th><th>${tr("Sati", "Hours")}</th></tr></thead>
+                <tbody>${mRows.filter(r => r.bc + r.fc > 0).map(r => `<tr><td><b>${ms[r.m-1]} ${selectedStatsYear}</b></td><td>${r.bc}</td><td>${distVal(r.bkm).toFixed(1)}</td><td>${r.fc}</td><td>${distVal(r.fkm).toFixed(1)}</td><td>${fmtEle(r.ele, true)}</td><td>${(r.dur/3600).toFixed(1)} h</td></tr>`).join("")}</tbody>
               </table>
             </div>
           </div>
           <div class="e-card">
             <div class="tbl-wrap" style="max-height:none;">
               <table class="stbl">
-                <thead><tr><th>Godina</th><th>Vožnje</th><th>Bicikl km</th><th>Pješ.</th><th>Pješ. km</th><th>Ukupno km</th><th>Uspon</th><th>Sati</th><th>Najdulja</th></tr></thead>
-                <tbody>${[...yRows].reverse().map(r => `<tr class="yr-row ${r.y===selectedStatsYear?"active":""}" data-yr="${r.y}"><td><b>${r.y}</b></td><td>${r.bc}</td><td>${r.bkm.toFixed(1)}</td><td>${r.fc}</td><td>${r.fkm.toFixed(1)}</td><td><b>${(r.bkm+r.fkm).toFixed(1)}</b></td><td>+${Math.round(r.ele).toLocaleString("hr-HR")} m</td><td>${(r.dur/3600).toFixed(1)} h</td><td>${r.maxT?`${r.maxT.km.toFixed(1)} km (${esc(r.maxT.n)})`:"–"}</td></tr>`).join("")}</tbody>
+                <thead><tr><th>${tr("Godina", "Year")}</th><th>${tr("Vožnje", "Rides")}</th><th>${tr("Bicikl", "Bike")} ${distUnit()}</th><th>${tr("Pješ.", "Foot")}</th><th>${tr("Pješ.", "Foot")} ${distUnit()}</th><th>${tr("Ukupno", "Total")} ${distUnit()}</th><th>${tr("Uspon", "Elev.")}</th><th>${tr("Sati", "Hours")}</th><th>${tr("Najdulja", "Longest")}</th></tr></thead>
+                <tbody>${[...yRows].reverse().map(r => `<tr class="yr-row ${r.y===selectedStatsYear?"active":""}" data-yr="${r.y}"><td><b>${r.y}</b></td><td>${r.bc}</td><td>${distVal(r.bkm).toFixed(1)}</td><td>${r.fc}</td><td>${distVal(r.fkm).toFixed(1)}</td><td><b>${distVal(r.bkm+r.fkm).toFixed(1)}</b></td><td>${fmtEle(r.ele, true)}</td><td>${(r.dur/3600).toFixed(1)} h</td><td>${r.maxT?`${fmtDist(r.maxT.km, 1)} (${esc(r.maxT.n)})`:"–"}</td></tr>`).join("")}</tbody>
               </table>
             </div>
           </div>`;
@@ -4072,7 +4115,7 @@
             const rgb = hasHike ? "245,158,11" : (hasBike ? "0,124,195" : "34,197,94");
             bg = `rgba(${rgb},${alpha})`;
           }
-          const title = items.length ? `${iso}: ${items.map(x => `${x.n} (${x.km} km)`).join(", ")}` : iso;
+          const title = items.length ? `${iso}: ${items.map(x => `${x.n} (${fmtDist(x.km, 1)})`).join(", ")}` : iso;
           cells.push(`<div class="cal-cell ${items.length?"has":""}" style="background:${bg}" title="${esc(title)}" ${items.length?`data-jump="${esc(items[0].id)}" data-day-ids="${esc(items.map(x=>x.id).join(","))}"`:""}></div>`);
         }
         const activeDays = dayMap.size;
@@ -4080,13 +4123,13 @@
           <div class="e-card">
             <div class="row" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:12px;gap:8px;">
               <div class="row" style="gap:8px;flex-wrap:wrap;">
-                <span style="font-size:13px;font-weight:600;">Godina:</span>
+                <span style="font-size:13px;font-weight:600;">${tr("Godina:", "Year:")}</span>
                 <select id="calYearSel" style="width:110px;">${[...years].reverse().map(y=>`<option value="${y}" ${y===selectedStatsYear?"selected":""}>${y}</option>`).join("")}</select>
                 ${buildActFilterPillsHtml("data-calact", calActFilter)}
               </div>
-              <div style="font-size:12px;color:var(--muted);">Aktivnih dana: <b style="color:var(--text);">${activeDays}</b> · Aktivnosti: <b style="color:var(--text);">${yrTracks.length}</b></div>
+              <div style="font-size:12px;color:var(--muted);">${tr("Aktivnih dana:", "Active days:")} <b style="color:var(--text);">${activeDays}</b> · ${tr("Aktivnosti:", "Activities:")} <b style="color:var(--text);">${yrTracks.length}</b></div>
             </div>
-            <div class="sec-title"><span>Kalendar aktivnosti ${selectedStatsYear}. (klikni obojeni dan za rutu)</span><span>Plava = Bicikl · Amber = Planinarenje · Zelena = Hodanje</span></div>
+            <div class="sec-title"><span>${APP_LANG === "en" ? `Activity calendar ${selectedStatsYear} (click a colored day for route)` : `Kalendar aktivnosti ${selectedStatsYear}. (klikni obojeni dan za rutu)`}</span><span>${tr("Plava = Bicikl · Amber = Planinarenje · Zelena = Hodanje", "Blue = Bike · Amber = Hiking · Green = Walking")}</span></div>
             <div class="cal-wrap"><div class="cal-grid">${cells.join("")}</div></div>
           </div>`;
         document.getElementById("calYearSel").onchange = (e) => { selectedStatsYear = parseInt(e.target.value, 10); renderStatsBody(); };
@@ -4095,10 +4138,17 @@
       }
 
       else if (activeTab === "trends") {
-        const wdLabels = ["Pon", "Uto", "Sri", "Čet", "Pet", "Sub", "Ned"];
+        const wdLabels = getWeekdaysShort();
+        const ms = getMonthsShort();
         const wdRows = Array.from({ length: 7 }, (_, i) => ({ lbl: wdLabels[i], bc: 0, bkm: 0, fc: 0, fkm: 0 }));
-        const mAgg = Array.from({ length: 12 }, (_, i) => ({ m: i + 1, lbl: MONTHS_HR[i], bkm: 0, fkm: 0, cnt: 0 }));
-        const bBuckets = [
+        const mAgg = Array.from({ length: 12 }, (_, i) => ({ m: i + 1, lbl: ms[i], bkm: 0, fkm: 0, cnt: 0 }));
+        const bBuckets = isImperial() ? [
+          { lbl: "< 6 mi", min: 0, max: 10, cnt: 0, km: 0 },
+          { lbl: "6–15 mi", min: 10, max: 25, cnt: 0, km: 0 },
+          { lbl: "15–30 mi", min: 25, max: 50, cnt: 0, km: 0 },
+          { lbl: "30–60 mi", min: 50, max: 100, cnt: 0, km: 0 },
+          { lbl: "60+ mi", min: 100, max: 1e9, cnt: 0, km: 0 }
+        ] : [
           { lbl: "< 10 km", min: 0, max: 10, cnt: 0, km: 0 },
           { lbl: "10–25 km", min: 10, max: 25, cnt: 0, km: 0 },
           { lbl: "25–50 km", min: 25, max: 50, cnt: 0, km: 0 },
@@ -4151,87 +4201,87 @@
 
         body.innerHTML = `
           <div class="tr-ctrl-bar">
-            <span style="font-size:12.5px;font-weight:600;">Prikaz trendova i grafova po aktivnosti:</span>
+            <span style="font-size:12.5px;font-weight:600;">${tr("Prikaz trendova i grafova po aktivnosti:", "Show trends & charts by activity:")}</span>
             ${buildActFilterPillsHtml("data-trendact", trendsActFilter)}
           </div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
             <div class="chart-card">
-              <div class="sec-title"><span>Kilometri po danima u tjednu</span><span>Pon–Ned</span></div>
+              <div class="sec-title"><span>${tr("Kilometri po danima u tjednu", "Distance by day of week")}</span><span>${tr("Pon–Ned", "Mon–Sun")}</span></div>
               <div class="bars-wrap" style="height:135px;">
                 ${wdRows.map(r => {
                   const tot = r.bkm + r.fkm;
                   const bH = Math.round((r.bkm / maxWdKm) * 92);
                   const fH = Math.round((r.fkm / maxWdKm) * 92);
-                  return `<div class="bar-col" title="${r.lbl}: ${Math.round(tot)} km (${r.bc + r.fc} akt.)"><div class="bar-top">${Math.round(tot)}</div><div class="bar-stack"><div class="bar-seg-bike" style="height:${bH}px"></div><div class="bar-seg-foot" style="height:${fH}px"></div></div><div class="bar-lbl">${r.lbl}</div></div>`;
+                  return `<div class="bar-col" title="${r.lbl}: ${Math.round(distVal(tot))} ${distUnit()} (${r.bc + r.fc} ${tr("akt.", "act.")})"><div class="bar-top">${Math.round(distVal(tot))}</div><div class="bar-stack"><div class="bar-seg-bike" style="height:${bH}px"></div><div class="bar-seg-foot" style="height:${fH}px"></div></div><div class="bar-lbl">${r.lbl}</div></div>`;
                 }).join("")}
               </div>
             </div>
             <div class="chart-card">
-              <div class="sec-title"><span>Sezonalnost (prosjek km / mjesec)</span><span>Prosjek ${nYrs} g.</span></div>
+              <div class="sec-title"><span>${tr(`Sezonalnost (prosjek ${distUnit()} / mjesec)`, `Seasonality (avg ${distUnit()} / month)`)}</span><span>${tr("Prosjek", "Avg")} ${nYrs} ${tr("g.", "yr")}</span></div>
               <div class="bars-wrap" style="height:135px;">
                 ${mAgg.map(r => {
                   const avgB = r.bkm / nYrs, avgF = r.fkm / nYrs, avgT = avgB + avgF;
                   const bH = Math.round((avgB / maxMonthAvgKm) * 92);
                   const fH = Math.round((avgF / maxMonthAvgKm) * 92);
-                  return `<div class="bar-col" title="${r.lbl}: prosj. ${Math.round(avgT)} km (${r.cnt} ukupno)"><div class="bar-top">${Math.round(avgT)}</div><div class="bar-stack"><div class="bar-seg-bike" style="height:${bH}px"></div><div class="bar-seg-foot" style="height:${fH}px"></div></div><div class="bar-lbl">${r.lbl}</div></div>`;
+                  return `<div class="bar-col" title="${r.lbl}: ${tr("prosj.", "avg")} ${Math.round(distVal(avgT))} ${distUnit()} (${r.cnt} ${tr("ukupno", "total")})"><div class="bar-top">${Math.round(distVal(avgT))}</div><div class="bar-stack"><div class="bar-seg-bike" style="height:${bH}px"></div><div class="bar-seg-foot" style="height:${fH}px"></div></div><div class="bar-lbl">${r.lbl}</div></div>`;
                 }).join("")}
               </div>
             </div>
           </div>
 
           <div class="chart-card">
-            <div class="sec-title"><span>Distribucija duljine vožnji (Bicikl)</span><span>Ukupno ${bBuckets.reduce((s,b)=>s+b.cnt,0)} vožnji</span></div>
+            <div class="sec-title"><span>${tr("Distribucija duljine vožnji (Bicikl)", "Ride distance distribution (Bike)")}</span><span>${tr("Ukupno", "Total")} ${bBuckets.reduce((s,b)=>s+b.cnt,0)} ${tr("vožnji", "rides")}</span></div>
             <div style="display:flex;flex-direction:column;gap:7px;">
               ${bBuckets.map(b => {
                 const wPct = Math.round((b.cnt / maxBuckCnt) * 100);
-                return `<div class="dist-row"><b>${b.lbl}</b><div class="dist-bar-bg"><div class="dist-bar-fill" style="width:${wPct}%"></div></div><span style="text-align:right;color:var(--muted);">${b.cnt} · ${Math.round(b.km)} km</span></div>`;
+                return `<div class="dist-row"><b>${b.lbl}</b><div class="dist-bar-bg"><div class="dist-bar-fill" style="width:${wPct}%"></div></div><span style="text-align:right;color:var(--muted);">${b.cnt} · ${Math.round(distVal(b.km))} ${distUnit()}</span></div>`;
               }).join("")}
             </div>
           </div>
 
           ${(wxCold || wxHot || wxWet || wxWind) ? `
           <div class="stats-kpi">
-            ${wxCold ? `<div class="sk-card clickable" style="border-top:2px solid var(--wx-cold);" data-jump="${esc(wxCold.id)}"><b style="color:var(--wx-cold);">${Number(wxCold.wx.t1)} °C ${wxIc(wxCold.wx.ic)}</b><span>Najhladnija tura: ${esc(wxCold.n)} (${esc(wxCold.d)})</span></div>` : ""}
-            ${wxHot ? `<div class="sk-card clickable" style="border-top:2px solid var(--wx-hot);" data-jump="${esc(wxHot.id)}"><b style="color:var(--wx-hot);">${Number(wxHot.wx.t2)} °C ${wxIc(wxHot.wx.ic)}</b><span>Najtoplija tura: ${esc(wxHot.n)} (${esc(wxHot.d)})</span></div>` : ""}
-            ${wxWet ? `<div class="sk-card clickable" style="border-top:2px solid var(--wx-wet);" data-jump="${esc(wxWet.id)}"><b style="color:var(--wx-wet);">${Number(wxWet.wx.p)} mm ${wxIc(wxWet.wx.ic)}</b><span>Najkišovitija tura: ${esc(wxWet.n)} (${esc(wxWet.d)})</span></div>` : ""}
-            ${wxWind ? `<div class="sk-card clickable" style="border-top:2px solid var(--m-cal);" data-jump="${esc(wxWind.id)}"><b style="color:var(--m-cal);">${Number(wxWind.wx.w)} km/h ${ic("wind")}</b><span>Najvjetrovitija tura: ${esc(wxWind.n)} (${esc(wxWind.d)})</span></div>` : ""}
+            ${wxCold ? `<div class="sk-card clickable" style="border-top:2px solid var(--wx-cold);" data-jump="${esc(wxCold.id)}"><b style="color:var(--wx-cold);">${fmtTemp(wxCold.wx.t1)} ${wxIc(wxCold.wx.ic)}</b><span>${tr("Najhladnija tura:", "Coldest tour:")} ${esc(wxCold.n)} (${esc(wxCold.d)})</span></div>` : ""}
+            ${wxHot ? `<div class="sk-card clickable" style="border-top:2px solid var(--wx-hot);" data-jump="${esc(wxHot.id)}"><b style="color:var(--wx-hot);">${fmtTemp(wxHot.wx.t2)} ${wxIc(wxHot.wx.ic)}</b><span>${tr("Najtoplija tura:", "Warmest tour:")} ${esc(wxHot.n)} (${esc(wxHot.d)})</span></div>` : ""}
+            ${wxWet ? `<div class="sk-card clickable" style="border-top:2px solid var(--wx-wet);" data-jump="${esc(wxWet.id)}"><b style="color:var(--wx-wet);">${Number(wxWet.wx.p)} mm ${wxIc(wxWet.wx.ic)}</b><span>${tr("Najkišovitija tura:", "Wettest tour:")} ${esc(wxWet.n)} (${esc(wxWet.d)})</span></div>` : ""}
+            ${wxWind ? `<div class="sk-card clickable" style="border-top:2px solid var(--m-cal);" data-jump="${esc(wxWind.id)}"><b style="color:var(--m-cal);">${fmtSpd(wxWind.wx.w, 0)} ${ic("wind")}</b><span>${tr("Najvjetrovitija tura:", "Windiest tour:")} ${esc(wxWind.n)} (${esc(wxWind.d)})</span></div>` : ""}
           </div>` : ""}
 
           <div class="cat-stat-grid">
             ${COMPLETED_CAT_KEYS.map(k => {
               const cs = catStats[k];
-              const avgKm = cs.cnt ? (cs.km / cs.cnt).toFixed(1) : "0";
-              const avgSpd = cs.spdCnt ? (cs.spdSum / cs.spdCnt).toFixed(1) + " km/h" : "–";
-              const cmNote = (CATS[k].group === "bike" && cs.cmKm > 0) ? `<br>od toga na posao: ${Math.round(cs.cmKm).toLocaleString("hr-HR")} km` : "";
+              const avgKm = cs.cnt ? fmtDist(cs.km / cs.cnt, 1) : fmtDist(0, 0);
+              const avgSpd = cs.spdCnt ? fmtSpd(cs.spdSum / cs.spdCnt, 1) : "–";
+              const cmNote = (CATS[k].group === "bike" && cs.cmKm > 0) ? `<br>${tr("od toga na posao:", "commute:")} ${fmtNum(Math.round(distVal(cs.cmKm)))} ${distUnit()}` : "";
               return `
                 <div class="cat-stat-card" style="border-top:3px solid ${CATS[k].color};">
                   <div class="cs-lbl"><span class="swatch" style="background:${CATS[k].color}"></span><span>${CATS[k].label}</span></div>
-                  <div class="cs-km">${Math.round(cs.km).toLocaleString("hr-HR")} km</div>
-                  <div class="cs-meta">${cs.cnt} tura · prosj. ${avgKm} km<br>+${Math.round(cs.ele).toLocaleString("hr-HR")} m · ${avgSpd}${cmNote}</div>
+                  <div class="cs-km">${fmtNum(Math.round(distVal(cs.km)))} ${distUnit()}</div>
+                  <div class="cs-meta">${cs.cnt} ${fmtRuteWord(cs.cnt)} · ${tr("prosj.", "avg")} ${avgKm}<br>${fmtEle(cs.ele, true)} · ${avgSpd}${cmNote}</div>
                 </div>`;
             }).join("")}
           </div>
 
           <div class="chart-card">
             <div class="top10-head">
-              <div class="sec-title" style="margin-bottom:0;"><span>Top 10 najzahtjevnijih tura</span></div>
+              <div class="sec-title" style="margin-bottom:0;"><span>${tr("Top 10 najzahtjevnijih tura", "Top 10 toughest tours")}</span></div>
               <div class="top10-pills">
-                <button class="top10-pill ${top10Cat === "all" ? "active" : ""}" data-t10cat="all">Sve</button>
-                <button class="top10-pill ${top10Cat === "bike" ? "active" : ""}" data-t10cat="bike">${ic("bike")} Bicikl</button>
-                <button class="top10-pill ${top10Cat === "foot" ? "active" : ""}" data-t10cat="foot">${ic("hike")} Hodanje / Planinarenje</button>
+                <button class="top10-pill ${top10Cat === "all" ? "active" : ""}" data-t10cat="all">${tr("Sve", "All")}</button>
+                <button class="top10-pill ${top10Cat === "bike" ? "active" : ""}" data-t10cat="bike">${ic("bike")} ${tr("Bicikl", "Bike")}</button>
+                <button class="top10-pill ${top10Cat === "foot" ? "active" : ""}" data-t10cat="foot">${ic("hike")} ${tr("Hodanje / Planinarenje", "Walking / Hiking")}</button>
                 <span style="color:var(--border);margin:0 2px;">|</span>
-                <button class="top10-pill ${top10Sort === "effort" ? "active" : ""}" data-t10sort="effort">${ic("flame")} Zahtjevnost</button>
-                <button class="top10-pill ${top10Sort === "ele" ? "active" : ""}" data-t10sort="ele">${ic("mountain")} Po usponu (+m)</button>
-                <button class="top10-pill ${top10Sort === "km" ? "active" : ""}" data-t10sort="km">${ic("ruler")} Po duljini (km)</button>
+                <button class="top10-pill ${top10Sort === "effort" ? "active" : ""}" data-t10sort="effort">${ic("flame")} ${tr("Zahtjevnost", "Effort")}</button>
+                <button class="top10-pill ${top10Sort === "ele" ? "active" : ""}" data-t10sort="ele">${ic("mountain")} ${tr("Po usponu", "By elev.")} (+${eleUnit()})</button>
+                <button class="top10-pill ${top10Sort === "km" ? "active" : ""}" data-t10sort="km">${ic("ruler")} ${tr("Po duljini", "By distance")} (${distUnit()})</button>
               </div>
             </div>
             <div class="tbl-wrap full">
               <table class="stbl">
-                <thead><tr><th>#</th><th>Naziv ture</th><th>Datum</th><th>Tip</th><th>Duljina</th><th>Uspon</th><th>Indeks</th><th>Prosj. brzina</th></tr></thead>
+                <thead><tr><th>#</th><th>${tr("Naziv ture", "Route name")}</th><th>${tr("Datum", "Date")}</th><th>${tr("Tip", "Type")}</th><th>${tr("Duljina", "Distance")}</th><th>${tr("Uspon", "Elev.")}</th><th>${tr("Indeks", "Score")}</th><th>${tr("Prosj. brzina", "Avg speed")}</th></tr></thead>
                 <tbody>
                   ${topList.map((t, idx) => {
                     const sc = calcEffortScore(t).toFixed(1);
-                    return `<tr class="yr-row" data-jump="${esc(t.id)}"><td><b>${idx + 1}</b></td><td><b>${esc(t.n)}</b></td><td>${esc(t.d)}</td><td>${esc(CATS[t.c]?.label || t.c)}</td><td>${Number(t.km || 0).toFixed(1)} km</td><td>+${Number(t.ele || 0)} m</td><td style="color:${top10Sort==="effort"?"var(--accent)":"inherit"};">${top10Sort==="effort"?`<b>${sc}</b>`:sc}</td><td>${t.spd ? Number(t.spd) + " km/h" : "–"}</td></tr>`;
+                    return `<tr class="yr-row" data-jump="${esc(t.id)}"><td><b>${idx + 1}</b></td><td><b>${esc(t.n)}</b></td><td>${esc(t.d)}</td><td>${esc(CATS[t.c]?.label || t.c)}</td><td>${fmtDist(t.km || 0, 1)}</td><td>${fmtEle(t.ele || 0, true)}</td><td style="color:${top10Sort==="effort"?"var(--accent)":"inherit"};">${top10Sort==="effort"?`<b>${sc}</b>`:sc}</td><td>${t.spd ? fmtSpd(t.spd, 1) : "–"}</td></tr>`;
                   }).join("")}
                 </tbody>
               </table>
@@ -4321,34 +4371,35 @@
           return `<polyline points="${pts.join(" ")}" fill="none" stroke="${s.color}" stroke-width="${s.yr===years[years.length-1]?2.8:1.8}" />`;
         }).join("");
 
+        const ms = getMonthsShort();
         body.innerHTML = `
           <div class="stats-kpi">
-            ${card("Najdulja vožnja", recLongestBike, recLongestBike ? recLongestBike.km.toFixed(2)+" km" : "", "var(--m-dist)")}
-            ${card("Najveći uspon (bicikl)", recClimbBike, recClimbBike ? "+"+recClimbBike.ele+" m" : "", "var(--m-ele)")}
-            ${card("Najbrža vožnja (≥10 km)", recFastBike, recFastBike ? recFastBike.spd+" km/h" : "", "var(--m-spd)")}
-            ${card("Najdulje trajanje", recDurBike, recDurBike ? fmtDur(recDurBike.dur) : "", "var(--m-time)")}
-            ${card("Najdulje pješačenje/hike", recLongestFoot, recLongestFoot ? recLongestFoot.km.toFixed(2)+" km" : "", "var(--m-cal)")}
-            ${card("Najveći uspon (hike)", recClimbFoot, recClimbFoot ? "+"+recClimbFoot.ele+" m" : "", "var(--m-ele)")}
-            ${bestMonth ? `<div class="sk-card"><b style="color:var(--m-dist);">${bestMonth[1].toFixed(0)} km</b><span>Najbolji mjesec: ${esc(bestMonth[0])}</span></div>` : ""}
-            ${bestWeek ? `<div class="sk-card"><b style="color:var(--m-dist);">${bestWeek[1].toFixed(0)} km</b><span>Najbolji tjedan: ${esc(bestWeek[0])}</span></div>` : ""}
-            <div class="sk-card"><b style="color:var(--wx-hot);">${maxDayStreak} dana</b><span>Najdulji dnevni niz aktivnosti</span></div>
-            <div class="sk-card"><b style="color:var(--m-cal);">E = ${eddington}</b><span>Eddingtonov broj (još ${needNext} dana ≥${eddington + 1} km za E+1)</span></div>
-            <div class="sk-card"><b style="color:var(--accent);">${exp.total.toLocaleString("hr-HR")} kv.</b><span>Osvojeni kvadrati (Z14 · Max cluster ${exp.maxClusterSize})</span></div>
-            <div class="sk-card"><b style="color:var(--highlight);">${exp.maxSq.size} × ${exp.maxSq.size}</b><span>Max kvadrat (Explorer Tiles)</span></div>
+            ${card(tr("Najdulja vožnja", "Longest ride"), recLongestBike, recLongestBike ? fmtDist(recLongestBike.km) : "", "var(--m-dist)")}
+            ${card(tr("Najveći uspon (bicikl)", "Biggest climb (bike)"), recClimbBike, recClimbBike ? fmtEle(recClimbBike.ele, true) : "", "var(--m-ele)")}
+            ${card(isImperial() ? tr("Najbrža vožnja (≥6 mi)", "Fastest ride (≥6 mi)") : tr("Najbrža vožnja (≥10 km)", "Fastest ride (≥10 km)"), recFastBike, recFastBike ? fmtSpd(recFastBike.spd) : "", "var(--m-spd)")}
+            ${card(tr("Najdulje trajanje", "Longest duration"), recDurBike, recDurBike ? fmtDur(recDurBike.dur) : "", "var(--m-time)")}
+            ${card(tr("Najdulje pješačenje/hike", "Longest walk/hike"), recLongestFoot, recLongestFoot ? fmtDist(recLongestFoot.km) : "", "var(--m-cal)")}
+            ${card(tr("Najveći uspon (hike)", "Biggest climb (hike)"), recClimbFoot, recClimbFoot ? fmtEle(recClimbFoot.ele, true) : "", "var(--m-ele)")}
+            ${bestMonth ? `<div class="sk-card"><b style="color:var(--m-dist);">${fmtDist(bestMonth[1], 0)}</b><span>${tr("Najbolji mjesec:", "Best month:")} ${esc(bestMonth[0])}</span></div>` : ""}
+            ${bestWeek ? `<div class="sk-card"><b style="color:var(--m-dist);">${fmtDist(bestWeek[1], 0)}</b><span>${tr("Najbolji tjedan:", "Best week:")} ${esc(bestWeek[0])}</span></div>` : ""}
+            <div class="sk-card"><b style="color:var(--wx-hot);">${maxDayStreak} ${tr("dana", "days")}</b><span>${tr("Najdulji dnevni niz aktivnosti", "Longest daily streak")}</span></div>
+            <div class="sk-card"><b style="color:var(--m-cal);">E = ${eddington}</b><span>${tr(`Eddingtonov broj (još ${needNext} dana ≥${eddington + 1} km za E+1)`, `Eddington number (${needNext} more days ≥${eddington + 1} km for E+1)`)}</span></div>
+            <div class="sk-card"><b style="color:var(--accent);">${fmtNum(exp.total)} ${tr("kv.", "sq.")}</b><span>${tr("Osvojeni kvadrati", "Explorer tiles")} (Z14 · Max cluster ${exp.maxClusterSize})</span></div>
+            <div class="sk-card"><b style="color:var(--highlight);">${exp.maxSq.size} × ${exp.maxSq.size}</b><span>${tr("Max kvadrat (Explorer Tiles)", "Max square (Explorer Tiles)")}</span></div>
           </div>
           <div class="e-card">
             <div class="sec-title" style="flex-wrap:wrap;gap:8px;">
-              <span>Kumulativni kilometri kroz godinu (YTD usporedba)</span>
+              <span>${tr("Kumulativni kilometri kroz godinu (YTD usporedba)", "Year-to-date distance comparison (YTD)")}</span>
               ${buildActFilterPillsHtml("data-ytdact", ytdActFilter)}
-              <span>${ytdSeries.map(s=>`<b style="color:${s.color};margin-left:8px;">${s.yr}: ${Math.round(s.total)} km</b>`).join("")}</span>
+              <span>${ytdSeries.map(s=>`<b style="color:${s.color};margin-left:8px;">${s.yr}: ${Math.round(distVal(s.total))} ${distUnit()}</b>`).join("")}</span>
             </div>
             <svg viewBox="0 0 ${W} ${H}" width="100%" height="235">
               <line x1="35" y1="${H-25}" x2="${W-15}" y2="${H-25}" stroke="rgba(148,163,184,0.3)" />
               <line x1="35" y1="20" x2="35" y2="${H-25}" stroke="rgba(148,163,184,0.3)" />
-              <text x="4" y="26" fill="#94a3b8" font-size="10">${Math.round(maxYtd)}</text>
-              <text x="4" y="${H/2}" fill="#94a3b8" font-size="10">${Math.round(maxYtd/2)}</text>
+              <text x="4" y="26" fill="#94a3b8" font-size="10">${Math.round(distVal(maxYtd))}</text>
+              <text x="4" y="${H/2}" fill="#94a3b8" font-size="10">${Math.round(distVal(maxYtd/2))}</text>
               <text x="16" y="${H-22}" fill="#94a3b8" font-size="10">0</text>
-              ${MONTHS_HR.map((m,i)=>`<text x="${35+(i/12)*(W-50)}" y="${H-8}" fill="#94a3b8" font-size="10">${m}</text>`).join("")}
+              ${ms.map((m,i)=>`<text x="${35+(i/12)*(W-50)}" y="${H-8}" fill="#94a3b8" font-size="10">${m}</text>`).join("")}
               ${ytdPaths}
             </svg>
           </div>`;
@@ -4429,33 +4480,33 @@
               <label style="display:inline-flex;align-items:center;gap:6px;">HR max:
                 <input id="trHrMax" class="input tr-num" type="number" min="140" max="225" value="${prefs.hrMax}" /> bpm
               </label>
-              <label style="display:inline-flex;align-items:center;gap:6px;">HR mir.:
+              <label style="display:inline-flex;align-items:center;gap:6px;">${tr("HR mir.:", "HR rest:")}
                 <input id="trHrRest" class="input tr-num" type="number" min="35" max="100" value="${prefs.hrRest}" /> bpm
               </label>
               <label class="tr-chk">
-                <input id="trNonHrChk" type="checkbox" ${prefs.includeNonHr ? "checked" : ""} /> Procjena za ture bez pulsa (${curve.hrPct}% tura ima HR)
+                <input id="trNonHrChk" type="checkbox" ${prefs.includeNonHr ? "checked" : ""} /> ${tr(`Procjena za ture bez pulsa (${curve.hrPct}% tura ima HR)`, `Estimate non-HR tours (${curve.hrPct}% have HR)`)}
               </label>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
               ${buildActFilterPillsHtml("data-tract", trainingActFilter)}
               <div class="top10-pills">
-                ${[90, 180, 365].map(w => `<button type="button" class="top10-pill ${trainingWindowDays === w ? "active" : ""}" data-trwin="${w}">${w === 365 ? "1 god." : w + " dana"}</button>`).join("")}
+                ${[90, 180, 365].map(w => `<button type="button" class="top10-pill ${trainingWindowDays === w ? "active" : ""}" data-trwin="${w}">${w === 365 ? tr("1 god.", "1 yr") : w + " " + tr("dana", "days")}</button>`).join("")}
               </div>
             </div>
           </div>
 
           <div class="stats-kpi">
-            <div class="sk-card"><b style="color:var(--accent);">${curve.curCtl}</b><span>Fitness (CTL · 42d opterećenje)</span></div>
-            <div class="sk-card"><b style="color:#f472b6;">${curve.curAtl}</b><span>Umor (ATL · 7d opterećenje)</span></div>
-            <div class="sk-card"><b style="color:${curve.stateColor};">${curve.curTsb > 0 ? "+" + curve.curTsb : curve.curTsb}</b><span>Forma (TSB · ${esc(curve.stateLabel)})</span></div>
-            <div class="sk-card"><b style="color:var(--green);">${curve.weekTrimp}</b><span>TRIMP zadnjih 7 dana (${curve.weekCnt} tura)</span></div>
+            <div class="sk-card"><b style="color:var(--accent);">${curve.curCtl}</b><span>${tr("Fitness (CTL · 42d opterećenje)", "Fitness (CTL · 42d load)")}</span></div>
+            <div class="sk-card"><b style="color:#f472b6;">${curve.curAtl}</b><span>${tr("Umor (ATL · 7d opterećenje)", "Fatigue (ATL · 7d load)")}</span></div>
+            <div class="sk-card"><b style="color:${curve.stateColor};">${curve.curTsb > 0 ? "+" + curve.curTsb : curve.curTsb}</b><span>${tr("Forma", "Form")} (TSB · ${esc(curve.stateLabel)})</span></div>
+            <div class="sk-card"><b style="color:var(--green);">${curve.weekTrimp}</b><span>${tr(`TRIMP zadnjih 7 dana (${curve.weekCnt} tura)`, `TRIMP last 7 days (${curve.weekCnt} tours)`)}</span></div>
           </div>
 
           <div class="chart-card">
             <div class="sec-title" style="flex-wrap:wrap;gap:6px;">
-              <span>Krivulja forme — Fitness (CTL), Umor (ATL) &amp; Forma (TSB)</span>
+              <span>${tr("Krivulja forme — Fitness (CTL), Umor (ATL) & Forma (TSB)", "Form curve — Fitness (CTL), Fatigue (ATL) & Form (TSB)")}</span>
               <span style="font-size:11px;color:var(--muted);">
-                <b style="color:#38bdf8;">— CTL</b> · <b style="color:#f472b6;">— ATL</b> · <b style="color:#34d399;">-- TSB</b> · Sivo: Dnevni TRIMP
+                <b style="color:#38bdf8;">— CTL</b> · <b style="color:#f472b6;">— ATL</b> · <b style="color:#34d399;">-- TSB</b> · ${tr("Sivo: Dnevni TRIMP", "Gray: Daily TRIMP")}
               </span>
             </div>
             <svg viewBox="0 0 ${W} ${H}" width="100%" height="210">
@@ -4475,25 +4526,26 @@
 
           <div class="chart-card">
             <div class="sec-title" style="flex-wrap:wrap;gap:6px;">
-              <span>Raspodjela aktivnosti po zonama pulsa (Z1–Z5 · zadnjih ${trainingWindowDays === 365 ? "1 god." : trainingWindowDays + " dana"})</span>
-              <span>${totHrCnt} tura s pulsom (${fmtDur(totHrDur)})</span>
+              <span>${tr(`Raspodjela aktivnosti po zonama pulsa (Z1–Z5 · zadnjih ${trainingWindowDays === 365 ? "1 god." : trainingWindowDays + " dana"})`, `Activity distribution by HR zones (Z1–Z5 · last ${trainingWindowDays === 365 ? "1 yr" : trainingWindowDays + " days"})`)}</span>
+              <span>${totHrCnt} ${tr("tura s pulsom", "tours with HR")} (${fmtDur(totHrDur)})</span>
             </div>
             ${totHrDur > 0 ? `
               <div class="zone-bar">
-                ${zoneAgg.map(z => z.dur > 0 ? `<div style="width:${(z.dur / totHrDur) * 100}%;background:${z.color};" title="${esc(z.name)}: ${Math.round((z.dur / totHrDur) * 100)}%"></div>` : "").join("")}
+                ${zoneAgg.map(z => z.dur > 0 ? `<div style="width:${(z.dur / totHrDur) * 100}%;background:${z.color};" title="${esc(APP_LANG === "en" ? (z.nameEn || z.name) : z.name)}: ${Math.round((z.dur / totHrDur) * 100)}%"></div>` : "").join("")}
               </div>
               <div class="tbl-wrap full" style="margin-top:8px;">
                 <table class="stbl">
-                  <thead><tr><th>Zona</th><th>Raspon (% HRmax / bpm)</th><th>Tura</th><th>Vrijeme</th><th>Udio</th></tr></thead>
+                  <thead><tr><th>${tr("Zona", "Zone")}</th><th>${tr("Raspon (% HRmax / bpm)", "Range (% HRmax / bpm)")}</th><th>${tr("Tura", "Tours")}</th><th>${tr("Vrijeme", "Time")}</th><th>${tr("Udio", "Share")}</th></tr></thead>
                   <tbody>
                     ${zoneAgg.map(z => {
                       const pct = Math.round((z.dur / totHrDur) * 100);
-                      return `<tr><td><span class="zone-dot" style="background:${z.color}"></span><b>${esc(z.name)}</b></td><td>${esc(z.lbl)} (${esc(bpmRangeFor(z))})</td><td>${z.cnt}</td><td>${fmtDur(z.dur)}</td><td><b>${pct}%</b></td></tr>`;
+                      const zName = APP_LANG === "en" ? (z.nameEn || z.name) : z.name;
+                      return `<tr><td><span class="zone-dot" style="background:${z.color}"></span><b>${esc(zName)}</b></td><td>${esc(z.lbl)} (${esc(bpmRangeFor(z))})</td><td>${z.cnt}</td><td>${fmtDur(z.dur)}</td><td><b>${pct}%</b></td></tr>`;
                     }).join("")}
                   </tbody>
                 </table>
               </div>
-            ` : `<div style="font-size:12.5px;color:var(--muted);">Nema aktivnosti s izmjerenim pulsom u odabranom razdoblju.</div>`}
+            ` : `<div style="font-size:12.5px;color:var(--muted);">${tr("Nema aktivnosti s izmjerenim pulsom u odabranom razdoblju.", "No activities with heart rate data in the selected period.")}</div>`}
           </div>`;
 
         const syncAndRender = () => {
@@ -4547,38 +4599,38 @@
                     const sinceKm = Math.max(0, Math.round(g.km - (rec.lastKm || 0)));
                     const mpct = Math.round((sinceKm / Math.max(1, intKm)) * 100);
                     const mcol = mpct >= 100 ? "#ef4444" : (mpct >= 75 ? "#f59e0b" : "#22c55e");
-                    const dueTag = mpct >= 100 ? ` <b style="color:#fca5a5;">${ic("alert")} Servis!</b>` : "";
+                    const dueTag = mpct >= 100 ? ` <b style="color:#fca5a5;">${ic("alert")} ${tr("Servis!", "Service!")}</b>` : "";
                     return `
                       <div class="maint-item">
                         <div class="maint-top">
                           <span>${esc(c.label)}${dueTag}</span>
                           <span style="display:flex;align-items:center;gap:4px;">
-                            <span style="color:var(--muted);">${sinceKm}/${intKm} km</span>
-                            <button class="maint-btn" data-mserv="${esc(g.id)}|${esc(c.key)}|${Number(g.km)}" title="${rec.date ? "Zadnje: " + esc(rec.date) : "Označi kao servisirano"}">✓ Servisirano</button>
-                            <button class="maint-btn" data-medit="${esc(g.id)}|${esc(c.key)}|${Number(intKm)}" title="Promijeni interval">✎</button>
+                            <span style="color:var(--muted);">${Math.round(distVal(sinceKm))}/${Math.round(distVal(intKm))} ${distUnit()}</span>
+                            <button class="maint-btn" data-mserv="${esc(g.id)}|${esc(c.key)}|${Number(g.km)}" title="${rec.date ? tr("Zadnje: ", "Last: ") + esc(rec.date) : tr("Označi kao servisirano", "Mark as serviced")}">✓ ${tr("Servisirano", "Serviced")}</button>
+                            <button class="maint-btn" data-medit="${esc(g.id)}|${esc(c.key)}|${Number(intKm)}" title="${tr("Promijeni interval", "Change interval")}">✎</button>
                           </span>
                         </div>
                         <div class="maint-bar"><div class="maint-fill" style="width:${Math.min(100, mpct)}%;background:${mcol};"></div></div>
                       </div>`;
                   }).join("")}
                 </div>` : "";
-              const lastStr = g._effLast ? ` · zadnje ${g._effLast.slice(0, 10)}` : "";
+              const lastStr = g._effLast ? ` · ${tr("zadnje", "last")} ${g._effLast.slice(0, 10)}` : "";
               const limitHtml = hasLimit
-                ? `/ ${g.max_km.toLocaleString("hr-HR")} km (${pct}%)`
-                : `(bez limita)`;
+                ? `/ ${fmtNum(Math.round(distVal(g.max_km)))} ${distUnit()} (${pct}%)`
+                : tr("(bez limita)", "(no limit)");
               return `
                 <div class="gear-card">
                   <div class="gear-head">
                     <strong style="font-size:14px;">${esc(g.name)}</strong>
-                    <span class="badge ${g.status==="active"?"act":"ret"}">${g.status==="active"?"Aktivno":"Umirovljeno"}</span>
+                    <span class="badge ${g.status==="active"?"act":"ret"}">${g.status==="active"?tr("Aktivno", "Active"):tr("Umirovljeno", "Retired")}</span>
                   </div>
-                  <div style="font-size:12px;color:var(--muted);">${esc(g.type)} · od ${g.date_begin || "–"}${lastStr} · <b>${g.activities}</b> povezanih aktivnosti</div>
-                  <div style="font-size:14px;font-weight:700;margin-top:6px;">${g.km.toLocaleString("hr-HR")} km <span style="font-size:11px;color:var(--muted);font-weight:400;">${limitHtml}</span></div>
+                  <div style="font-size:12px;color:var(--muted);">${esc(g.type)} · ${tr("od", "since")} ${g.date_begin || "–"}${lastStr} · <b>${g.activities}</b> ${tr("povezanih aktivnosti", "linked activities")}</div>
+                  <div style="font-size:14px;font-weight:700;margin-top:6px;">${fmtNum(Math.round(distVal(g.km)))} ${distUnit()} <span style="font-size:11px;color:var(--muted);font-weight:400;">${limitHtml}</span></div>
                   ${hasLimit ? `<div class="prog-bg"><div class="prog-fill" style="width:${pct}%"></div></div>` : ""}
                   ${maintHtml}
                 </div>`;
             }).join("")}
-          </div>` : `<div class="desc-box">Nema podataka o opremi u arhivi.</div>`;
+          </div>` : `<div class="desc-box">${tr("Nema podataka o opremi u arhivi.", "No gear data in archive.")}</div>`;
         body.querySelectorAll("[data-mserv]").forEach(btn => {
           btn.onclick = () => {
             const [gid, ckey, kmStr] = btn.dataset.mserv.split("|");
@@ -4593,7 +4645,7 @@
         body.querySelectorAll("[data-medit]").forEach(btn => {
           btn.onclick = () => {
             const [gid, ckey, curInt] = btn.dataset.medit.split("|");
-            const ans = prompt("Interval servisa u km:", curInt);
+            const ans = prompt(tr("Interval servisa u km:", "Service interval in km:"), curInt);
             if (!ans) return;
             const val = parseInt(ans, 10);
             if (!isFinite(val) || val < 50) return;
@@ -4768,10 +4820,11 @@
     function classifyTurnAngle(angle) {
       const absA = Math.abs(angle);
       const isRight = angle > 0;
-      if (absA < 55) return { type: isRight ? "slight_right" : "slight_left", label: isRight ? "Blago desno" : "Blago lijevo" };
-      if (absA < 120) return { type: isRight ? "right" : "left", label: isRight ? "Skreni desno" : "Skreni lijevo" };
-      if (absA < 155) return { type: isRight ? "sharp_right" : "sharp_left", label: isRight ? "Oštro desno" : "Oštro lijevo" };
-      return { type: isRight ? "uturn_right" : "uturn_left", label: isRight ? "Polukružno desno" : "Polukružno lijevo" };
+      const isEn = typeof APP_LANG !== "undefined" && APP_LANG === "en";
+      if (absA < 55) return { type: isRight ? "slight_right" : "slight_left", label: isEn ? (isRight ? "Slight right" : "Slight left") : (isRight ? "Blago desno" : "Blago lijevo") };
+      if (absA < 120) return { type: isRight ? "right" : "left", label: isEn ? (isRight ? "Turn right" : "Turn left") : (isRight ? "Skreni desno" : "Skreni lijevo") };
+      if (absA < 155) return { type: isRight ? "sharp_right" : "sharp_left", label: isEn ? (isRight ? "Sharp right" : "Sharp left") : (isRight ? "Oštro desno" : "Oštro lijevo") };
+      return { type: isRight ? "uturn_right" : "uturn_left", label: isEn ? (isRight ? "U-turn right" : "U-turn left") : (isRight ? "Polukružno desno" : "Polukružno lijevo") };
     }
 
     function extractRouteTurns(routeIdx) {
@@ -4846,7 +4899,8 @@
         }
       }
       const last = routeIdx.pts[routeIdx.pts.length - 1];
-      deduped.push({ s: totalM, lat: last[0], lon: last[1], type: "finish", label: "Cilj rute", angle: 0 });
+      const isEn = typeof APP_LANG !== "undefined" && APP_LANG === "en";
+      deduped.push({ s: totalM, lat: last[0], lon: last[1], type: "finish", label: isEn ? "Route finish" : "Cilj rute", angle: 0 });
       return deduped;
     }
 
@@ -4881,7 +4935,12 @@
 
     function fmtTurnDist(m) {
       if (!isFinite(m) || m < 0) return "–";
-      if (m < 15) return "Sad";
+      if (m < 15) return tr("Sad", "Now");
+      if (isImperial()) {
+        const ft = m * 3.28084;
+        if (ft < 528) return `${Math.max(15, Math.round(ft / 10) * 10)} ft`;
+        return `${(m / 1609.344).toFixed(1)} mi`;
+      }
       if (m < 100) return `${Math.max(5, Math.round(m / 5) * 5)} m`;
       if (m < 1000) return `${Math.round(m / 10) * 10} m`;
       return `${(m / 1000).toFixed(1)} km`;
@@ -5129,9 +5188,9 @@
       const remKm = remM / 1000;
       const pct = Math.min(100, Math.max(0, Math.round(proj.frac * 100)));
 
-      document.getElementById("liveDoneKm").textContent = `${doneKm.toFixed(2)} km`;
-      document.getElementById("liveRemKm").textContent = `${remKm.toFixed(2)} km`;
-      document.getElementById("liveSpeed").textContent = `${Math.round(spdKmh)} km/h`;
+      document.getElementById("liveDoneKm").textContent = fmtDist(doneKm, 2);
+      document.getElementById("liveRemKm").textContent = fmtDist(remKm, 2);
+      document.getElementById("liveSpeed").textContent = fmtSpd(spdKmh, 0);
       document.getElementById("livePct").textContent = `${pct}%`;
       document.getElementById("liveProgFill").style.width = `${pct}%`;
 
@@ -5142,7 +5201,7 @@
           break;
         }
       }
-      const nextTurn = liveNav.turns[nextTurnIdx] || { s: totalM, lat, lon, type: "finish", label: "Cilj rute" };
+      const nextTurn = liveNav.turns[nextTurnIdx] || { s: totalM, lat, lon, type: "finish", label: tr("Cilj rute", "Route finish") };
       const distToTurn = Math.max(0, nextTurn.s - proj.s);
 
       if (!liveNav.nextTurnMarker) {
@@ -5163,8 +5222,8 @@
       if (proj.perpDistM > 50) {
         hud.classList.add("offroute");
         arrowBox.innerHTML = getTurnArrowSvg("offroute");
-        distEl.textContent = `${Math.round(proj.perpDistM)} m`;
-        lblEl.textContent = "Izvan rute";
+        distEl.textContent = fmtShortDistM(proj.perpDistM);
+        lblEl.textContent = tr("Izvan rute", "Off route");
         if (navigator.vibrate && (now - liveNav.lastOffRouteBuzz) > 25000) {
           liveNav.lastOffRouteBuzz = now;
           try { navigator.vibrate([180, 100, 180]); } catch (_) {}
@@ -5172,13 +5231,13 @@
       } else if (remM <= 35 && proj.frac > 0.85) {
         hud.classList.add("finished");
         arrowBox.innerHTML = getTurnArrowSvg("finish");
-        distEl.textContent = "Cilj!";
-        lblEl.textContent = "Ruta završena";
+        distEl.textContent = tr("Cilj!", "Finish!");
+        lblEl.textContent = tr("Ruta završena", "Route finished");
       } else {
         const showStraight = nextTurn.type === "finish" && distToTurn > 180 && liveNav.turns.length > 1;
         arrowBox.innerHTML = getTurnArrowSvg(showStraight ? "straight" : nextTurn.type);
         distEl.textContent = fmtTurnDist(distToTurn);
-        lblEl.textContent = showStraight ? "Nastavi ravno prema cilju" : nextTurn.label;
+        lblEl.textContent = showStraight ? tr("Nastavi ravno prema cilju", "Continue straight to finish") : nextTurn.label;
         if (distToTurn <= 100 && (nextTurn.type !== "finish" || distToTurn <= 100)) {
           hud.classList.add("warn");
         }
@@ -5206,14 +5265,16 @@
           const doneC = Math.max(0, Math.min(1, (proj.frac - activeC.startFrac) / spanF));
           const remClimbKm = Math.max(0, activeC.lenKm * (1 - doneC));
           const remClimbEle = Math.max(0, Math.round(activeC.gainM * (1 - doneC)));
+          const cCat = APP_LANG === "en" && activeC.cat ? activeC.cat.replace("Kat.", "Cat.") : activeC.cat;
           document.getElementById("liveClimbDot").style.background = activeC.color;
           document.getElementById("liveClimbTxt").textContent =
-            `${activeC.cat ? `[${activeC.cat}] ` : ""}Uspon ${activeIdx + 1}/${liveNav.climbs.length}: još ${remClimbKm.toFixed(2)} km do vrha · +${remClimbEle} m (${activeC.avgGrade.toFixed(1)}%)`;
+            `${cCat ? `[${cCat}] ` : ""}${tr("Uspon", "Climb")} ${activeIdx + 1}/${liveNav.climbs.length}: ${tr("još", "left")} ${fmtDist(remClimbKm, 2)} · ${fmtEle(remClimbEle, true)} (${activeC.avgGrade.toFixed(1)}%)`;
           climbRow.classList.add("show");
         } else if (upC) {
+          const uCat = APP_LANG === "en" && upC.cat ? upC.cat.replace("Kat.", "Cat.") : upC.cat;
           document.getElementById("liveClimbDot").style.background = upC.color;
           document.getElementById("liveClimbTxt").textContent =
-            `Uskoro ${upC.cat ? `[${upC.cat}] ` : ""}uspon (${Math.round(upDistM)} m): ${upC.lenKm.toFixed(1)} km · +${upC.gainM} m (${upC.avgGrade.toFixed(1)}%)`;
+            `${tr("Uskoro", "Upcoming")} ${uCat ? `[${uCat}] ` : ""}${tr("uspon", "climb")} (${fmtShortDistM(upDistM)}): ${fmtDist(upC.lenKm, 1)} · ${fmtEle(upC.gainM, true)} (${upC.avgGrade.toFixed(1)}%)`;
           climbRow.classList.add("show");
         } else {
           climbRow.classList.remove("show");
@@ -5222,8 +5283,8 @@
         climbRow.classList.remove("show");
       }
 
-      const accTxt = accuracy ? ` · GPS ±${Math.round(accuracy)} m` : "";
-      const wlTxt = liveNav.wakeLock ? " · ekran budan" : "";
+      const accTxt = accuracy ? ` · GPS ±${fmtShortDistM(accuracy)}` : "";
+      const wlTxt = liveNav.wakeLock ? tr(" · ekran budan", " · screen awake") : "";
       document.getElementById("liveSub").textContent = `${liveNav.track.n}${accTxt}${wlTxt}`;
     }
 
@@ -5233,8 +5294,8 @@
       const hud = document.getElementById("liveNavHud");
       if (!navigator.geolocation) {
         document.getElementById("liveArrowBox").innerHTML = getTurnArrowSvg("offroute");
-        document.getElementById("liveTurnDist").textContent = "GPS nije dostupan";
-        document.getElementById("liveTurnLbl").textContent = "Otvori aplikaciju preko HTTPS-a";
+        document.getElementById("liveTurnDist").textContent = tr("GPS nije dostupan", "GPS unavailable");
+        document.getElementById("liveTurnLbl").textContent = tr("Otvori aplikaciju preko HTTPS-a", "Open app over HTTPS");
         document.getElementById("liveSub").textContent = window.location.origin;
         hud.classList.add("open", "offroute");
         return;
@@ -5251,10 +5312,10 @@
       rebuildLiveNavRoute(t, isReversed);
       document.getElementById("liveArrowBox").innerHTML = getTurnArrowSvg("straight");
       document.getElementById("liveTurnDist").textContent = "GPS…";
-      document.getElementById("liveTurnLbl").textContent = "Tražim signal";
+      document.getElementById("liveTurnLbl").textContent = tr("Tražim signal", "Searching for signal");
       document.getElementById("liveSub").textContent = t.n;
-      document.getElementById("liveDoneKm").textContent = "0.00 km";
-      document.getElementById("liveSpeed").textContent = "0 km/h";
+      document.getElementById("liveDoneKm").textContent = fmtDist(0, 2);
+      document.getElementById("liveSpeed").textContent = fmtSpd(0, 0);
       document.getElementById("livePct").textContent = "0%";
       document.getElementById("liveElapsed").textContent = "00:00";
       document.getElementById("liveProgFill").style.width = "0%";
@@ -5317,14 +5378,14 @@
     function getGearComponents(g) {
       if (g.type === "Bike") {
         return [
-          { key: "chain", label: "Lanac (provjera/zamjena)", defKm: 1500 },
-          { key: "pads",  label: "Kočione pakne", defKm: 1200 },
-          { key: "tires", label: "Gume / Tubeless mlijeko", defKm: 2000 },
-          { key: "fork",  label: "Servis vilice (mali servis)", defKm: 1000 }
+          { key: "chain", label: tr("Lanac (provjera/zamjena)", "Chain (check/replace)"), defKm: 1500 },
+          { key: "pads",  label: tr("Kočione pakne", "Brake pads"), defKm: 1200 },
+          { key: "tires", label: tr("Gume / Tubeless mlijeko", "Tires / Tubeless sealant"), defKm: 2000 },
+          { key: "fork",  label: tr("Servis vilice (mali servis)", "Fork service (lower leg)"), defKm: 1000 }
         ];
       }
       if (g.type === "Shoes") {
-        return [{ key: "sole", label: "Potplat / amortizacija", defKm: 700 }];
+        return [{ key: "sole", label: tr("Potplat / amortizacija", "Sole / cushioning"), defKm: 700 }];
       }
       return [];
     }
@@ -5338,8 +5399,8 @@
       const spds = sorted.filter(x => (x.spd || 0) > 0).map(x => x.spd);
       const avgSpd = spds.length ? (spds.reduce((s, v) => s + v, 0) / spds.length) : 0;
 
-      document.getElementById("cmpTitle").textContent = `Usporedba prolazaka (${sorted.length}×)`;
-      document.getElementById("cmpSub").textContent = `${curTrack.n} · ~${curTrack.km.toFixed(1)} km`;
+      document.getElementById("cmpTitle").textContent = `${tr("Usporedba prolazaka", "Pass comparison")} (${sorted.length}×)`;
+      document.getElementById("cmpSub").textContent = `${curTrack.n} · ~${fmtDist(curTrack.km, 1)}`;
 
       const W = 680, H = 200;
       const minSpd = spds.length ? Math.max(0, Math.floor(Math.min(...spds) - 2)) : 0;
@@ -5358,7 +5419,7 @@
           const py = H - 28 - ((x.spd - minSpd) / spanSpd) * (H - 48);
           spdPts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
           const isCur = x.id === curTrack.id;
-          dots.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${isCur ? 5.5 : 3.8}" fill="${isCur ? "#facc15" : "#38bdf8"}" stroke="#0f172a" stroke-width="1.5"><title>${esc(x.d)}: ${Number(x.spd)} km/h (${fmtDur(x.dur)})</title></circle>`);
+          dots.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${isCur ? 5.5 : 3.8}" fill="${isCur ? "#facc15" : "#38bdf8"}" stroke="#0f172a" stroke-width="1.5"><title>${esc(x.d)}: ${fmtSpd(x.spd, 1)} (${fmtDur(x.dur)})</title></circle>`);
         }
         if (x.hr > 0) {
           const hy = H - 28 - ((x.hr - minHr) / spanHr) * (H - 48);
@@ -5369,18 +5430,18 @@
       const body = document.getElementById("cmpBody");
       body.innerHTML = `
         <div class="stats-kpi">
-          <div class="sk-card"><b>${sorted.length}×</b><span>Ukupno ponavljanja</span></div>
-          <div class="sk-card"><b>${bestSpdT && bestSpdT.spd ? Number(bestSpdT.spd) + " km/h" : "–"}</b><span>PR Brzina (${bestSpdT ? esc(bestSpdT.d) : "–"})</span></div>
-          <div class="sk-card"><b>${bestDurT ? fmtDur(bestDurT.dur) : "–"}</b><span>Najbrže vrijeme (${bestDurT ? esc(bestDurT.d) : "–"})</span></div>
-          <div class="sk-card"><b>${avgSpd ? avgSpd.toFixed(1) + " km/h" : "–"}</b><span>Prosječna brzina svih prolazaka</span></div>
+          <div class="sk-card"><b>${sorted.length}×</b><span>${tr("Ukupno ponavljanja", "Total passes")}</span></div>
+          <div class="sk-card"><b>${bestSpdT && bestSpdT.spd ? fmtSpd(bestSpdT.spd, 1) : "–"}</b><span>${tr("PR Brzina", "PR Speed")} (${bestSpdT ? esc(bestSpdT.d) : "–"})</span></div>
+          <div class="sk-card"><b>${bestDurT ? fmtDur(bestDurT.dur) : "–"}</b><span>${tr("Najbrže vrijeme", "Fastest time")} (${bestDurT ? esc(bestDurT.d) : "–"})</span></div>
+          <div class="sk-card"><b>${avgSpd ? fmtSpd(avgSpd, 1) : "–"}</b><span>${tr("Prosječna brzina svih prolazaka", "Average speed across passes")}</span></div>
         </div>
         <div class="chart-card">
-          <div class="sec-title"><span>Trend brzine (km/h) i pulsa (bpm)</span><span>Plava = Brzina · Narančasta = Puls · Žuta točka = Odabrano</span></div>
+          <div class="sec-title"><span>${tr(`Trend brzine (${spdUnit()}) i pulsa (bpm)`, `Speed (${spdUnit()}) and HR (bpm) trend`)}</span><span>${tr("Plava = Brzina · Narančasta = Puls · Žuta točka = Odabrano", "Blue = Speed · Orange = HR · Yellow dot = Selected")}</span></div>
           <svg viewBox="0 0 ${W} ${H}" width="100%" height="200">
             <line x1="45" y1="${H-28}" x2="${W-25}" y2="${H-28}" stroke="rgba(148,163,184,0.3)" />
             <line x1="45" y1="16" x2="45" y2="${H-28}" stroke="rgba(148,163,184,0.3)" />
-            <text x="6" y="24" fill="#94a3b8" font-size="10">${maxSpd}</text>
-            <text x="6" y="${H-25}" fill="#94a3b8" font-size="10">${minSpd}</text>
+            <text x="6" y="24" fill="#94a3b8" font-size="10">${Math.round(spdVal(maxSpd))}</text>
+            <text x="6" y="${H-25}" fill="#94a3b8" font-size="10">${Math.round(spdVal(minSpd))}</text>
             <text x="45" y="${H-10}" fill="#94a3b8" font-size="10">${sorted[0].d}</text>
             <text x="${W-95}" y="${H-10}" fill="#94a3b8" font-size="10">${sorted[sorted.length-1].d}</text>
             ${spdPts.length > 1 ? `<polyline points="${spdPts.join(" ")}" fill="none" stroke="#38bdf8" stroke-width="2.4" />` : ""}
@@ -5390,14 +5451,14 @@
         </div>
         <div class="tbl-wrap" style="max-height:260px;">
           <table class="stbl">
-            <thead><tr><th>Datum</th><th>Naziv</th><th>km</th><th>Trajanje</th><th>Brzina</th><th>vs PR</th><th>Puls</th><th>Vrijeme</th></tr></thead>
+            <thead><tr><th>${tr("Datum", "Date")}</th><th>${tr("Naziv", "Name")}</th><th>${distUnit()}</th><th>${tr("Trajanje", "Duration")}</th><th>${tr("Brzina", "Speed")}</th><th>${tr("vs PR", "vs PR")}</th><th>${tr("Puls", "HR")}</th><th>${tr("Vrijeme", "Weather")}</th></tr></thead>
             <tbody>
               ${[...sorted].reverse().map(x => {
                 const isCur = x.id === curTrack.id;
                 const diff = (bestSpdT && bestSpdT.spd && x.spd) ? (x.spd - bestSpdT.spd) : null;
-                const diffTxt = diff === null ? "–" : (Math.abs(diff) < 0.05 ? `${ic("star")} PR` : `${diff > 0 ? "+" : ""}${diff.toFixed(1)} km/h`);
-                const wxTxt = x.wx ? `${wxIc(x.wx.ic)} ${Number(x.wx.t1)}–${Number(x.wx.t2)}°C` : "–";
-                return `<tr class="yr-row ${isCur ? "active" : ""}" data-cmpjump="${esc(x.id)}"><td><b>${esc(x.d)}</b></td><td>${esc(x.n)}</td><td>${Number(x.km || 0).toFixed(2)}</td><td>${fmtDur(x.dur)}</td><td><b>${x.spd ? Number(x.spd) + " km/h" : "–"}</b></td><td style="color:${Math.abs(diff||0)<0.05?"#86efac":"#cbd5e1"};">${diffTxt}</td><td>${x.hr ? `${Number(x.hr)}/${Number(x.maxhr)}` : "–"}</td><td>${wxTxt}</td></tr>`;
+                const diffTxt = diff === null ? "–" : (Math.abs(diff) < 0.05 ? `${ic("star")} PR` : `${diff > 0 ? "+" : ""}${spdVal(diff).toFixed(1)} ${spdUnit()}`);
+                const wxTxt = x.wx ? `${wxIc(x.wx.ic)} ${isImperial() ? `${Math.round(x.wx.t1*9/5+32)}–${Math.round(x.wx.t2*9/5+32)}°F` : `${Number(x.wx.t1)}–${Number(x.wx.t2)}°C`}` : "–";
+                return `<tr class="yr-row ${isCur ? "active" : ""}" data-cmpjump="${esc(x.id)}"><td><b>${esc(x.d)}</b></td><td>${esc(x.n)}</td><td>${distVal(x.km || 0).toFixed(2)}</td><td>${fmtDur(x.dur)}</td><td><b>${x.spd ? fmtSpd(x.spd, 1) : "–"}</b></td><td style="color:${Math.abs(diff||0)<0.05?"#86efac":"#cbd5e1"};">${diffTxt}</td><td>${x.hr ? `${Number(x.hr)}/${Number(x.maxhr)}` : "–"}</td><td>${wxTxt}</td></tr>`;
               }).join("")}
             </tbody>
           </table>
@@ -5668,18 +5729,18 @@
       if (dRow) dRow.style.display = "none";
       if (sStrip) sStrip.style.display = uploadFiles.length ? "none" : "flex";
       if (!uploadFiles.length) {
-        document.getElementById("uploadFileName").textContent = "Podržano: .gpx, .tcx, .kml, .kmz, .fit, .zip, .json";
-        if (nameInp) nameInp.placeholder = "Naziv rute (opcionalno)";
+        document.getElementById("uploadFileName").textContent = tr("Podržano: .gpx, .tcx, .kml, .kmz, .fit, .zip, .json", "Supported: .gpx, .tcx, .kml, .kmz, .fit, .zip, .json");
+        if (nameInp) nameInp.placeholder = tr("Naziv rute (opcionalno)", "Route name (optional)");
         return;
       }
       const totalKb = uploadFiles.reduce((s, f) => s + f.size, 0) / 1024;
       document.getElementById("uploadFileName").textContent = uploadFiles.length === 1
-        ? `Odabrano: ${uploadFiles[0].name} (${totalKb.toFixed(1)} KB)`
-        : `Odabrano ${uploadFiles.length} datoteka (${totalKb.toFixed(1)} KB)`;
+        ? `${tr("Odabrano:", "Selected:")} ${uploadFiles[0].name} (${totalKb.toFixed(1)} KB)`
+        : `${tr("Odabrano", "Selected")} ${uploadFiles.length} ${tr("datoteka", "files")} (${totalKb.toFixed(1)} KB)`;
       if (uploadFiles.length === 1 && nameInp) {
         const f0 = uploadFiles[0];
         const stem = f0.name.replace(/\.(gpx|kml|kmz|tcx|fit|zip|json)$/i, "");
-        nameInp.placeholder = `Predloženo: ${stem}`;
+        nameInp.placeholder = `${tr("Predloženo:", "Suggested:")} ${stem}`;
         if (dRow && /\.kmz$/i.test(f0.name)) dRow.style.display = "block";
         if (/\.(gpx|tcx|kml)$/i.test(f0.name) && typeof f0.slice === "function") {
           f0.slice(0, 65536).text().then((txt) => {
@@ -5700,7 +5761,7 @@
                 const dn = doc.querySelector("Document > name");
                 suggested = ((pn && pn.textContent.trim()) || (dn && dn.textContent.trim()) || "").replace(/\.(kml|kmz)$/i, "");
               }
-              if (suggested) nameInp.placeholder = `Predloženo: ${suggested}`;
+              if (suggested) nameInp.placeholder = `${tr("Predloženo:", "Suggested:")} ${suggested}`;
               const extMatch = f0.name.match(/\.(gpx|tcx|kml)$/i);
               const ext = extMatch ? extMatch[0].toLowerCase() : "";
               if (!uploadTypeUserChanged && uploadTypeEl) {
@@ -5715,13 +5776,13 @@
           }).catch(() => {});
         }
       } else if (nameInp) {
-        nameInp.placeholder = "Naziv rute (opcionalno)";
+        nameInp.placeholder = tr("Naziv rute (opcionalno)", "Route name (optional)");
       }
     }
 
     async function loadSampleZipPack() {
       const resp = await fetch("./primjeri.zip", { cache: "no-cache" });
-      if (!resp.ok) throw new Error(`Ne mogu preuzeti ogledni paket (HTTP ${resp.status}).`);
+      if (!resp.ok) throw new Error(tr(`Ne mogu preuzeti ogledni paket (HTTP ${resp.status}).`, `Cannot download sample pack (HTTP ${resp.status}).`));
       const buf = await resp.arrayBuffer();
       const nowIso = new Date().toISOString();
       const stats = { skipped: 0 };
@@ -5735,7 +5796,7 @@
       maybeAutoHideDemoRoutes();
       await syncCloudIfSignedIn();
       const totalKm = added.reduce((s, r) => s + (r.km || 0), 0);
-      showSyncToast(`Učitano u preglednik: ${added.length} ${fmtRuteWord(added.length)} (${totalKm.toFixed(1)} km).`, "ok", 5000);
+      showSyncToast(tr(`Učitano u preglednik: ${added.length} ${fmtRuteWord(added.length)} (${fmtDist(totalKm, 1)}).`, `Loaded in browser: ${added.length} ${fmtRuteWord(added.length)} (${fmtDist(totalKm, 1)}).`), "ok", 5000);
       if (uploadModal) uploadModal.classList.remove("open");
     }
     const loadSamplesModalBtn = document.getElementById("loadSamplesModalBtn");
@@ -5775,7 +5836,7 @@
       try { tok = sessionStorage.getItem("moje_rute_api_token") || ""; } catch (_) {}
       let resp = await fetch(url, { ...fetchOpts, headers: makeHeaders(tok) });
       if (resp.status === 401 && !silent) {
-        const entered = prompt("API zahtijeva token (MOJE_RUTE_API_TOKEN):", "");
+        const entered = prompt(tr("API zahtijeva token (MOJE_RUTE_API_TOKEN):", "API requires token (MOJE_RUTE_API_TOKEN):"), "");
         if (entered && entered.trim()) {
           tok = entered.trim();
           try { sessionStorage.setItem("moje_rute_api_token", tok); } catch (_) {}
@@ -5794,27 +5855,30 @@
       const ct = String((resp && resp.headers && typeof resp.headers.get === "function") ? (resp.headers.get("content-type") || "") : "").toLowerCase();
       const raw = typeof resp.text === "function" ? await resp.text() : "";
       const isJsonCt = ct.includes("application/json") || ct.includes("+json");
+      const isEn = typeof APP_LANG !== "undefined" && APP_LANG === "en";
       if (!isJsonCt) {
         if (resp.status === 404 || resp.status === 405) {
-          throw new Error("Ova radnja treba vlastiti poslužitelj (self-hosted).");
+          throw new Error(isEn ? "This action requires a self-hosted server." : "Ova radnja treba vlastiti poslužitelj (self-hosted).");
         }
-        throw new Error(`Poslužitelj je vratio neočekivan odgovor (HTTP ${resp.status}).`);
+        throw new Error(isEn ? `Server returned an unexpected response (HTTP ${resp.status}).` : `Poslužitelj je vratio neočekivan odgovor (HTTP ${resp.status}).`);
       }
       try {
         return raw ? JSON.parse(raw) : {};
       } catch (_) {
         if (resp.status === 404 || resp.status === 405) {
-          throw new Error("Ova radnja treba vlastiti poslužitelj (self-hosted).");
+          throw new Error(isEn ? "This action requires a self-hosted server." : "Ova radnja treba vlastiti poslužitelj (self-hosted).");
         }
-        throw new Error(`Poslužitelj je vratio neispravan JSON (HTTP ${resp.status}).`);
+        throw new Error(isEn ? `Server returned invalid JSON (HTTP ${resp.status}).` : `Poslužitelj je vratio neispravan JSON (HTTP ${resp.status}).`);
       }
     }
 
     function presentServerUploadOutcome(res, wantedGarmin, statusEl) {
+      const _tr = typeof tr === "function" ? tr : (h) => h;
+      const _fd = typeof fmtDist === "function" ? fmtDist : (k, d = 2) => `${Number(k || 0).toFixed(d)} km`;
       if ((wantedGarmin && res && res.garmin_error) || (res && res.warning)) {
         const msg = (res && res.warning)
           ? String(res.warning)
-          : `Spremljeno samo na poslužitelj (${res.km} km) · ${res.garmin_error}`;
+          : _tr(`Spremljeno samo na poslužitelj (${_fd(res.km, 2)}) · ${res.garmin_error}`, `Saved to server only (${_fd(res.km, 2)}) · ${res.garmin_error}`);
         statusEl.style.color = "var(--amber)";
         statusEl.textContent = msg;
         showSyncToast(msg, "err", 6500);
@@ -5822,22 +5886,22 @@
       }
       statusEl.style.color = "var(--m-dist)";
       statusEl.textContent = res.garmin_synced
-        ? `Dodano (${res.km} km) i spremljeno na Garmin Connect (Course #${res.garmin_course_id}).`
-        : `Dodano na poslužitelj (${res.km} km).`;
+        ? _tr(`Dodano (${_fd(res.km, 2)}) i spremljeno na Garmin Connect (Course #${res.garmin_course_id}).`, `Added (${_fd(res.km, 2)}) and saved to Garmin Connect (Course #${res.garmin_course_id}).`)
+        : _tr(`Dodano na poslužitelj (${_fd(res.km, 2)}).`, `Added to server (${_fd(res.km, 2)}).`);
       return { shouldAutoClose: true };
     }
 
     let uploadAutoCloseTimer = null;
     document.getElementById("uploadSubmitBtn").onclick = async () => {
       clearTimeout(uploadAutoCloseTimer);
-      if (!uploadFiles.length) { uploadStatus.textContent = "Najprije odaberi barem jednu datoteku."; return; }
+      if (!uploadFiles.length) { uploadStatus.textContent = tr("Najprije odaberi barem jednu datoteku.", "Please select at least one file first."); return; }
       const btn = document.getElementById("uploadSubmitBtn");
       const mode = uploadTargetSel.value;
       const customName = uploadFiles.length === 1 ? document.getElementById("uploadNameInput").value.trim() : "";
       const sportType = document.getElementById("uploadTypeSel").value;
       btn.disabled = true;
       uploadStatus.style.color = "var(--accent)";
-      uploadStatus.textContent = "Obrađujem datoteke...";
+      uploadStatus.textContent = tr("Obrađujem datoteke...", "Processing files...");
       let shouldClose = true;
       try {
         if (mode === "server_planned") {
@@ -5895,8 +5959,11 @@
           await syncCloudIfSignedIn();
           uploadStatus.style.color = "var(--m-dist)";
           const totalKm = added.reduce((s, r) => s + (r.km || 0), 0);
-          const skipNote = stats.skipped > 0 ? ` · ${stats.skipped} neispravna preskočena` : "";
-          uploadStatus.textContent = `Spremljeno u IndexedDB: ${added.length} ${fmtRuteWord(added.length)} (${totalKm.toFixed(1)} km)${skipNote}.`;
+          const skipNote = stats.skipped > 0 ? ` · ${stats.skipped} ${tr("neispravna preskočena", "invalid skipped")}` : "";
+          uploadStatus.textContent = tr(
+            `Spremljeno u IndexedDB: ${added.length} ${fmtRuteWord(added.length)} (${fmtDist(totalKm, 1)})${skipNote}.`,
+            `Saved to IndexedDB: ${added.length} ${fmtRuteWord(added.length)} (${fmtDist(totalKm, 1)})${skipNote}.`
+          );
         }
         uploadFiles = [];
         document.getElementById("uploadNameInput").value = "";
@@ -5971,8 +6038,13 @@
     function formatSyncDoneToast(summary) {
       const tot = Number((summary && summary.total) || 0);
       const pl = Number((summary && summary.planned_count) || 0);
+      const isEn = typeof APP_LANG !== "undefined" && APP_LANG === "en";
+      const loc = isEn ? "en-US" : "hr-HR";
+      if (isEn) {
+        return `Synced: ${tot.toLocaleString(loc)} ${tot === 1 ? "route" : "routes"}, ${pl.toLocaleString(loc)} planned`;
+      }
       const rWord = (tot % 10 >= 2 && tot % 10 <= 4 && (tot % 100 < 12 || tot % 100 > 14)) ? "rute" : "ruta";
-      return `Sinkronizirano: ${tot.toLocaleString("hr-HR")} ${rWord}, ${pl.toLocaleString("hr-HR")} planiranih`;
+      return `Sinkronizirano: ${tot.toLocaleString(loc)} ${rWord}, ${pl.toLocaleString(loc)} planiranih`;
     }
 
     async function pollSyncStatusUntilDone(fetchStatusFn, waitFn, onProgress, maxWaitMs = 960000, expectedJobId = "") {
@@ -6142,8 +6214,8 @@
       const isPlan = t.c === "planned";
       const isGarminAct = !isPlan && /^\d+$/.test(t.id);
       document.getElementById("editTrackSub").textContent = isPlan
-        ? `Planirana ruta · ${t.km.toFixed(1)} km`
-        : `${t.d} u ${t.t} · ${t.km.toFixed(1)} km · ID ${t.id}`;
+        ? `${tr("Planirana ruta", "Planned route")} · ${fmtDist(t.km, 1)}`
+        : `${t.d} ${tr("u", "at")} ${t.t} · ${fmtDist(t.km, 1)} · ID ${t.id}`;
       editNameInput.value = t.n || "";
       editTypeWrap.style.display = isPlan ? "none" : "";
       if (!isPlan) editTypeSel.value = defaultTypeForTrack(t);
@@ -6172,7 +6244,7 @@
       const t = selectedTrack;
       if (isDemoTrack(t)) {
         editStatus.style.color = "#fca5a5";
-        editStatus.textContent = "Demo rute se ne mogu uređivati.";
+        editStatus.textContent = tr("Demo rute se ne mogu uređivati.", "Demo routes cannot be edited.");
         return;
       }
       const isPlan = t.c === "planned";
@@ -6181,14 +6253,14 @@
       const newName = editNameInput.value.trim();
       if (!newName) {
         editStatus.style.color = "#fca5a5";
-        editStatus.textContent = "Unesi naziv rute.";
+        editStatus.textContent = tr("Unesi naziv rute.", "Enter a route name.");
         return;
       }
       editSaveBtn.disabled = true;
       editStatus.style.color = "#38bdf8";
       editStatus.textContent = (isGarminAct && editGarminChk.checked)
-        ? "Spremam i sinkroniziram s Garmin Connectom..."
-        : "Spremam promjene...";
+        ? tr("Spremam i sinkroniziram s Garmin Connectom...", "Saving and syncing to Garmin Connect...")
+        : tr("Spremam promjene...", "Saving changes...");
       try {
         if (isLocalTarget) {
           const allLocal = await MojeRuteDB.getAll();
@@ -6203,8 +6275,8 @@
           await syncCloudIfSignedIn();
           editStatus.style.color = "#86efac";
           editStatus.textContent = GoogleDriveSync.isSignedIn()
-            ? "Spremljeno i sinkronizirano s Google Driveom."
-            : "Spremljeno lokalno.";
+            ? tr("Spremljeno i sinkronizirano s Google Driveom.", "Saved and synced to Google Drive.")
+            : tr("Spremljeno lokalno.", "Saved locally.");
           editAutoCloseTimer = setTimeout(() => editTrackModal.classList.remove("open"), 750);
           return;
         }
@@ -6227,12 +6299,12 @@
         await reloadDataScript(t.id);
         editStatus.style.color = "#86efac";
         editStatus.textContent = res.garmin_synced
-          ? "Spremljeno i sinkronizirano s Garmin Connectom!"
-          : "Spremljeno lokalno.";
+          ? tr("Spremljeno i sinkronizirano s Garmin Connectom!", "Saved and synced to Garmin Connect!")
+          : tr("Spremljeno lokalno.", "Saved locally.");
         editAutoCloseTimer = setTimeout(() => editTrackModal.classList.remove("open"), 750);
       } catch (err) {
         editStatus.style.color = "#fca5a5";
-        editStatus.textContent = `Greška: ${err.message}`;
+        editStatus.textContent = `${tr("Greška:", "Error:")} ${err.message}`;
       } finally {
         editSaveBtn.disabled = false;
       }
@@ -7666,6 +7738,13 @@
       try { localStorage.setItem("moje_rute_units", UNIT_MODE); } catch (_) {}
       const btn = document.getElementById("unitsToggleBtn");
       if (btn) btn.textContent = UNIT_MODE === "imperial" ? "mi" : "km";
+      const placeRadiusTxt = isImperial()
+        ? tr("Mjesto (6 mi)", "Place (6 mi)")
+        : tr("Mjesto (10 km)", "Place (10 km)");
+      for (const id of ["homePlaceSearchBtn", "mapPlaceBtn"]) {
+        const sp = document.querySelector(`#${id} span`);
+        if (sp) sp.textContent = placeRadiusTxt;
+      }
       if (!rerender) return;
       if (typeof renderHomeView === "function") renderHomeView();
       if (typeof applyFilters === "function") applyFilters(false);
@@ -7750,10 +7829,10 @@
       "#helpModalSub": "Quick guide to key features"
     };
 
-    function applyAppLanguage(lang, rerender = true) {
+    function applyAppLanguage(lang, rerender = true, persist = false) {
       APP_LANG = lang === "en" ? "en" : "hr";
       try {
-        localStorage.setItem("moje_rute_lang", APP_LANG);
+        if (persist) localStorage.setItem("moje_rute_lang", APP_LANG);
         document.documentElement.lang = APP_LANG;
       } catch (_) {}
       const lbtn = document.getElementById("langToggleBtn");
@@ -7762,19 +7841,33 @@
       for (const k of Object.keys(mapCats)) {
         if (CATS[k]) CATS[k].label = mapCats[k];
       }
-      if (typeof document !== "undefined" && typeof document.querySelector === "function") {
-        for (const [sel, enTxt] of Object.entries(I18N_UI_EN)) {
-          const el = document.querySelector(sel);
-          if (!el) continue;
-          if (!el.dataset.hrText) el.dataset.hrText = el.textContent;
-          el.textContent = APP_LANG === "en" ? enTxt : el.dataset.hrText;
+      if (typeof document !== "undefined" && typeof document.querySelectorAll === "function") {
+        document.querySelectorAll("[data-en]").forEach((el) => {
+          if (el.dataset.hrText === undefined) el.dataset.hrText = el.textContent;
+          el.textContent = APP_LANG === "en" ? el.dataset.en : el.dataset.hrText;
+        });
+        document.querySelectorAll("[data-en-title]").forEach((el) => {
+          if (el.dataset.hrTitle === undefined) el.dataset.hrTitle = el.getAttribute("title") || "";
+          el.setAttribute("title", APP_LANG === "en" ? el.dataset.enTitle : el.dataset.hrTitle);
+        });
+        document.querySelectorAll("[data-en-ph]").forEach((el) => {
+          if (el.dataset.hrPh === undefined) el.dataset.hrPh = el.getAttribute("placeholder") || "";
+          el.setAttribute("placeholder", APP_LANG === "en" ? el.dataset.enPh : el.dataset.hrPh);
+        });
+        document.querySelectorAll("[data-en-aria]").forEach((el) => {
+          if (el.dataset.hrAria === undefined) el.dataset.hrAria = el.getAttribute("aria-label") || "";
+          el.setAttribute("aria-label", APP_LANG === "en" ? el.dataset.enAria : el.dataset.hrAria);
+        });
+        const privLink = document.getElementById("cloudOnboardPrivLink");
+        if (privLink) {
+          privLink.href = APP_LANG === "en" ? "../docs/en/privatni-podaci-i-google-drive/" : "../docs/privatni-podaci-i-google-drive/";
         }
-        const srch = document.getElementById("homeSearchInput");
-        if (srch) {
-          if (!srch.dataset.hrPh) srch.dataset.hrPh = srch.placeholder;
-          srch.placeholder = APP_LANG === "en"
-            ? "Search route, place, gear or date (e.g. Sljeme, 11.2026)..."
-            : srch.dataset.hrPh;
+        const placeRadiusTxt = isImperial()
+          ? tr("Mjesto (6 mi)", "Place (6 mi)")
+          : tr("Mjesto (10 km)", "Place (10 km)");
+        for (const id of ["homePlaceSearchBtn", "mapPlaceBtn"]) {
+          const sp = document.querySelector(`#${id} span`);
+          if (sp) sp.textContent = placeRadiusTxt;
         }
       }
       if (!rerender) return;
@@ -7818,7 +7911,7 @@
 
     const langToggleBtn = document.getElementById("langToggleBtn");
     if (langToggleBtn) {
-      langToggleBtn.onclick = () => applyAppLanguage(APP_LANG === "en" ? "hr" : "en", true);
+      langToggleBtn.onclick = () => applyAppLanguage(APP_LANG === "en" ? "hr" : "en", true, true);
     }
     const helpBtn = document.getElementById("helpBtn");
     const helpModalEl = document.getElementById("helpModal");
@@ -7832,7 +7925,7 @@
     if (closeHelpBtn && helpModalEl) {
       closeHelpBtn.onclick = () => helpModalEl.classList.remove("open");
     }
-    applyAppLanguage(APP_LANG, false);
+    applyAppLanguage(APP_LANG, false, false);
 
     function openTrackAction(t, mode) {
       if (mode === "map") {
@@ -7870,21 +7963,27 @@
       const demoToggleBtn = document.getElementById("toggleDemoHideBtn");
       const localCnt = LOCAL_ROUTES.length;
       const tokenNote = (serverApiAvailable && serverAuthRequired && !serverTokenValid)
-        ? " (Server aktivan — potreban API token.)"
+        ? tr(" (Server aktivan — potreban API token.)", " (Server active — API token required.)")
         : "";
       if (HAS_LIVE && !WANT_DEMO) {
         badge.textContent = "Garmin Live";
-        meta.textContent = `Učitano ${TRACKS.length} aktivnosti i ${PLANNED.length} planiranih ruta.${localCnt ? ` (+${localCnt} lokalno u IndexedDB)` : ""}${tokenNote}`;
+        meta.textContent = tr(
+          `Učitano ${TRACKS.length} aktivnosti i ${PLANNED.length} planiranih ruta.${localCnt ? ` (+${localCnt} lokalno u IndexedDB)` : ""}${tokenNote}`,
+          `Loaded ${TRACKS.length} activities and ${PLANNED.length} planned routes.${localCnt ? ` (+${localCnt} locally in IndexedDB)` : ""}${tokenNote}`
+        );
       } else if (localCnt > 0) {
         badge.textContent = `IndexedDB (${localCnt})`;
-        meta.textContent = `Koristiš lokalne podatke spremljene privatno u pregledniku (${TRACKS.length} aktivnosti, ${PLANNED.length} planiranih).${tokenNote}`;
+        meta.textContent = tr(
+          `Koristiš lokalne podatke spremljene privatno u pregledniku (${TRACKS.length} aktivnosti, ${PLANNED.length} planiranih).${tokenNote}`,
+          `Using local data stored privately in your browser (${TRACKS.length} activities, ${PLANNED.length} planned).${tokenNote}`
+        );
       } else {
-        badge.textContent = serverApiAvailable ? "Server spreman" : (IS_DEMO_MODE ? "Demo način" : "Spreman za rute");
+        badge.textContent = serverApiAvailable ? tr("Server spreman", "Server ready") : (IS_DEMO_MODE ? tr("Demo način", "Demo mode") : tr("Spreman za rute", "Ready for routes"));
         meta.textContent = serverApiAvailable
-          ? `Backend poslužitelj je aktivan.${tokenNote} Učitaj rute na poslužitelj ili u svoj preglednik.`
+          ? `${tr("Backend poslužitelj je aktivan.", "Backend server is active.")}${tokenNote} ${tr("Učitaj rute na poslužitelj ili u svoj preglednik.", "Upload routes to the server or into your browser.")}`
           : (IS_DEMO_MODE
-              ? "Prikazane su demo rute. Učitaj vlastite GPX, FIT, TCX, KML ili Garmin/Strava ZIP datoteke u svoj preglednik (bez servera)."
-              : "Učitaj vlastite GPX, FIT, TCX, KML ili Garmin/Strava ZIP datoteke u svoj preglednik ili se prijavi s Googleom.");
+              ? tr("Prikazane su demo rute. Učitaj vlastite GPX, FIT, TCX, KML ili Garmin/Strava ZIP datoteke u svoj preglednik (bez servera).", "Showing demo routes. Upload your own GPX, FIT, TCX, KML or Garmin/Strava ZIP files into your browser (no server).")
+              : tr("Učitaj vlastite GPX, FIT, TCX, KML ili Garmin/Strava ZIP datoteke u svoj preglednik ili se prijavi s Googleom.", "Upload your own GPX, FIT, TCX, KML or Garmin/Strava ZIP files into your browser or sign in with Google."));
       }
       syncBtn.style.display = serverApiAvailable ? "inline-flex" : "none";
       const sgBtn = document.getElementById("syncGarminBtn");
@@ -7898,7 +7997,7 @@
       if (apBtn) apBtn.style.display = (localCnt > 0 && getEffectiveBrowserPrivacyZones().length > 0) ? "inline-flex" : "none";
       if (!HAS_LIVE && !WANT_APP && !WANT_DEMO && !HIDE_DEMO && IS_DEMO_MODE && localCnt > 0 && window.GARMIN_MAP_DEMO_DATA) {
         demoToggleBtn.style.display = "block";
-        demoToggleBtn.textContent = "Ukloni demo ture";
+        demoToggleBtn.textContent = tr("Ukloni demo ture", "Remove demo routes");
       } else {
         demoToggleBtn.style.display = "none";
       }
@@ -7937,7 +8036,7 @@
       };
       const renderBlock = (label, rows) => {
         const keys = COMPLETED_CAT_KEYS.filter(k => rows[k]);
-        if (!keys.length) return `<div style="margin-bottom:10px;"><div class="e-cap" style="margin-bottom:4px;">${label}</div><div style="font-size:12px;color:var(--muted);">Nema zabilježenih aktivnosti</div></div>`;
+        if (!keys.length) return `<div style="margin-bottom:10px;"><div class="e-cap" style="margin-bottom:4px;">${label}</div><div style="font-size:12px;color:var(--muted);">${tr("Nema zabilježenih aktivnosti", "No recorded activities")}</div></div>`;
         return `<div style="margin-bottom:10px;"><div class="e-cap" style="margin-bottom:5px;">${label}</div><div class="stat-list">${keys.map(k => `
           <div class="stat-row">
             <span class="stat-row-l"><span class="swatch" style="background:${CATS[k].color}"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${CATS[k].label} (${rows[k].cnt})</span></span>
@@ -8125,8 +8224,10 @@
       if (!Array.isArray(t.ep) || t.ep.length < 2) return "";
       const mn = Math.min(...t.ep), mx = Math.max(...t.ep), span = Math.max(5, mx - mn);
       const pts = t.ep.map((v, i) => `${((i / (t.ep.length - 1)) * 400).toFixed(1)},${(112 - ((v - mn) / span) * 96).toFixed(1)}`);
+      const mnVal = eleVal(Number.isFinite(t.mine) ? t.mine : mn);
+      const mxVal = eleVal(Number.isFinite(t.maxe) ? t.maxe : mx);
       return `
-        <div class="e-cap" style="display:flex;justify-content:space-between;"><span>Visinski profil</span><span>${Number.isFinite(t.mine) ? t.mine : mn}–${Number.isFinite(t.maxe) ? t.maxe : mx} m n.v.</span></div>
+        <div class="e-cap" style="display:flex;justify-content:space-between;"><span>${tr("Visinski profil", "Elevation profile")}</span><span>${mnVal}–${mxVal} ${isImperial() ? "ft" : "m n.v."}</span></div>
         <svg viewBox="0 0 400 120" width="100%" height="128" preserveAspectRatio="none">
           <polygon points="0,120 ${pts.join(" ")} 400,120" fill="rgba(0, 124, 195, 0.24)"/>
           <polyline points="${pts.join(" ")}" fill="none" stroke="#29a9f8" stroke-width="2.5"/>
@@ -8150,10 +8251,11 @@
       if (actRow) {
         const chips = [];
         if (activePlaceFilter) {
-          chips.push(`<button type="button" class="feed-filter-chip" data-clear="place">${ic("locate")} Lokacija: ${esc(activePlaceFilter.name)} (&le;${activePlaceFilter.radiusKm} km) ${ic("x")}</button>`);
+          const pRad = isImperial() ? `${(activePlaceFilter.radiusKm * 0.621371).toFixed(0)} mi` : `${activePlaceFilter.radiusKm} km`;
+          chips.push(`<button type="button" class="feed-filter-chip" data-clear="place">${ic("locate")} ${tr("Lokacija:", "Location:")} ${esc(activePlaceFilter.name)} (&le;${pRad}) ${ic("x")}</button>`);
         }
         if (dFrom || dTo) {
-          chips.push(`<button type="button" class="feed-filter-chip" data-clear="dates">${ic("clock")} Datum: ${esc(dFrom || "…")} – ${esc(dTo || "…")} ${ic("x")}</button>`);
+          chips.push(`<button type="button" class="feed-filter-chip" data-clear="dates">${ic("clock")} ${tr("Datum:", "Date:")} ${esc(dFrom || "…")} – ${esc(dTo || "…")} ${ic("x")}</button>`);
         }
         actRow.style.display = chips.length ? "flex" : "none";
         actRow.innerHTML = chips.join("");
@@ -8191,7 +8293,7 @@
         pool = pool.filter(t => trackWithinRadiusKm(t, activePlaceFilter.lat, activePlaceFilter.lng, activePlaceFilter.radiusKm));
       }
       if (countEl) {
-        countEl.textContent = `${pool.length} ${pool.length === 1 ? "ruta" : (pool.length >= 2 && pool.length <= 4 ? "rute" : "ruta")}`;
+        countEl.textContent = `${pool.length} ${fmtRuteWord(pool.length)}`;
       }
       const totalPages = Math.max(1, Math.ceil(pool.length / HOME_FEED_PER_PAGE));
       homeFeedPage = Math.min(Math.max(1, homeFeedPage), totalPages);
@@ -8221,9 +8323,9 @@
           return;
         }
         const placeSuggest = (rawQ && !activePlaceFilter)
-          ? `<div style="margin-top:10px;"><button type="button" id="emptyPlaceSearchBtn" class="pill-btn active">${ic("locate")} Traži rute u blizini mjesta "${esc(rawQ)}" (10 km)</button></div>`
+          ? `<div style="margin-top:10px;"><button type="button" id="emptyPlaceSearchBtn" class="pill-btn active">${ic("locate")} ${tr(`Traži rute u blizini mjesta "${esc(rawQ)}" (${isImperial() ? "6 mi" : "10 km"})`, `Find routes near "${esc(rawQ)}" (${isImperial() ? "6 mi" : "10 km"})`)}</button></div>`
           : "";
-        listEl.innerHTML = `<div class="e-card" style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">Nema ruta za odabrani filter.${placeSuggest}<div style="margin-top:8px;">Ili klikni <b>Učitaj GPX/FIT/ZIP</b> za dodavanje vlastitih ruta.</div></div>`;
+        listEl.innerHTML = `<div class="e-card" style="padding:20px;text-align:center;color:var(--muted);font-size:13px;">${tr("Nema ruta za odabrani filter.", "No routes match the selected filter.")}${placeSuggest}<div style="margin-top:8px;">${tr("Ili klikni <b>Učitaj GPX/FIT/ZIP</b> za dodavanje vlastitih ruta.", "Or click <b>Upload GPX/FIT/ZIP</b> to add your own routes.")}</div></div>`;
         const eps = document.getElementById("emptyPlaceSearchBtn");
         if (eps) eps.onclick = () => searchPlaceRoutes(rawQ, true);
         moreWrap.innerHTML = "";
@@ -8234,8 +8336,8 @@
         const allow3d = t.c !== "walk";
         const sportIcon = (t.c === "hike" || t.c === "walk") ? "hike" : (isPlan ? "compass" : "bike");
         const hasEle = Array.isArray(t.ep) && t.ep.length >= 2;
-        const authorTxt = t.g ? esc(t.g) : (t.local ? "Lokalni uvoz" : "Garmin Connect");
-        const dtTxt = isPlan ? esc(t.src || "Planirano") : `${esc(t.d || "")}${t.t ? ` · ${esc(t.t)}` : ""}`;
+        const authorTxt = t.g ? esc(t.g) : (t.local ? tr("Lokalni uvoz", "Local import") : "Garmin Connect");
+        const dtTxt = isPlan ? esc(fmtSourceLabel(t.src || tr("Planirano", "Planned"))) : `${esc(t.d || "")}${t.t ? ` · ${esc(t.t)}` : ""}`;
         const wxTag = (t.wx && !t.cm && (CATS[t.c]?.group === "bike" || t.c === "hike")) ? `<span class="src-pill neutral">${wxIc(t.wx.ic)} ${fmtTemp(t.wx.t1)}</span>` : "";
 
         const spdValStr = isPlan
@@ -8269,9 +8371,9 @@
                 </div>
               </div>
               <div class="feed-head-acts">
-                <button class="feed-icon-btn" data-act="map" title="Otvori na punoj karti">${ic("map")}</button>
-                ${allow3d ? `<button class="feed-icon-btn" data-act="cube" title="3D Kocka">${ic("cube")}</button><button class="feed-icon-btn" data-act="fly" title="Flyover">${ic("film")}</button>` : ""}
-                ${t.local ? `<button class="feed-icon-btn" data-act="del" style="color:var(--m-hr);" title="Obriši lokalnu rutu">${ic("trash")}</button>` : ""}
+                <button class="feed-icon-btn" data-act="map" title="${tr("Otvori na punoj karti", "Open on full map")}">${ic("map")}</button>
+                ${allow3d ? `<button class="feed-icon-btn" data-act="cube" title="${tr("3D Kocka", "3D Cube")}">${ic("cube")}</button><button class="feed-icon-btn" data-act="fly" title="Flyover">${ic("film")}</button>` : ""}
+                ${t.local ? `<button class="feed-icon-btn" data-act="del" style="color:var(--m-hr);" title="${tr("Obriši lokalnu rutu", "Delete local route")}">${ic("trash")}</button>` : ""}
               </div>
             </div>
             <div class="feed-title" data-act="map">${esc(t.n)}</div>
@@ -8284,10 +8386,10 @@
               <div class="fm-box"><div class="fm-lbl">${calOrEleLbl}</div><div class="fm-val cal">${calOrEleVal}${calOrEleUnit ? `<span class="fm-unit">${calOrEleUnit}</span>` : ""}</div></div>
             </div>
             <div class="feed-media-wrap" data-tid="${esc(t.id)}">
-              <canvas class="feed-map-canvas" data-tid="${esc(t.id)}" data-act="map" title="Klikni za otvaranje rute na karti"></canvas>
+              <canvas class="feed-map-canvas" data-tid="${esc(t.id)}" data-act="map" title="${tr("Klikni za otvaranje rute na karti", "Click to open route on map")}"></canvas>
               ${hasEle ? `<div class="feed-ele-slide" data-act="map">${buildFeedEleSvg(t)}</div>
-                <button class="feed-slide-btn prev" type="button" data-slide="prev" aria-label="Prethodni prikaz">${ic("chev-l")}</button>
-                <button class="feed-slide-btn next" type="button" data-slide="next" aria-label="Sljedeći prikaz">${ic("chev-r")}</button>
+                <button class="feed-slide-btn prev" type="button" data-slide="prev" aria-label="${tr("Prethodni prikaz", "Previous view")}">${ic("chev-l")}</button>
+                <button class="feed-slide-btn next" type="button" data-slide="next" aria-label="${tr("Sljedeći prikaz", "Next view")}">${ic("chev-r")}</button>
                 <div class="feed-dots"><span class="feed-dot active"></span><span class="feed-dot"></span></div>` : ""}
             </div>
           </article>
@@ -8302,7 +8404,7 @@
           btn.onclick = async () => {
             const act = btn.dataset.act;
             if (act === "del") {
-              if (!confirm(`Obrisati lokalnu rutu "${track.n}"?`)) return;
+              if (!confirm(tr(`Obrisati lokalnu rutu "${track.n}"?`, `Delete local route "${track.n}"?`))) return;
               recordDriveTombstone(track.id);
               await MojeRuteDB.remove(track.id);
               await refreshFromLocalDb(null);
@@ -8334,13 +8436,13 @@
       moreWrap.innerHTML = totalPages > 1
         ? `<div class="e-card feed-pager-card"><div class="pager-bar" style="border-top:none;margin-top:0;padding-top:0;">
             <div style="display:flex;gap:5px;">
-              <button type="button" class="mini-btn pager-btn" data-fpg="1" ${homeFeedPage <= 1 ? "disabled" : ""} title="Prva stranica">«</button>
-              <button type="button" class="mini-btn pager-btn" data-fpg="${homeFeedPage - 1}" ${homeFeedPage <= 1 ? "disabled" : ""}>${ic("chev-l")} <span>Prethodna</span></button>
+              <button type="button" class="mini-btn pager-btn" data-fpg="1" ${homeFeedPage <= 1 ? "disabled" : ""} title="${tr("Prva stranica", "First page")}">«</button>
+              <button type="button" class="mini-btn pager-btn" data-fpg="${homeFeedPage - 1}" ${homeFeedPage <= 1 ? "disabled" : ""}>${ic("chev-l")} <span>${tr("Prethodna", "Previous")}</span></button>
             </div>
-            <span class="pager-info">Str. <b>${homeFeedPage}</b> / ${totalPages} <span class="hide-xs">(${pool.length} ruta)</span></span>
+            <span class="pager-info">${tr("Str.", "Pg.")} <b>${homeFeedPage}</b> / ${totalPages} <span class="hide-xs">(${pool.length} ${fmtRuteWord(pool.length)})</span></span>
             <div style="display:flex;gap:5px;">
-              <button type="button" class="mini-btn pager-btn" data-fpg="${homeFeedPage + 1}" ${homeFeedPage >= totalPages ? "disabled" : ""}><span>Sljedeća</span> ${ic("chev-r")}</button>
-              <button type="button" class="mini-btn pager-btn" data-fpg="${totalPages}" ${homeFeedPage >= totalPages ? "disabled" : ""} title="Zadnja stranica">»</button>
+              <button type="button" class="mini-btn pager-btn" data-fpg="${homeFeedPage + 1}" ${homeFeedPage >= totalPages ? "disabled" : ""}><span>${tr("Sljedeća", "Next")}</span> ${ic("chev-r")}</button>
+              <button type="button" class="mini-btn pager-btn" data-fpg="${totalPages}" ${homeFeedPage >= totalPages ? "disabled" : ""} title="${tr("Zadnja stranica", "Last page")}">»</button>
             </div>
           </div></div>`
         : "";
@@ -8386,20 +8488,20 @@
 
       const isDemoActive = !HAS_LIVE && IS_DEMO_MODE && (WANT_DEMO || !HIDE_DEMO || !LOCAL_ROUTES.length);
       const footTxt = LOCAL_ROUTES.length && !serverApiAvailable && !HAS_LIVE
-        ? "Sve rute na jednoj karti · Lokalna baza"
+        ? tr("Sve rute na jednoj karti · Lokalna baza", "All routes on one map · Local database")
         : (isDemoActive && !LOCAL_ROUTES.length
-            ? "Sve rute na jednoj karti · Demo podaci"
-            : "Sve rute na jednoj karti · Garmin + Lokalna baza");
+            ? tr("Sve rute na jednoj karti · Demo podaci", "All routes on one map · Demo data")
+            : tr("Sve rute na jednoj karti · Garmin + Lokalna baza", "All routes on one map · Garmin + Local database"));
 
       box.innerHTML = `
         <div class="hov-hero">
-          <div class="hov-big">${TRACKS.length.toLocaleString("hr-HR")}</div>
-          <div class="hov-sub">aktivnosti</div>
+          <div class="hov-big">${fmtNum(TRACKS.length)}</div>
+          <div class="hov-sub">${tr("aktivnosti", "activities")}</div>
         </div>
         <div class="hov-metrics">
-          <div class="hov-m"><b style="color:var(--m-dist);">${Math.round(totKm).toLocaleString("hr-HR")} km</b><span>ukupno</span></div>
-          <div class="hov-m"><b style="color:var(--m-ele);">+${Math.round(totEle).toLocaleString("hr-HR")} m</b><span>uspona</span></div>
-          <div class="hov-m"><b>${Math.round(totDur / 3600).toLocaleString("hr-HR")} h</b><span>u pokretu</span></div>
+          <div class="hov-m"><b style="color:var(--m-dist);">${fmtNum(Math.round(distVal(totKm)))} ${distUnit()}</b><span>${tr("ukupno", "total")}</span></div>
+          <div class="hov-m"><b style="color:var(--m-ele);">+${fmtNum(eleVal(totEle))} ${eleUnit()}</b><span>${tr("uspona", "elevation")}</span></div>
+          <div class="hov-m"><b>${fmtNum(Math.round(totDur / 3600))} h</b><span>${tr("u pokretu", "moving")}</span></div>
         </div>
         ${picks.length ? `<div class="hov-list">${picks.map(t => {
           const cat = CATS[t.c] || { label: t.c, color: "var(--accent)", group: "bike" };
@@ -8409,10 +8511,10 @@
               <span class="hov-ico" style="color:${cat.color};">${ic(icoName)}</span>
               <span style="min-width:0;flex:1;">
                 <span class="hov-name" style="display:block;">${esc(t.n)}</span>
-                <span class="hov-meta" style="display:block;">(${esc(cat.label)}) · ${Number(t.km || 0).toFixed(1)} km</span>
+                <span class="hov-meta" style="display:block;">(${esc(cat.label)}) · ${fmtDist(t.km || 0, 1)}</span>
               </span>
             </button>`;
-        }).join("")}</div>` : `<div style="padding:10px 0;font-size:12px;color:var(--muted);text-align:center;">Učitaj GPS rute za prikaz.</div>`}
+        }).join("")}</div>` : `<div style="padding:10px 0;font-size:12px;color:var(--muted);text-align:center;">${tr("Učitaj GPS rute za prikaz.", "Upload GPS routes to view.")}</div>`}
         <div class="hov-foot">${ic("shield")}<span>${footTxt}</span></div>
       `;
       box.querySelectorAll("[data-hov-tid]").forEach(btn => {
@@ -8862,7 +8964,7 @@
             await pushRoutes(state.vaultItems, remoteItems);
           }
           lastSyncAt = Date.now();
-          showSyncToast(`Rute su spremljene na tvoj Google Drive (${state.activeRoutes.length}).`, "ok");
+          showSyncToast(tr(`Rute su spremljene na tvoj Google Drive (${state.activeRoutes.length}).`, `Routes saved to your Google Drive (${state.activeRoutes.length}).`), "ok");
         } finally {
           syncing = false; renderUi();
         }
@@ -8895,9 +8997,9 @@
       async function deleteAllDriveData() {
         if (!session) return;
         const v = await askChoice(
-          "Obrisati sve rute s Google Drivea?",
-          "Trajno brišemo sve tvoje rute s Google Drivea. Rute u ovom pregledniku ostaju dok ih sam ne obrišeš.",
-          [{ label: "Obriši sve rute s Drivea", value: "delete", danger: true }, { label: "Odustani", value: "cancel", primary: true }]
+          tr("Obrisati sve rute s Google Drivea?", "Delete all routes from Google Drive?"),
+          tr("Trajno brišemo sve tvoje rute s Google Drivea. Rute u ovom pregledniku ostaju dok ih sam ne obrišeš.", "All your routes on Google Drive will be permanently deleted. Routes in this browser remain until you delete them."),
+          [{ label: tr("Obriši sve rute s Drivea", "Delete all from Drive"), value: "delete", danger: true }, { label: tr("Odustani", "Cancel"), value: "cancel", primary: true }]
         );
         if (v !== "delete") return;
         syncing = true; renderUi();
@@ -8918,7 +9020,7 @@
           } while (pageToken);
           fileId = null;
           saveDriveTombstones([]);
-          showSyncToast(n ? "Sve rute su obrisane s Google Drivea." : "Na Google Driveu nije bilo ruta.", "ok");
+          showSyncToast(n ? tr("Sve rute su obrisane s Google Drivea.", "All routes deleted from Google Drive.") : tr("Na Google Driveu nije bilo ruta.", "No routes found on Google Drive."), "ok");
         } finally {
           syncing = false; renderUi();
         }
@@ -8928,7 +9030,7 @@
         if (!cid) {
           const panel = document.getElementById("gdriveCfgPanel");
           if (panel) panel.style.display = "flex";
-          showSyncToast("Google prijava nije postavljena na ovoj instalaciji.", "err");
+          showSyncToast(tr("Google prijava nije postavljena na ovoj instalaciji.", "Google sign-in is not configured on this installation."), "err");
           return;
         }
         // Popup mora krenuti iz klika: GIS čekamo samo ako još nije učitan.
@@ -8937,13 +9039,13 @@
           await getSession().ensureToken({ interactive: true });
         } catch (e) {
           if (e && e.code === "popup_closed") return;
-          throw new Error("Prijava s Googleom nije uspjela. Pokušaj ponovno.");
+          throw new Error(tr("Prijava s Googleom nije uspjela. Pokušaj ponovno.", "Google sign-in failed. Please try again."));
         } finally {
           renderUi();
         }
         try { localStorage.setItem(ONBOARD_KEY, "1"); } catch (_) {}
         hideOnboarding();
-        try { await pullAndMerge(); } catch (e) { showSyncToast(`Drive greška: ${e.message}`, "err"); }
+        try { await pullAndMerge(); } catch (e) { showSyncToast(`${tr("Drive greška:", "Drive error:")} ${e.message}`, "err"); }
       }
       async function signOut({ ask = true } = {}) {
         const s = session;
@@ -8952,9 +9054,9 @@
         renderUi();
         if (!ask) return;
         const v = await askChoice(
-          "Odjavljen si",
-          "Pristup tvom Google Driveu je opozvan. Želiš li obrisati i rute s ovog uređaja? Preporučeno na dijeljenom ili tuđem računalu. Rute na Google Driveu ostaju.",
-          [{ label: "Obriši rute s ovog uređaja", value: "wipe", danger: true }, { label: "Zadrži ih", value: "keep", primary: true }]
+          tr("Odjavljen si", "Signed out"),
+          tr("Pristup tvom Google Driveu je opozvan. Želiš li obrisati i rute s ovog uređaja? Preporučeno na dijeljenom ili tuđem računalu. Rute na Google Driveu ostaju.", "Access to your Google Drive has been revoked. Delete routes from this device too? Recommended on shared computers. Routes on Google Drive remain."),
+          [{ label: tr("Obriši rute s ovog uređaja", "Delete from this device"), value: "wipe", danger: true }, { label: tr("Zadrži ih", "Keep them"), value: "keep", primary: true }]
         );
         if (v === "wipe") {
           await wipeLocalRoutes();
@@ -8963,9 +9065,9 @@
       }
       function agoText(ms) {
         const min = Math.round((Date.now() - ms) / 60000);
-        if (min < 1) return "upravo";
-        if (min < 60) return `prije ${min} min`;
-        return `prije ${Math.round(min / 60)} h`;
+        if (min < 1) return tr("upravo", "just now");
+        if (min < 60) return tr(`prije ${min} min`, `${min}m ago`);
+        return tr(`prije ${Math.round(min / 60)} h`, `${Math.round(min / 60)}h ago`);
       }
       function isSignedIn() {
         return !!(session && account && !session.needsReauth());
@@ -9005,18 +9107,18 @@
         const reauth = !!(session && session.needsReauth());
         if (cid && !gisReady()) loadGsi().catch(() => {});
         const hasBoundOwner = Boolean(owner.get());
-        let status = "Samo na ovom uređaju";
-        if (syncing) status = "Sinkroniziram…";
-        else if (reauth) status = "Prijavi se ponovno";
-        else if (signed) status = lastSyncAt ? `Sinkronizirano ${agoText(lastSyncAt)}` : "Prijavljen";
-        else if (hasBoundOwner) status = "Nastavi s Google Driveom — Prijavi se";
-        else if (!cid) status = "Prijava nije postavljena";
+        let status = tr("Samo na ovom uređaju", "Only on this device");
+        if (syncing) status = tr("Sinkroniziram…", "Syncing…");
+        else if (reauth) status = tr("Prijavi se ponovno", "Sign in again");
+        else if (signed) status = lastSyncAt ? `${tr("Sinkronizirano", "Synced")} ${agoText(lastSyncAt)}` : tr("Prijavljen", "Signed in");
+        else if (hasBoundOwner) status = tr("Nastavi s Google Driveom — Prijavi se", "Continue with Google Drive — Sign in");
+        else if (!cid) status = tr("Prijava nije postavljena", "Sign-in not configured");
         if (st) st.textContent = status;
         if (who) {
           who.textContent = signed && account.displayName ? account.displayName : "";
           who.style.display = signed && account.displayName ? "block" : "none";
         }
-        if (inLbl) inLbl.textContent = reauth ? "Prijavi se ponovno" : (hasBoundOwner ? "Prijavi se" : "Prijavi se s Googleom");
+        if (inLbl) inLbl.textContent = reauth ? tr("Prijavi se ponovno", "Sign in again") : (hasBoundOwner ? tr("Prijavi se", "Sign in") : tr("Prijavi se s Googleom", "Sign in with Google"));
         if (inBtn) inBtn.style.display = signed ? "none" : "inline-flex";
         if (actRow) actRow.style.display = signed ? "flex" : "none";
         if (cfgToggle) cfgToggle.style.display = (embeddedClientId() || signed) ? "none" : "block";
@@ -9042,7 +9144,7 @@
     async function syncCloudIfSignedIn() {
       if (!GoogleDriveSync.isSignedIn()) return;
       try { await GoogleDriveSync.syncAfterChange(); }
-      catch (e) { showSyncToast(`Drive sync greška: ${e.message}`, "err"); }
+      catch (e) { showSyncToast(`${tr("Drive sync greška:", "Drive sync error:")} ${e.message}`, "err"); }
     }
 
     document.getElementById("gdriveSignInBtn").onclick = () => GoogleDriveSync.signIn().catch(e => showSyncToast(e.message, "err"));
@@ -9096,7 +9198,7 @@
           const rad = Math.max(50, Number(z.radius_m) || 300);
           return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:12px;">
             <span>${nm}${lat}, ${lon} · ${rad} m</span>
-            <button type="button" class="mini-btn" data-zone-key="${esc(key)}" data-zone-idx="${idx}" style="padding:2px 8px;color:var(--m-hr);">Ukloni</button>
+            <button type="button" class="mini-btn" data-zone-key="${esc(key)}" data-zone-idx="${idx}" style="padding:2px 8px;color:var(--m-hr);">${tr("Ukloni", "Remove")}</button>
           </div>`;
         }).join("");
         el.querySelectorAll("[data-zone-idx]").forEach((btn) => {
@@ -9110,8 +9212,8 @@
           };
         });
       };
-      renderRows(pListEl, "moje_rute_privacy_zones", "Nema dodanih privacy zona.");
-      renderRows(cListEl, "moje_rute_commute_places", "Nema dodanih mjesta za posao.");
+      renderRows(pListEl, "moje_rute_privacy_zones", tr("Nema dodanih privacy zona.", "No privacy zones added."));
+      renderRows(cListEl, "moje_rute_commute_places", tr("Nema dodanih mjesta za posao.", "No work places added."));
     }
 
     const openPrivModalBtn = document.getElementById("openPrivacyModalBtn");
@@ -9147,7 +9249,7 @@
           const rad = Math.max(50, Math.min(5000, parseInt(document.getElementById("privRadiusInp")?.value || "300", 10) || 300));
           const st = document.getElementById("privModalStatus");
           if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-            if (st) { st.style.color = "var(--m-hr)"; st.textContent = "Unesi ispravnu latitudu i longitudu."; }
+            if (st) { st.style.color = "var(--m-hr)"; st.textContent = tr("Unesi ispravnu latitudu i longitudu.", "Enter valid latitude and longitude."); }
             return;
           }
           const key = kind === "commute" ? "moje_rute_commute_places" : "moje_rute_privacy_zones";
@@ -9157,7 +9259,7 @@
           renderPrivacyModal();
           if (st) {
             st.style.color = "var(--m-dist)";
-            st.textContent = "Lokacija spremljena. Klikni 'Primijeni privacy zone' u Bazi ruta za rezanje postojećih ruta.";
+            st.textContent = tr("Lokacija spremljena. Klikni 'Primijeni privacy zone' u Bazi ruta za rezanje postojećih ruta.", "Location saved. Click 'Apply privacy zones' in Route database to trim existing routes.");
           }
         };
       }
@@ -9172,7 +9274,7 @@
     if (applyPrivBtn) applyPrivBtn.onclick = () => applyPrivacyZonesToLocalRoutes().catch(e => showSyncToast(e.message, "err"));
 
     document.getElementById("clearLocalBtn").onclick = async () => {
-      if (!confirm(`Obrisati svih ${LOCAL_ROUTES.length} lokalno spremljenih ${fmtRuteWord(LOCAL_ROUTES.length)} iz preglednika? (Google Drive backup ostaje netaknut.)`)) return;
+      if (!confirm(tr(`Obrisati svih ${LOCAL_ROUTES.length} lokalno spremljenih ${fmtRuteWord(LOCAL_ROUTES.length)} iz preglednika? (Google Drive backup ostaje netaknut.)`, `Delete all ${LOCAL_ROUTES.length} locally saved ${fmtRuteWord(LOCAL_ROUTES.length)} from browser? (Google Drive backup remains untouched.)`))) return;
       await MojeRuteDB.clearAll();
       try { localStorage.removeItem("moje_rute_commute_places"); } catch (_) {}
       await refreshFromLocalDb(null);
@@ -9188,8 +9290,9 @@
       decodedCache.clear(); lodCache.clear(); endpointCache = null; explorerStatsCache = null;
       refreshYearSelects(); renderCatButtons(); applyFilters(false);
       if (typeof renderHomeView === "function") renderHomeView();
+      const _tr = typeof tr === "function" ? tr : (h) => h;
       showSyncToastHtml(
-        `Demo ture su sakrivene — prikazujemo samo tvoje. <button id="undoHideDemoBtn" type="button" class="mini-btn" style="margin-left:8px;padding:2px 8px;">Vrati</button>`,
+        `${_tr("Demo ture su sakrivene — prikazujemo samo tvoje.", "Demo routes hidden — showing only yours.")} <button id="undoHideDemoBtn" type="button" class="mini-btn" style="margin-left:8px;padding:2px 8px;">${_tr("Vrati", "Undo")}</button>`,
         "ok",
         10000
       );

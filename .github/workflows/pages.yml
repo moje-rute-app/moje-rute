@@ -42,6 +42,7 @@ jobs:
           cp -r www/. _pages/demo/
           cp www/tracks_data.example.js _pages/demo/tracks_data.js
           mkdocs build --strict -d _pages/docs
+          mkdocs build --strict -f mkdocs.en.yml -d _pages/docs/en
           touch _pages/.nojekyll
           python3 - <<'PY'
           import os, pathlib, re

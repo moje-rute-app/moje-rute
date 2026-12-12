@@ -1568,4 +1568,60 @@ test("feat/i18n-units-help: jedinice, automatski/ručni jezik i Help modal", () 
     const siteHtml = fs.readFileSync(sitePath, "utf8");
     assert.ok(siteHtml.includes('id="siteLangBtn"'), "Nedostaje #siteLangBtn u site/index.html");
   }
+
+  assert.ok(!/\bURL_PARAMS\b/.test(script), "Nedefinirana varijabla URL_PARAMS ne smije postojati u www/app.js");
+  assert.ok(script.includes("applyAppLanguage(APP_LANG, false, false)"), "Inicijalni poziv applyAppLanguage ne smije spremati u localStorage");
+
+  const initSlice = extractBlock("const _urlParams = new URLSearchParams", "function tr(");
+  const runInit = (search, navLang, savedLang = null) => {
+    const store = new Map();
+    if (savedLang) store.set("moje_rute_lang", savedLang);
+    const ic = {
+      window: {},
+      LIVE_DATA: null,
+      HAS_LIVE: false,
+      HAD_LIVE: false,
+      location: { search },
+      URLSearchParams,
+      navigator: { language: navLang, languages: [navLang] },
+      localStorage: {
+        getItem: (k) => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => store.set(k, String(v))
+      }
+    };
+    vm.createContext(ic);
+    vm.runInContext(`${initSlice}\nthis.APP_LANG = APP_LANG;`, ic);
+    return { lang: ic.APP_LANG, saved: store.get("moje_rute_lang") || null };
+  };
+
+  assert.deepEqual(runInit("", "en-US"), { lang: "en", saved: null });
+  assert.deepEqual(runInit("?app=1&lang=en", "hr-HR"), { lang: "en", saved: "en" });
+  assert.deepEqual(runInit("", "hr-HR", "en"), { lang: "en", saved: "en" });
+});
+
+test("fix/i18n-2: guard za prijevode u index.html, fmtNum bez hardkodiranog hr-HR i site/index.html EN", () => {
+  const { html, script } = extractInlineAppScript();
+
+  assert.ok(!/toLocaleString\("hr-HR"\)/.test(script), "www/app.js ne smije imati hardkodirani toLocaleString('hr-HR'); koristi fmtNum()");
+  assert.ok(script.includes("function fmtNum("), "Nedostaje fmtNum helper u www/app.js");
+  assert.ok(script.includes("function fmtShortDistM("), "Nedostaje fmtShortDistM helper u www/app.js");
+  assert.ok(script.includes("function fmtSourceLabel("), "Nedostaje fmtSourceLabel helper u www/app.js");
+
+  const bodyOnly = html.slice(html.indexOf("<body>"), html.indexOf("</body>"));
+  const bodyNoTags = bodyOnly
+    .replace(/<script[\s\S]*?<\/script>/g, "")
+    .replace(/<svg[\s\S]*?<\/svg>/g, "");
+  const unannotatedTitles = [...bodyNoTags.matchAll(/<[^>]+title="([^"]*[čćžšđČĆŽŠĐ][^"]*)"[^>]*>/g)]
+    .filter((m) => !m[0].includes("data-en-title="))
+    .map((m) => m[1]);
+  assert.deepEqual(unannotatedTitles, [], `Nepokrivene HR title oznake bez data-en-title: ${unannotatedTitles.join(", ")}`);
+
+  const sitePath = path.join(ROOT, "site", "index.html");
+  if (fs.existsSync(sitePath)) {
+    const siteHtml = fs.readFileSync(sitePath, "utf8");
+    assert.ok(siteHtml.includes("if (persist) localStorage.setItem(\"moje_rute_lang\""), "site/index.html smije spremati jezik samo kod ručnog klika");
+    assert.ok(siteHtml.includes("Three ways to use it"), "site/index.html mora imati EN prijevod za #nacini-rada");
+    assert.ok(siteHtml.includes("Key app features"), "site/index.html mora imati EN prijevod za #mogucnosti");
+    assert.ok(siteHtml.includes("footAuthor:"), "site/index.html mora imati EN prijevod za footer");
+  }
 });

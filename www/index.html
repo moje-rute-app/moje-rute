@@ -1075,100 +1075,100 @@
 
   <header class="app-navbar">
     <div class="nav-left">
-      <button id="toggleSidebarBtn" class="pill-btn active" style="display:none;" title="Filtri i rute"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg> <span class="hide-sm">Filtri</span></button>
-      <button id="navBrandBtn" class="nav-brand" type="button" title="Moje Rute — Pregled">
+      <button id="toggleSidebarBtn" class="pill-btn active" style="display:none;" title="Filtri i rute" data-en-title="Filters and routes"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg> <span class="hide-sm" data-en="Filters">Filtri</span></button>
+      <button id="navBrandBtn" class="nav-brand" type="button" title="Moje Rute — Pregled" data-en-title="Moje Rute — Overview">
         <span class="brand-logo-box"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg></span>
         <span>Moje Rute</span>
       </button>
       <span class="brand-badge hide-sm" id="totalBadge" style="color:var(--muted);"></span>
-      <nav class="nav-tabs" aria-label="Glavna navigacija">
-        <button id="navHomeBtn" class="nav-link active" type="button"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg> <span>Pregled</span></button>
-        <button id="navMapBtn" class="nav-link" type="button"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> <span>Karta ruta</span></button>
-        <button id="navPlannedBtn" class="nav-link" type="button"><svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg> <span>Planirano</span></button>
-        <button id="statsBtn" class="nav-link" type="button"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg> <span>Statistika</span></button>
+      <nav class="nav-tabs" aria-label="Glavna navigacija" data-en-aria="Main navigation">
+        <button id="navHomeBtn" class="nav-link active" type="button"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg> <span data-en="Overview">Pregled</span></button>
+        <button id="navMapBtn" class="nav-link" type="button"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> <span data-en="Route Map">Karta ruta</span></button>
+        <button id="navPlannedBtn" class="nav-link" type="button"><svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg> <span data-en="Planned">Planirano</span></button>
+        <button id="statsBtn" class="nav-link" type="button"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg> <span data-en="Stats">Statistika</span></button>
       </nav>
     </div>
     <div id="demoBanner" class="brand-badge" style="display:none;border-color:rgba(245,158,11,0.55);color:var(--m-cal);font-size:11.5px;gap:6px;">
-      <span id="demoBannerTxt">Demo podaci</span>
-      <button id="demoReloadBtn" type="button" style="display:none;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.45);border-radius:6px;color:var(--m-cal);cursor:pointer;font-size:11px;padding:1px 6px;" title="Osvježi stranicu"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></button>
-      <button id="demoCloseBtn" type="button" style="background:none;border:none;color:var(--m-cal);cursor:pointer;font-size:12px;line-height:1;padding:0;" title="Sakrij oznaku">✕</button>
+      <span id="demoBannerTxt" data-en="Demo data">Demo podaci</span>
+      <button id="demoReloadBtn" type="button" style="display:none;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.45);border-radius:6px;color:var(--m-cal);cursor:pointer;font-size:11px;padding:1px 6px;" title="Osvježi stranicu" data-en-title="Refresh page"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+      <button id="demoCloseBtn" type="button" style="background:none;border:none;color:var(--m-cal);cursor:pointer;font-size:12px;line-height:1;padding:0;" title="Sakrij oznaku" data-en-title="Hide badge">✕</button>
     </div>
     <div class="nav-right">
-      <select id="basemapSel" class="bm-select" title="Podloga karte">
-        <option value="gmap" selected>Google Karta</option>
-        <option value="ghyb">Google Satelit</option>
-        <option value="gter">Google Teren</option>
-        <option value="cyclosm">CyclOSM (Bicikl/MTB)</option>
-        <option value="dark">Tamna (Esri)</option>
-        <option value="topo">Topografska (Esri)</option>
+      <select id="basemapSel" class="bm-select" title="Podloga karte" data-en-title="Map basemap">
+        <option value="gmap" selected data-en="Google Map">Google Karta</option>
+        <option value="ghyb" data-en="Google Satellite">Google Satelit</option>
+        <option value="gter" data-en="Google Terrain">Google Teren</option>
+        <option value="cyclosm" data-en="CyclOSM (Bike/MTB)">CyclOSM (Bicikl/MTB)</option>
+        <option value="dark" data-en="Dark (Esri)">Tamna (Esri)</option>
+        <option value="topo" data-en="Topographic (Esri)">Topografska (Esri)</option>
         <option value="otm">OpenTopoMap</option>
-        <option value="sat">Satelit (Esri)</option>
+        <option value="sat" data-en="Satellite (Esri)">Satelit (Esri)</option>
       </select>
-      <button id="heatBtn" class="pill-btn" title="Osobna termalna heatmapa ruta"><svg class="ico" aria-hidden="true"><use href="#i-flame"/></svg> <span class="hide-sm">Heatmapa</span></button>
-      <button id="explorerBtn" class="pill-btn" title="Osvojeni kvadrati (Explorer Tiles Z14)"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg> <span class="hide-sm">Kvadrati</span></button>
-      <button id="openUploadQuickBtn" class="pill-btn brand" title="Učitaj GPX/FIT/TCX/KML/ZIP"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg> <span class="hide-sm">Učitaj</span></button>
-      <button id="syncLatestBtn" class="pill-btn" title="Dohvati zadnju aktivnost s Garmin Connecta" aria-label="Dohvati zadnju aktivnost s Garmin Connecta"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> <span class="hide-sm">Sync</span></button>
-      <button id="locateBtn" class="pill-btn" title="Moja lokacija" aria-label="Moja lokacija"><svg class="ico" aria-hidden="true"><use href="#i-locate"/></svg></button>
-      <button id="unitsToggleBtn" class="pill-btn" title="Prebaci Metrički (km) / Imperijalni (mi)" aria-label="Mjerne jedinice" style="min-width:36px;justify-content:center;font-weight:700;">km</button>
-      <button id="langToggleBtn" class="pill-btn" title="Jezik: Hrvatski / English" aria-label="Language" style="min-width:36px;justify-content:center;font-weight:700;">HR</button>
-      <button id="themeToggleBtn" class="pill-btn" title="Prebaci Tamnu / Svijetlu temu" aria-label="Promijeni temu"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></button>
-      <button id="helpBtn" class="pill-btn" title="Pomoć i upute" aria-label="Pomoć" style="min-width:32px;justify-content:center;font-weight:800;">?</button>
-      <button id="installBtn" class="pill-btn" style="display:none;border-color:var(--brand);color:var(--accent);" title="Instaliraj aplikaciju"><svg class="ico" aria-hidden="true"><use href="#i-install"/></svg> <span class="hide-sm">Instaliraj</span></button>
+      <button id="heatBtn" class="pill-btn" title="Osobna termalna heatmapa ruta" data-en-title="Personal route heatmap"><svg class="ico" aria-hidden="true"><use href="#i-flame"/></svg> <span class="hide-sm" data-en="Heatmap">Heatmapa</span></button>
+      <button id="explorerBtn" class="pill-btn" title="Osvojeni kvadrati (Explorer Tiles Z14)" data-en-title="Explorer Tiles Z14"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg> <span class="hide-sm" data-en="Squares">Kvadrati</span></button>
+      <button id="openUploadQuickBtn" class="pill-btn brand" title="Učitaj GPX/FIT/TCX/KML/ZIP" data-en-title="Upload GPX/FIT/TCX/KML/ZIP"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg> <span class="hide-sm" data-en="Upload">Učitaj</span></button>
+      <button id="syncLatestBtn" class="pill-btn" title="Dohvati zadnju aktivnost s Garmin Connecta" data-en-title="Fetch latest activity from Garmin Connect" aria-label="Dohvati zadnju aktivnost s Garmin Connecta" data-en-aria="Fetch latest activity from Garmin Connect"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> <span class="hide-sm">Sync</span></button>
+      <button id="locateBtn" class="pill-btn" title="Moja lokacija" data-en-title="My location" aria-label="Moja lokacija" data-en-aria="My location"><svg class="ico" aria-hidden="true"><use href="#i-locate"/></svg></button>
+      <button id="unitsToggleBtn" class="pill-btn" title="Prebaci Metrički (km) / Imperijalni (mi)" data-en-title="Switch Metric (km) / Imperial (mi)" aria-label="Mjerne jedinice" data-en-aria="Measurement units" style="min-width:36px;justify-content:center;font-weight:700;">km</button>
+      <button id="langToggleBtn" class="pill-btn" title="Jezik: Hrvatski / English" data-en-title="Language: Croatian / English" aria-label="Language" style="min-width:36px;justify-content:center;font-weight:700;">HR</button>
+      <button id="themeToggleBtn" class="pill-btn" title="Prebaci Tamnu / Svijetlu temu" data-en-title="Toggle Dark / Light theme" aria-label="Promijeni temu" data-en-aria="Toggle theme"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg></button>
+      <button id="helpBtn" class="pill-btn" title="Pomoć i upute" data-en-title="Help and guide" aria-label="Pomoć" data-en-aria="Help" style="min-width:32px;justify-content:center;font-weight:800;">?</button>
+      <button id="installBtn" class="pill-btn" style="display:none;border-color:var(--brand);color:var(--accent);" title="Instaliraj aplikaciju" data-en-title="Install app"><svg class="ico" aria-hidden="true"><use href="#i-install"/></svg> <span class="hide-sm" data-en="Install">Instaliraj</span></button>
     </div>
   </header>
 
-  <main id="homeView" aria-label="Početni pregled">
+  <main id="homeView" aria-label="Početni pregled" data-en-aria="Home overview">
     <div class="home-grid">
       <aside class="home-col">
         <div class="e-card" id="homeSourceCard">
           <div class="e-card-title">
-            <span><svg class="ico" aria-hidden="true"><use href="#i-database"/></svg> Baza ruta</span>
-            <span id="homeDbBadge" class="src-pill">Spremno</span>
+            <span><svg class="ico" aria-hidden="true"><use href="#i-database"/></svg> <span data-en="Route database">Baza ruta</span></span>
+            <span id="homeDbBadge" class="src-pill" data-en="Ready">Spremno</span>
           </div>
           <div id="homeDbMeta" style="font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:10px;"></div>
           <div style="display:flex;flex-direction:column;gap:7px;">
-            <button id="homeUploadBtn" class="pill-btn brand" style="justify-content:center;"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg> Učitaj GPX / FIT / TCX / ZIP</button>
-            <button id="homeSyncBtn" class="pill-btn" style="justify-content:center;"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> Sync Garmin Connect</button>
-            <button id="homeApiTokenBtn" type="button" class="mini-btn" style="display:none;justify-content:center;border-color:rgba(245,158,11,0.45);color:var(--m-cal);" title="Unesi MOJE_RUTE_API_TOKEN za pristup API-ju">Unesi API token</button>
+            <button id="homeUploadBtn" class="pill-btn brand" style="justify-content:center;"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg> <span data-en="Upload GPX / FIT / TCX / ZIP">Učitaj GPX / FIT / TCX / ZIP</span></button>
+            <button id="homeSyncBtn" class="pill-btn" style="justify-content:center;"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> <span>Sync Garmin Connect</span></button>
+            <button id="homeApiTokenBtn" type="button" class="mini-btn" style="display:none;justify-content:center;border-color:rgba(245,158,11,0.45);color:var(--m-cal);" title="Unesi MOJE_RUTE_API_TOKEN za pristup API-ju" data-en-title="Enter MOJE_RUTE_API_TOKEN for API access" data-en="Enter API token">Unesi API token</button>
             <div id="homeLocalTools" style="display:none;gap:6px;flex-wrap:wrap;">
-              <button id="exportLocalBtn" class="mini-btn" title="Izvezi lokalne rute u JSON"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg> Izvoz JSON</button>
-              <button id="clearLocalBtn" class="mini-btn" style="color:var(--m-hr);" title="Obriši sve lokalne rute iz IndexedDB"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> Očisti lokalno</button>
-              <button id="applyPrivacyLocalBtn" type="button" class="mini-btn" style="display:none;flex:1 1 100%;" title="Ponovno odreži postojeće lokalne rute prema spremljenim privacy zonama">Primijeni privacy zone</button>
+              <button id="exportLocalBtn" class="mini-btn" title="Izvezi lokalne rute u JSON" data-en-title="Export local routes to JSON"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg> <span data-en="Export JSON">Izvoz JSON</span></button>
+              <button id="clearLocalBtn" class="mini-btn" style="color:var(--m-hr);" title="Obriši sve lokalne rute iz IndexedDB" data-en-title="Delete all local routes from IndexedDB"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> <span data-en="Clear local">Očisti lokalno</span></button>
+              <button id="applyPrivacyLocalBtn" type="button" class="mini-btn" style="display:none;flex:1 1 100%;" title="Ponovno odreži postojeće lokalne rute prema spremljenim privacy zonama" data-en-title="Re-trim existing local routes using saved privacy zones" data-en="Apply privacy zones">Primijeni privacy zone</button>
             </div>
-            <button id="toggleDemoHideBtn" class="mini-btn" style="display:none;">Ukloni demo ture</button>
-            <button id="openPrivacyModalBtn" type="button" class="mini-btn" title="Postavi privacy zone i mjesta vožnje na posao">Privacy zone &amp; Posao</button>
+            <button id="toggleDemoHideBtn" class="mini-btn" style="display:none;" data-en="Remove demo routes">Ukloni demo ture</button>
+            <button id="openPrivacyModalBtn" type="button" class="mini-btn" title="Postavi privacy zone i mjesta vožnje na posao" data-en-title="Configure privacy zones and commute places" data-en="Privacy zones & Work">Privacy zone &amp; Posao</button>
             <div id="gdriveBox" class="gdrive-box" style="display:none;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:11.5px;">
-                <strong style="color:var(--text);">Moje rute na svim uređajima</strong>
-                <span id="gdriveStatus" style="color:var(--muted);font-size:11px;">Samo na ovom uređaju</span>
+                <strong style="color:var(--text);" data-en="My routes on all devices">Moje rute na svim uređajima</strong>
+                <span id="gdriveStatus" style="color:var(--muted);font-size:11px;" data-en="Only on this device">Samo na ovom uređaju</span>
               </div>
               <div id="gdriveAccount" style="display:none;font-size:11.5px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></div>
               <button id="gdriveSignInBtn" type="button" class="gdrive-btn">
                 <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.4h6.5c-.3 1.5-1.1 2.7-2.4 3.5v2.9h3.9c2.3-2.1 3.5-5.2 3.5-8.5z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-2.9c-1.1.7-2.5 1.2-4.1 1.2-3.1 0-5.8-2.1-6.8-5H1.2v3.1C3.2 21.4 7.3 24 12 24z"/><path fill="#FBBC05" d="M5.2 14.4c-.2-.7-.4-1.5-.4-2.4s.1-1.7.4-2.4V6.5H1.2C.4 8.1 0 10 0 12s.4 3.9 1.2 5.5l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4C17.9 1.2 15.2 0 12 0 7.3 0 3.2 2.6 1.2 6.5l4 3.1c1-2.9 3.7-4.8 6.8-4.8z"/></svg>
-                <span id="gdriveSignInLabel">Prijavi se s Googleom</span>
+                <span id="gdriveSignInLabel" data-en="Sign in with Google">Prijavi se s Googleom</span>
               </button>
               <div id="gdriveActionsRow" style="display:none;gap:6px;flex-wrap:wrap;">
-                <button id="gdriveSyncNowBtn" type="button" class="mini-btn" style="flex:1;"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> Sinkroniziraj</button>
-                <button id="gdriveSignOutBtn" type="button" class="mini-btn" style="flex:0 0 auto;">Odjava</button>
-                <button id="gdriveDeleteVaultBtn" type="button" class="mini-btn" style="flex:1 1 100%;color:var(--m-hr);" title="Trajno obriši sve svoje rute s Google Drivea"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> Obriši sve rute s Google Drivea</button>
+                <button id="gdriveSyncNowBtn" type="button" class="mini-btn" style="flex:1;"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> <span data-en="Sync">Sinkroniziraj</span></button>
+                <button id="gdriveSignOutBtn" type="button" class="mini-btn" style="flex:0 0 auto;" data-en="Sign out">Odjava</button>
+                <button id="gdriveDeleteVaultBtn" type="button" class="mini-btn" style="flex:1 1 100%;color:var(--m-hr);" title="Trajno obriši sve svoje rute s Google Drivea" data-en-title="Permanently delete all your routes from Google Drive"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> <span data-en="Delete all routes from Google Drive">Obriši sve rute s Google Drivea</span></button>
               </div>
-              <button id="gdriveCfgToggle" type="button" class="mini-btn" style="font-size:11px;padding:4px 8px;">Napredno: vlastiti Google Client ID</button>
+              <button id="gdriveCfgToggle" type="button" class="mini-btn" style="font-size:11px;padding:4px 8px;" data-en="Advanced: custom Google Client ID">Napredno: vlastiti Google Client ID</button>
               <div id="gdriveCfgPanel" style="display:none;flex-direction:column;gap:5px;">
                 <input id="gdriveClientIdInp" class="input" type="text" placeholder="...apps.googleusercontent.com" style="font-size:11.5px;padding:5px 8px;" />
-                <button id="gdriveSaveClientIdBtn" type="button" class="mini-btn">Spremi Client ID</button>
+                <button id="gdriveSaveClientIdBtn" type="button" class="mini-btn" data-en="Save Client ID">Spremi Client ID</button>
               </div>
             </div>
           </div>
         </div>
         <div class="e-card" id="homeStatsCard">
           <div class="e-card-title">
-            <span>Sažetak aktivnosti</span>
-            <button id="homeStatsMoreBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:3px 9px;color:var(--accent);border-color:rgba(93,202,165,0.35);">Detaljnije <svg class="ico" aria-hidden="true"><use href="#i-chev-r"/></svg></button>
+            <span data-en="Activity summary">Sažetak aktivnosti</span>
+            <button id="homeStatsMoreBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:3px 9px;color:var(--accent);border-color:rgba(93,202,165,0.35);"><span data-en="Details">Detaljnije</span> <svg class="ico" aria-hidden="true"><use href="#i-chev-r"/></svg></button>
           </div>
           <div class="seg-tabs" id="homeStatTabs">
-            <button class="seg-btn active" data-metric="dist">Udaljenost</button>
-            <button class="seg-btn" data-metric="time">Vrijeme</button>
-            <button class="seg-btn" data-metric="cal">Kalorije</button>
+            <button class="seg-btn active" data-metric="dist" data-en="Distance">Udaljenost</button>
+            <button class="seg-btn" data-metric="time" data-en="Time">Vrijeme</button>
+            <button class="seg-btn" data-metric="cal" data-en="Calories">Kalorije</button>
           </div>
           <div id="homeStatsBody"></div>
         </div>
@@ -1178,13 +1178,13 @@
         <div class="e-card home-map-card" id="homeMapCard">
           <div class="home-map-head">
             <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-              <strong style="font-size:14.5px;"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> Sve rute na jednoj karti</strong>
+              <strong style="font-size:14.5px;"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> <span data-en="All routes on one map">Sve rute na jednoj karti</span></strong>
               <span id="homeMapCountBadge" class="src-pill"></span>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-              <button class="mini-btn" id="homeMapAllBtn" style="flex:0 0 auto;white-space:nowrap;padding:4px 10px;">Sve</button>
-              <button class="mini-btn" id="homeMapMtbHikeBtn" style="flex:0 0 auto;white-space:nowrap;padding:4px 10px;">Bez vožnji na posao</button>
-              <button id="homeExpandMapBtn" class="pill-btn active" style="padding:5px 10px;font-size:12px;"><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg> Puna karta</button>
+              <button class="mini-btn" id="homeMapAllBtn" style="flex:0 0 auto;white-space:nowrap;padding:4px 10px;" data-en="All">Sve</button>
+              <button class="mini-btn" id="homeMapMtbHikeBtn" style="flex:0 0 auto;white-space:nowrap;padding:4px 10px;" data-en="No commutes">Bez vožnji na posao</button>
+              <button id="homeExpandMapBtn" class="pill-btn active" style="padding:5px 10px;font-size:12px;"><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg> <span data-en="Full map">Puna karta</span></button>
             </div>
           </div>
           <div id="homeMapSlot"></div>
@@ -1194,28 +1194,28 @@
           <div class="feed-bar">
             <div class="feed-top-row">
               <div class="feed-pills" id="homeFeedPills">
-                <button class="top10-pill active" data-feed="long">Bez vožnji na posao</button>
-                <button class="top10-pill" data-feed="all">Sve</button>
-                <button class="top10-pill" data-feed="bike_road">Cesta</button>
-                <button class="top10-pill" data-feed="bike_gravel">Gravel</button>
-                <button class="top10-pill" data-feed="bike_mtb">MTB</button>
-                <button class="top10-pill" data-feed="bike_ride">Biciklizam</button>
-                <button class="top10-pill" data-feed="hike">Planinarenje</button>
-                <button class="top10-pill" data-feed="walk">Hodanje</button>
-                <button class="top10-pill" data-feed="planned">Planirano</button>
+                <button class="top10-pill active" data-feed="long" data-en="No commutes">Bez vožnji na posao</button>
+                <button class="top10-pill" data-feed="all" data-en="All">Sve</button>
+                <button class="top10-pill" data-feed="bike_road" data-en="Road">Cesta</button>
+                <button class="top10-pill" data-feed="bike_gravel" data-en="Gravel">Gravel</button>
+                <button class="top10-pill" data-feed="bike_mtb" data-en="MTB">MTB</button>
+                <button class="top10-pill" data-feed="bike_ride" data-en="Cycling">Biciklizam</button>
+                <button class="top10-pill" data-feed="hike" data-en="Hiking">Planinarenje</button>
+                <button class="top10-pill" data-feed="walk" data-en="Walking">Hodanje</button>
+                <button class="top10-pill" data-feed="planned" data-en="Planned">Planirano</button>
               </div>
               <span id="homeFeedCount" class="src-pill neutral" style="margin-left:auto;"></span>
             </div>
             <div class="feed-search-row">
-              <input id="homeSearchInput" class="input feed-search-inp" type="search" placeholder="Traži rutu, mjesto, opis, opremu ili datum (npr. Sljeme, 11.2026)..." />
+              <input id="homeSearchInput" class="input feed-search-inp" type="search" placeholder="Traži rutu, mjesto, opis, opremu ili datum (npr. Sljeme, 11.2026)..." data-en-ph="Search route, place, gear or date (e.g. Sljeme, 11.2026)..." />
               <div class="feed-date-grp">
-                <input id="homeDateFrom" class="input feed-date-inp" type="date" title="Datum od" aria-label="Datum od" />
+                <input id="homeDateFrom" class="input feed-date-inp" type="date" title="Datum od" data-en-title="Date from" aria-label="Datum od" data-en-aria="Date from" />
                 <span style="color:var(--muted);font-size:12px;">–</span>
-                <input id="homeDateTo" class="input feed-date-inp" type="date" title="Datum do" aria-label="Datum do" />
+                <input id="homeDateTo" class="input feed-date-inp" type="date" title="Datum do" data-en-title="Date to" aria-label="Datum do" data-en-aria="Date to" />
               </div>
-              <button id="homePlaceSearchBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:7px 10px;" title="Pronađi rute unutar 10 km od upisanog mjesta"><svg class="ico" aria-hidden="true"><use href="#i-locate"/></svg> Mjesto (10 km)</button>
-              <button id="homeSyncMapBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:7px 10px;border-color:var(--accent);color:var(--accent);" title="Prikaži i zumiraj pronađene rute na gornjoj karti"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> Na kartu</button>
-              <button id="homeClearSearchBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:7px 9px;display:none;" title="Očisti filtere pretrage"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
+              <button id="homePlaceSearchBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:7px 10px;" title="Pronađi rute unutar 10 km od upisanog mjesta" data-en-title="Find routes within 10 km / 6 mi of a place"><svg class="ico" aria-hidden="true"><use href="#i-locate"/></svg> <span data-en="Place (10 km)">Mjesto (10 km)</span></button>
+              <button id="homeSyncMapBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:7px 10px;border-color:var(--accent);color:var(--accent);" title="Prikaži i zumiraj pronađene rute na gornjoj karti" data-en-title="Show and zoom matching routes on the map above"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> <span data-en="On map">Na kartu</span></button>
+              <button id="homeClearSearchBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:7px 9px;display:none;" title="Očisti filtere pretrage" data-en-title="Clear search filters"><svg class="ico" aria-hidden="true"><use href="#i-x"/></svg></button>
             </div>
             <div id="homeActiveFilterRow" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;"></div>
           </div>
@@ -1227,58 +1227,58 @@
       <aside class="home-col home-col-right">
         <div class="e-card" id="homeOverviewCard">
           <div class="e-card-title">
-            <span><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg> Moja statistika</span>
-            <button id="homeOverviewMoreBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:3px 9px;color:var(--accent);border-color:rgba(93,202,165,0.35);">Sveukupno <svg class="ico" aria-hidden="true"><use href="#i-chev-r"/></svg></button>
+            <span><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg> <span data-en="My stats">Moja statistika</span></span>
+            <button id="homeOverviewMoreBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:3px 9px;color:var(--accent);border-color:rgba(93,202,165,0.35);"><span data-en="All-time">Sveukupno</span> <svg class="ico" aria-hidden="true"><use href="#i-chev-r"/></svg></button>
           </div>
           <div id="homeOverviewBody"></div>
         </div>
         <div class="e-card" id="homeGoalsCard">
           <div class="e-card-title">
-            <span><svg class="ico" aria-hidden="true"><use href="#i-award"/></svg> Ciljevi &amp; Oprema</span>
-            <button id="editGoalBtn" class="mini-btn" style="flex:0;padding:3px 7px;" title="Promijeni godišnji km cilj"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+            <span><svg class="ico" aria-hidden="true"><use href="#i-award"/></svg> <span data-en="Goals & Gear">Ciljevi &amp; Oprema</span></span>
+            <button id="editGoalBtn" class="mini-btn" style="flex:0;padding:3px 7px;" title="Promijeni godišnji km cilj" data-en-title="Change yearly distance goal"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg></button>
           </div>
           <div id="homeGoalsBody"></div>
         </div>
       </aside>
     </div>
-    <p class="home-about">Moje Rute · <a href="https://github.com/moje-rute-app/moje-rute" target="_blank" rel="noopener noreferrer">izvorni kod</a> · autor <a href="https://www.linkedin.com/in/igor-m-233625a/" target="_blank" rel="noopener noreferrer">Igor Mihevc</a></p>
+    <p class="home-about">Moje Rute · <a href="https://github.com/moje-rute-app/moje-rute" target="_blank" rel="noopener noreferrer" data-en="source code">izvorni kod</a> · <span data-en="author">autor</span> <a href="https://www.linkedin.com/in/igor-m-233625a/" target="_blank" rel="noopener noreferrer">Igor Mihevc</a></p>
   </main>
 
   <div id="mapFullHost">
     <div id="map"></div>
-    <div id="heatLegend" class="heat-legend" role="region" aria-label="Legenda osobne heatmape">
-      <span>Heatmapa</span>
+    <div id="heatLegend" class="heat-legend" role="region" aria-label="Legenda osobne heatmape" data-en-aria="Personal heatmap legend">
+      <span data-en="Heatmap">Heatmapa</span>
       <span class="hl-lbl">1×</span>
       <span class="hl-bar" aria-hidden="true"></span>
       <span class="hl-lbl">15×+</span>
     </div>
   </div>
 
-  <nav class="app-bottom-nav" aria-label="Mobilna navigacija">
-    <button id="mNavHome" class="bnav-btn active" type="button"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span>Pregled</span></button>
-    <button id="mNavMap" class="bnav-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><span>Karta</span></button>
-    <button id="mNavPlanned" class="bnav-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg><span>Planirano</span></button>
-    <button id="mNavStats" class="bnav-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Statistika</span></button>
+  <nav class="app-bottom-nav" aria-label="Mobilna navigacija" data-en-aria="Mobile navigation">
+    <button id="mNavHome" class="bnav-btn active" type="button"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span data-en="Overview">Pregled</span></button>
+    <button id="mNavMap" class="bnav-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><span data-en="Map">Karta</span></button>
+    <button id="mNavPlanned" class="bnav-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg><span data-en="Planned">Planirano</span></button>
+    <button id="mNavStats" class="bnav-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span data-en="Stats">Statistika</span></button>
   </nav>
   <div id="syncToast" role="status" aria-live="polite"></div>
 
-  <button id="backToStatsBtn" class="pill-btn" title="Povratak na statistiku">← Natrag u statistiku</button>
+  <button id="backToStatsBtn" class="pill-btn" title="Povratak na statistiku" data-en-title="Back to stats" data-en="← Back to stats">← Natrag u statistiku</button>
 
-  <div id="liveNavHud" role="region" aria-label="Navigacija rutom uživo">
+  <div id="liveNavHud" role="region" aria-label="Navigacija rutom uživo" data-en-aria="Live route navigation">
     <div class="live-top">
       <div class="live-arrow-box" id="liveArrowBox"></div>
       <div class="live-mid">
         <div class="live-turn-dist">
           <span id="liveTurnDist">GPS…</span>
-          <span class="live-turn-lbl" id="liveTurnLbl">Tražim signal</span>
+          <span class="live-turn-lbl" id="liveTurnLbl" data-en="Searching for signal">Tražim signal</span>
         </div>
-        <div class="live-sub" id="liveSub">Priprema praćenja rute</div>
+        <div class="live-sub" id="liveSub" data-en="Preparing route tracking">Priprema praćenja rute</div>
       </div>
       <div class="live-btns">
-        <button id="liveFollowBtn" class="live-icon-btn active" title="Prati moju lokaciju" aria-label="Prati lokaciju">
+        <button id="liveFollowBtn" class="live-icon-btn active" title="Prati moju lokaciju" data-en-title="Follow my location" aria-label="Prati lokaciju" data-en-aria="Follow location">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
         </button>
-        <button id="liveStopBtn" class="live-icon-btn stop" title="Zaustavi navigaciju" aria-label="Zaustavi navigaciju">
+        <button id="liveStopBtn" class="live-icon-btn stop" title="Zaustavi navigaciju" data-en-title="Stop navigation" aria-label="Zaustavi navigaciju" data-en-aria="Stop navigation">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
         </button>
       </div>
@@ -1286,76 +1286,76 @@
     <div id="liveClimbRow"><span id="liveClimbDot" class="climb-dot"></span><span id="liveClimbTxt"></span></div>
     <div class="live-prog-track"><div class="live-prog-fill" id="liveProgFill"></div></div>
     <div class="live-stats">
-      <div class="live-st"><b id="liveDoneKm">0.00 km</b><span>Prijeđeno</span></div>
-      <div class="live-st"><b id="liveRemKm">–</b><span>Preostalo</span></div>
-      <div class="live-st"><b id="liveSpeed">0 km/h</b><span>Brzina</span></div>
+      <div class="live-st"><b id="liveDoneKm">0.00 km</b><span data-en="Covered">Prijeđeno</span></div>
+      <div class="live-st"><b id="liveRemKm">–</b><span data-en="Remaining">Preostalo</span></div>
+      <div class="live-st"><b id="liveSpeed">0 km/h</b><span data-en="Speed">Brzina</span></div>
       <div class="live-st"><b id="livePct">0%</b><span id="liveElapsed">00:00</span></div>
     </div>
   </div>
 
-  <div id="explorerHud" role="region" aria-label="Osvojeni kvadrati">
-    <span id="explorerSummary"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg> Izračunavam kvadrate…</span>
-    <button id="zoomMaxSqBtn" class="mini-btn" style="flex:0;padding:4px 9px;border-color:#facc15;color:#fde047;"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg> Max kvadrat</button>
-    <button id="nextRegSqBtn" class="mini-btn" style="flex:0;padding:4px 9px;border-color:var(--accent);color:#bae6fd;display:none;" title="Prikaži sljedeću regiju"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> Regije</button>
-    <button id="closeExplorerHudBtn" class="mini-btn" style="flex:0;padding:3px 7px;margin-left:auto;border-color:rgba(148,163,184,0.35);color:#cbd5e1;" title="Sakrij traku (zadrži kvadrate na karti)" aria-label="Sakrij traku kvadrata">✕</button>
+  <div id="explorerHud" role="region" aria-label="Osvojeni kvadrati" data-en-aria="Explorer tiles">
+    <span id="explorerSummary"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg> <span data-en="Calculating squares…">Izračunavam kvadrate…</span></span>
+    <button id="zoomMaxSqBtn" class="mini-btn" style="flex:0;padding:4px 9px;border-color:#facc15;color:#fde047;"><svg class="ico" aria-hidden="true"><use href="#i-target"/></svg> <span data-en="Max square">Max kvadrat</span></button>
+    <button id="nextRegSqBtn" class="mini-btn" style="flex:0;padding:4px 9px;border-color:var(--accent);color:#bae6fd;display:none;" title="Prikaži sljedeću regiju" data-en-title="Show next region"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> <span data-en="Regions">Regije</span></button>
+    <button id="closeExplorerHudBtn" class="mini-btn" style="flex:0;padding:3px 7px;margin-left:auto;border-color:rgba(148,163,184,0.35);color:#cbd5e1;" title="Sakrij traku (zadrži kvadrate na karti)" data-en-title="Hide bar (keep squares on map)" aria-label="Sakrij traku kvadrata" data-en-aria="Hide squares bar">✕</button>
   </div>
-  <button id="explorerMiniBtn" class="pill-btn exp-on" title="Prikaži traku osvojenih kvadrata" aria-label="Prikaži traku kvadrata"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg></button>
+  <button id="explorerMiniBtn" class="pill-btn exp-on" title="Prikaži traku osvojenih kvadrata" data-en-title="Show explorer squares bar" aria-label="Prikaži traku kvadrata" data-en-aria="Show squares bar"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg></button>
 
   <aside id="sidebar" class="sidebar">
     <div class="sb-scroll">
       <div>
         <div class="quick-row" style="margin-top:0;margin-bottom:8px;">
-          <button id="modeCompletedBtn" class="mini-btn" style="border-color:var(--accent);color:var(--accent);font-weight:700;">Odrađene</button>
-          <button id="modePlannedBtn" class="mini-btn">Planirane</button>
+          <button id="modeCompletedBtn" class="mini-btn" style="border-color:var(--accent);color:var(--accent);font-weight:700;" data-en="Completed">Odrađene</button>
+          <button id="modePlannedBtn" class="mini-btn" data-en="Planned">Planirane</button>
         </div>
-        <button id="overlayPlannedBtn" class="mini-btn" style="width:100%;margin-bottom:6px;"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> Prikaži planirane na karti</button>
+        <button id="overlayPlannedBtn" class="mini-btn" style="width:100%;margin-bottom:6px;"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> <span data-en="Show planned on map">Prikaži planirane na karti</span></button>
         <div class="trail-grid">
-          <button id="trailMtbBtn" class="mini-btn trail-btn" title="Waymarked Trails — označene MTB staze"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg> MTB staze</button>
-          <button id="trailHikeBtn" class="mini-btn trail-btn" title="Waymarked Trails — označene planinarske staze"><svg class="ico" aria-hidden="true"><use href="#i-hike"/></svg> Planinarske</button>
-          <button id="trailCycBtn" class="mini-btn trail-btn" title="Waymarked Trails — označene biciklističke rute"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg> Ciklo</button>
-          <button id="trailOsmGpsBtn" class="mini-btn trail-btn" title="OpenStreetMap — javni GPS tragovi korisnika"><svg class="ico" aria-hidden="true"><use href="#i-nav"/></svg> Javni GPS</button>
+          <button id="trailMtbBtn" class="mini-btn trail-btn" title="Waymarked Trails — označene MTB staze" data-en-title="Waymarked Trails — marked MTB trails"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg> <span data-en="MTB trails">MTB staze</span></button>
+          <button id="trailHikeBtn" class="mini-btn trail-btn" title="Waymarked Trails — označene planinarske staze" data-en-title="Waymarked Trails — marked hiking trails"><svg class="ico" aria-hidden="true"><use href="#i-hike"/></svg> <span data-en="Hiking">Planinarske</span></button>
+          <button id="trailCycBtn" class="mini-btn trail-btn" title="Waymarked Trails — označene biciklističke rute" data-en-title="Waymarked Trails — marked cycling routes"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg> <span data-en="Cycling">Ciklo</span></button>
+          <button id="trailOsmGpsBtn" class="mini-btn trail-btn" title="OpenStreetMap — javni GPS tragovi korisnika" data-en-title="OpenStreetMap — public GPS traces"><svg class="ico" aria-hidden="true"><use href="#i-nav"/></svg> <span data-en="Public GPS">Javni GPS</span></button>
         </div>
         <div id="plannedToolsRow" class="quick-row" style="display:none;margin-top:0;margin-bottom:6px;">
-          <button id="openUploadBtn" class="mini-btn" style="border-color:#e879f9;color:#f5d0fe;"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg> Učitaj GPX/FIT</button>
-          <button id="syncGarminBtn" class="mini-btn" style="border-color:var(--accent);color:#bae6fd;"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> Sync Connect</button>
+          <button id="openUploadBtn" class="mini-btn" style="border-color:#e879f9;color:#f5d0fe;"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg> <span data-en="Upload GPX/FIT">Učitaj GPX/FIT</span></button>
+          <button id="syncGarminBtn" class="mini-btn" style="border-color:var(--accent);color:#bae6fd;"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> <span>Sync Connect</span></button>
         </div>
       </div>
 
       <div id="catSection">
-        <div class="sec-title"><span>Aktivnosti</span><span id="filteredBadge"></span></div>
+        <div class="sec-title"><span data-en="Activities">Aktivnosti</span><span id="filteredBadge"></span></div>
         <div class="cat-grid" id="catGrid"></div>
         <div class="quick-row">
-          <button class="mini-btn" data-preset="all">Sve</button>
-          <button class="mini-btn" data-preset="bike">Samo bicikl</button>
-          <button class="mini-btn" data-preset="foot">Samo pješačenje</button>
+          <button class="mini-btn" data-preset="all" data-en="All">Sve</button>
+          <button class="mini-btn" data-preset="bike" data-en="Bike only">Samo bicikl</button>
+          <button class="mini-btn" data-preset="foot" data-en="Foot only">Samo pješačenje</button>
         </div>
       </div>
 
       <div class="sb-card">
-        <div class="sec-title"><span>Pretraga &amp; Filteri</span><button id="fitBtn" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:3px 9px;">Prilagodi prikaz</button></div>
+        <div class="sec-title"><span data-en="Search & Filters">Pretraga &amp; Filteri</span><button id="fitBtn" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:3px 9px;" data-en="Fit view">Prilagodi prikaz</button></div>
         <div id="yearSection" class="row" style="margin-bottom:6px;">
           <select id="yearFrom"></select>
           <span style="color:var(--muted);font-size:12px;">–</span>
           <select id="yearTo"></select>
         </div>
         <div id="dateSection" class="row" style="margin-bottom:6px;">
-          <input id="dateFrom" class="input feed-date-inp" type="date" style="flex:1;min-width:0;" title="Datum od" aria-label="Datum od" />
+          <input id="dateFrom" class="input feed-date-inp" type="date" style="flex:1;min-width:0;" title="Datum od" data-en-title="Date from" aria-label="Datum od" data-en-aria="Date from" />
           <span style="color:var(--muted);font-size:12px;">–</span>
-          <input id="dateTo" class="input feed-date-inp" type="date" style="flex:1;min-width:0;" title="Datum do" aria-label="Datum do" />
+          <input id="dateTo" class="input feed-date-inp" type="date" style="flex:1;min-width:0;" title="Datum do" data-en-title="Date to" aria-label="Datum do" data-en-aria="Date to" />
         </div>
-        <input id="searchInput" class="input" type="search" placeholder="Traži rutu, mjesto, opremu, datum..." />
+        <input id="searchInput" class="input" type="search" placeholder="Traži rutu, mjesto, opremu, datum..." data-en-ph="Search route, place, gear, date..." />
         <div class="quick-row" style="margin-top:6px;">
-          <button id="mapPlaceBtn" type="button" class="mini-btn" title="Pronađi rute unutar 10 km od upisanog mjesta"><svg class="ico" aria-hidden="true"><use href="#i-locate"/></svg> Mjesto (10 km)</button>
-          <button id="clearMapSearchBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:6px 9px;opacity:0.5;" title="Očisti tekst, datume i mjesto">Očisti</button>
+          <button id="mapPlaceBtn" type="button" class="mini-btn" title="Pronađi rute unutar 10 km od upisanog mjesta" data-en-title="Find routes within 10 km / 6 mi of a place"><svg class="ico" aria-hidden="true"><use href="#i-locate"/></svg> <span data-en="Place (10 km)">Mjesto (10 km)</span></button>
+          <button id="clearMapSearchBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:6px 9px;opacity:0.5;" title="Očisti tekst, datume i mjesto" data-en-title="Clear text, dates and place" data-en="Clear">Očisti</button>
         </div>
         <div id="mapPlaceBadgeRow" style="display:none;margin-top:6px;"></div>
         <details style="margin-top:8px;">
-          <summary style="font-size:11px;color:var(--muted);cursor:pointer;font-weight:600;">Prikaz linija na karti</summary>
+          <summary style="font-size:11px;color:var(--muted);cursor:pointer;font-weight:600;" data-en="Map line style">Prikaz linija na karti</summary>
           <div class="sliders" style="margin-top:7px;">
-            <label>Debljina linije (<span id="wVal">2.2</span>px)
+            <label><span data-en="Line width">Debljina linije</span> (<span id="wVal">2.2</span>px)
               <input id="lineWeight" type="range" min="1" max="5" step="0.2" value="2.2" />
             </label>
-            <label>Prozirnost (<span id="oVal">0.75</span>)
+            <label><span data-en="Opacity">Prozirnost</span> (<span id="oVal">0.75</span>)
               <input id="lineOpacity" type="range" min="0.15" max="1" step="0.05" value="0.75" />
             </label>
           </div>
@@ -1372,7 +1372,7 @@
   </aside>
 
   <section id="detailCard" class="detail-card">
-    <div class="det-handle" id="detHandle" title="Povuci dolje za smanjenje"><div class="det-bar"></div></div>
+    <div class="det-handle" id="detHandle" title="Povuci dolje za smanjenje" data-en-title="Drag down to minimize"><div class="det-bar"></div></div>
     <div class="det-head" id="detHead">
       <div style="min-width:0;flex:1;">
         <div class="det-title" id="detTitle"></div>
@@ -1381,17 +1381,17 @@
         <div class="det-wx" id="detWx" style="font-size:11.5px;color:#bae6fd;margin-top:2px;"></div>
       </div>
       <div class="det-head-btns">
-        <button id="toggleMinBtn" class="close-btn" title="Minimiziraj / proširi karticu" aria-label="Minimiziraj">
+        <button id="toggleMinBtn" class="close-btn" title="Minimiziraj / proširi karticu" data-en-title="Minimize / expand card" aria-label="Minimiziraj" data-en-aria="Minimize">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
         </button>
-        <button id="closeDetailBtn" class="close-btn" title="Zatvori karticu" aria-label="Zatvori">
+        <button id="closeDetailBtn" class="close-btn" title="Zatvori karticu" data-en-title="Close card" aria-label="Zatvori" data-en-aria="Close">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
     </div>
     <div class="det-grid" id="detGrid"></div>
     <div id="eleBox" class="ele-box" style="display:none;">
-      <div class="ele-head"><span>Visinski profil</span><span id="eleRange"></span></div>
+      <div class="ele-head"><span data-en="Elevation profile">Visinski profil</span><span id="eleRange"></span></div>
       <div class="ele-svg-wrap" id="eleWrap">
         <svg id="eleSvg" viewBox="0 0 300 54" width="100%" height="54" preserveAspectRatio="none"></svg>
       </div>
@@ -1406,21 +1406,21 @@
       <div id="osmResult" class="osm-box"></div>
     </div>
     <div class="det-actions">
-      <button id="liveNavBtn" style="background:linear-gradient(135deg,#059669,#10b981);border-color:#34d399;color:#fff;font-weight:700;"><svg class="ico" aria-hidden="true"><use href="#i-nav"/></svg> Prati rutu</button>
-      <button id="openCubeBtn" style="background:linear-gradient(135deg,#0284c7,#0ea5e9);border-color:#38bdf8;color:#fff;font-weight:700;"><svg class="ico" aria-hidden="true"><use href="#i-cube"/></svg> 3D Kocka</button>
-      <button id="openFlyBtn" style="background:rgba(249,115,22,0.18);border-color:#fb923c;color:#fed7aa;font-weight:700;"><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg> Flyover</button>
-      <button id="osmBtn" class="primary">Otkrij mjesta i zanimljivosti</button>
-      <button id="surfaceBtn" title="Procjena udjela asfalta, makadama i staza iz OpenStreetMap podataka">Podloga (OSM)</button>
-      <button id="hrZonesBtn" style="display:none;" title="Vrijeme u zonama pulsa (Z1–Z5) i TRIMP opterećenje">Zone pulsa</button>
-      <a id="navStartBtn" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg> Start</a>
-      <button id="dlGpxBtn">Preuzmi GPX</button>
-      <button id="offlineCacheBtn" title="Spremi pločice karte duž rute za offline pregled"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg> Offline karta</button>
-      <button id="editTrackBtn" title="Preimenuj ili promijeni kategoriju rute"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg> Uredi</button>
-      <button id="revDirBtn" title="Obrni smjer rute (Start ↔ Cilj)">⇄ Obrni</button>
-      <a id="webSearchBtn" target="_blank" rel="noopener">Slične rute</a>
+      <button id="liveNavBtn" style="background:linear-gradient(135deg,#059669,#10b981);border-color:#34d399;color:#fff;font-weight:700;"><svg class="ico" aria-hidden="true"><use href="#i-nav"/></svg> <span data-en="Follow route">Prati rutu</span></button>
+      <button id="openCubeBtn" style="background:linear-gradient(135deg,#0284c7,#0ea5e9);border-color:#38bdf8;color:#fff;font-weight:700;"><svg class="ico" aria-hidden="true"><use href="#i-cube"/></svg> <span data-en="3D Cube">3D Kocka</span></button>
+      <button id="openFlyBtn" style="background:rgba(249,115,22,0.18);border-color:#fb923c;color:#fed7aa;font-weight:700;"><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg> <span>Flyover</span></button>
+      <button id="osmBtn" class="primary" data-en="Discover places & POIs">Otkrij mjesta i zanimljivosti</button>
+      <button id="surfaceBtn" title="Procjena udjela asfalta, makadama i staza iz OpenStreetMap podataka" data-en-title="Estimate paved, gravel and trail surface share from OpenStreetMap" data-en="Surface (OSM)">Podloga (OSM)</button>
+      <button id="hrZonesBtn" style="display:none;" title="Vrijeme u zonama pulsa (Z1–Z5) i TRIMP opterećenje" data-en-title="Time in heart rate zones (Z1–Z5) and TRIMP load" data-en="HR Zones">Zone pulsa</button>
+      <a id="navStartBtn" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg> <span>Start</span></a>
+      <button id="dlGpxBtn" data-en="Download GPX">Preuzmi GPX</button>
+      <button id="offlineCacheBtn" title="Spremi pločice karte duž rute za offline pregled" data-en-title="Save map tiles along the route for offline use"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg> <span data-en="Offline map">Offline karta</span></button>
+      <button id="editTrackBtn" title="Preimenuj ili promijeni kategoriju rute" data-en-title="Rename or change route category"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg> <span data-en="Edit">Uredi</span></button>
+      <button id="revDirBtn" title="Obrni smjer rute (Start ↔ Cilj)" data-en-title="Reverse route direction (Start ↔ Finish)" data-en="⇄ Reverse">⇄ Obrni</button>
+      <a id="webSearchBtn" target="_blank" rel="noopener" data-en="Similar routes">Slične rute</a>
       <button id="zoomRouteBtn">Zoom</button>
       <a id="gcLinkBtn" target="_blank" rel="noopener">Garmin Connect</a>
-      <button id="delPlanBtn" style="display:none;border-color:#ef4444;color:#fca5a5;"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> Obriši</button>
+      <button id="delPlanBtn" style="display:none;border-color:#ef4444;color:#fca5a5;"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> <span data-en="Delete">Obriši</span></button>
     </div>
   </section>
 
@@ -1428,62 +1428,62 @@
     <div class="modal" style="width:520px;">
       <div class="modal-head">
         <div>
-          <strong style="font-size:15px;">Učitaj GPS rute (GPX / FIT / TCX / KML / ZIP)</strong>
-          <div style="font-size:11.5px;color:var(--muted);">Spremi lokalno u preglednik (IndexedDB, bez servera) ili na vlastiti poslužitelj</div>
+          <strong style="font-size:15px;" data-en="Upload GPS routes (GPX / FIT / TCX / KML / ZIP)">Učitaj GPS rute (GPX / FIT / TCX / KML / ZIP)</strong>
+          <div style="font-size:11.5px;color:var(--muted);" data-en="Save locally in browser (IndexedDB, no server) or to your own server">Spremi lokalno u preglednik (IndexedDB, bez servera) ili na vlastiti poslužitelj</div>
         </div>
-        <button id="closeUploadBtn" class="close-btn">✕</button>
+        <button id="closeUploadBtn" class="close-btn" aria-label="Zatvori" data-en-aria="Close">✕</button>
       </div>
       <div class="modal-body" style="gap:12px;">
         <div id="uploadDrop" class="upload-drop">
-          <div style="font-weight:700;margin-bottom:4px;">Klikni za odabir ili povuci jednu ili više datoteka</div>
-          <div id="uploadFileName" style="font-size:11.5px;color:var(--accent);">Podržano: .gpx, .tcx, .kml, .kmz, .fit, .zip (Garmin/Strava), .json</div>
+          <div style="font-weight:700;margin-bottom:4px;" data-en="Click to select or drag one or more files">Klikni za odabir ili povuci jednu ili više datoteka</div>
+          <div id="uploadFileName" style="font-size:11.5px;color:var(--accent);" data-en="Supported: .gpx, .tcx, .kml, .kmz, .fit, .zip (Garmin/Strava), .json">Podržano: .gpx, .tcx, .kml, .kmz, .fit, .zip (Garmin/Strava), .json</div>
           <input id="uploadFileInput" type="file" accept=".gpx,.kml,.kmz,.tcx,.fit,.zip,.json" multiple style="display:none;" />
         </div>
         <div id="uploadSamplesStrip" style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border);font-size:12px;color:var(--muted);">
-          <span>Nemaš datoteku pri ruci?</span>
+          <span data-en="No file on hand?">Nemaš datoteku pri ruci?</span>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <button id="loadSamplesModalBtn" type="button" class="mini-btn" style="border-color:var(--accent);color:var(--accent);">Učitaj 3 ogledne rute</button>
-            <a href="./primjeri.zip" download="primjeri.zip" style="color:var(--accent);text-decoration:underline;text-underline-offset:2px;font-weight:600;">Preuzmi .zip</a>
+            <button id="loadSamplesModalBtn" type="button" class="mini-btn" style="border-color:var(--accent);color:var(--accent);" data-en="Load 3 sample routes">Učitaj 3 ogledne rute</button>
+            <a href="./primjeri.zip" download="primjeri.zip" style="color:var(--accent);text-decoration:underline;text-underline-offset:2px;font-weight:600;" data-en="Download .zip">Preuzmi .zip</a>
           </div>
         </div>
-        <div class="imp-guide-grid" aria-label="Brze upute za izvoz podataka bez lozinki">
-          <div class="imp-guide-card"><b>Garmin Connect</b>Account → Data Management → <em>Export Your Data</em> (<code>.zip</code>) ili <code>.fit</code>/<code>.gpx</code>.</div>
-          <div class="imp-guide-card"><b>Strava</b>Settings → My Account → <em>Download Archive</em> (<code>.zip</code>), bez API limita.</div>
-          <div class="imp-guide-card"><b>Komoot</b>Otvori turu → <em>Export GPS File</em> (<code>.gpx</code>) i povuci ovdje.</div>
+        <div class="imp-guide-grid" aria-label="Brze upute za izvoz podataka bez lozinki" data-en-aria="Quick export guide without passwords">
+          <div class="imp-guide-card"><b>Garmin Connect</b><span data-en="Account → Data Management → Export Your Data (.zip) or .fit/.gpx.">Account → Data Management → <em>Export Your Data</em> (<code>.zip</code>) ili <code>.fit</code>/<code>.gpx</code>.</span></div>
+          <div class="imp-guide-card"><b>Strava</b><span data-en="Settings → My Account → Download Archive (.zip), no API limits.">Settings → My Account → <em>Download Archive</em> (<code>.zip</code>), bez API limita.</span></div>
+          <div class="imp-guide-card"><b>Komoot</b><span data-en="Open tour → Export GPS File (.gpx) and drag here.">Otvori turu → <em>Export GPS File</em> (<code>.gpx</code>) i povuci ovdje.</span></div>
         </div>
         <div>
-          <div class="sec-title"><span>Način pohrane</span></div>
+          <div class="sec-title"><span data-en="Storage mode">Način pohrane</span></div>
           <select id="uploadTargetSel">
-            <option value="idb_completed" selected>Lokalno u preglednik (IndexedDB) — Odrađena aktivnost</option>
-            <option value="idb_planned">Lokalno u preglednik (IndexedDB) — Planirana ruta</option>
-            <option value="server_planned">Poslužitelj (/api/upload-planned) — Planirana + Garmin Connect</option>
+            <option value="idb_completed" selected data-en="Local in browser (IndexedDB) — Completed activity">Lokalno u preglednik (IndexedDB) — Odrađena aktivnost</option>
+            <option value="idb_planned" data-en="Local in browser (IndexedDB) — Planned route">Lokalno u preglednik (IndexedDB) — Planirana ruta</option>
+            <option value="server_planned" data-en="Server (/api/upload-planned) — Planned + Garmin Connect">Poslužitelj (/api/upload-planned) — Planirana + Garmin Connect</option>
           </select>
         </div>
         <div>
-          <div class="sec-title"><span>Naziv rute (za pojedinačnu datoteku)</span></div>
-          <input id="uploadNameInput" class="input" type="text" placeholder="Ostavi prazno za naziv iz datoteke..." />
+          <div class="sec-title"><span data-en="Route name (for a single file)">Naziv rute (za pojedinačnu datoteku)</span></div>
+          <input id="uploadNameInput" class="input" type="text" placeholder="Ostavi prazno za naziv iz datoteke..." data-en-ph="Leave empty to use name from file..." />
         </div>
         <div>
-          <div class="sec-title"><span>Tip aktivnosti</span></div>
+          <div class="sec-title"><span data-en="Activity type">Tip aktivnosti</span></div>
           <select id="uploadTypeSel">
-            <option value="mountain_biking">Brdski biciklizam (MTB)</option>
-            <option value="gravel_cycling">Gravel biciklizam</option>
-            <option value="road_biking">Cestovni biciklizam / Cesta</option>
-            <option value="cycling">Biciklizam (općenito)</option>
-            <option value="hiking">Planinarenje (Hiking)</option>
-            <option value="walking">Hodanje</option>
+            <option value="mountain_biking" data-en="Mountain biking (MTB)">Brdski biciklizam (MTB)</option>
+            <option value="gravel_cycling" data-en="Gravel cycling">Gravel biciklizam</option>
+            <option value="road_biking" data-en="Road cycling">Cestovni biciklizam / Cesta</option>
+            <option value="cycling" data-en="Cycling (general)">Biciklizam (općenito)</option>
+            <option value="hiking" data-en="Hiking">Planinarenje (Hiking)</option>
+            <option value="walking" data-en="Walking">Hodanje</option>
           </select>
         </div>
         <div id="uploadDateRow" style="display:none;">
-          <div class="sec-title"><span>Datum ture (GPX nema vrijeme · opcionalno)</span></div>
+          <div class="sec-title"><span data-en="Route date (GPX has no time · optional)">Datum ture (GPX nema vrijeme · opcionalno)</span></div>
           <input id="uploadDateInp" class="input" type="date" />
         </div>
         <label id="uploadGarminRow" style="display:none;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
           <input id="uploadGarminChk" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent);" />
-          <span>Pošalji i spremi kao Course na Garmin Connect</span>
+          <span data-en="Send and save as Course on Garmin Connect">Pošalji i spremi kao Course na Garmin Connect</span>
         </label>
         <div id="uploadStatus" style="font-size:12px;color:var(--muted);min-height:18px;line-height:1.4;"></div>
-        <button id="uploadSubmitBtn" class="pill-btn brand" style="justify-content:center;">Učitaj u aplikaciju</button>
+        <button id="uploadSubmitBtn" class="pill-btn brand" style="justify-content:center;" data-en="Upload to app">Učitaj u aplikaciju</button>
       </div>
     </div>
   </div>
@@ -1492,35 +1492,35 @@
     <div class="modal" style="width:520px;max-width:95vw;">
       <div class="modal-head">
         <div>
-          <strong style="font-size:15px;">Privacy zone &amp; Mjesta vožnje na posao</strong>
-          <div style="font-size:11.5px;color:var(--muted);">Spremljeno lokalno u pregledniku. Mjesta za posao automatski su i privacy zone.</div>
+          <strong style="font-size:15px;" data-en="Privacy zones & Work places">Privacy zone &amp; Mjesta vožnje na posao</strong>
+          <div style="font-size:11.5px;color:var(--muted);" data-en="Stored locally in your browser. Work places also act as privacy zones.">Spremljeno lokalno u pregledniku. Mjesta za posao automatski su i privacy zone.</div>
         </div>
-        <button id="closePrivacyModalBtn" type="button" class="close-btn">✕</button>
+        <button id="closePrivacyModalBtn" type="button" class="close-btn" aria-label="Zatvori" data-en-aria="Close">✕</button>
       </div>
       <div class="modal-body" style="gap:12px;">
         <div>
-          <div class="sec-title"><span>Privacy zone (režu početak i kraj traga)</span></div>
+          <div class="sec-title"><span data-en="Privacy zones (trim start & end of track)">Privacy zone (režu početak i kraj traga)</span></div>
           <div id="privZonesList" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;"></div>
         </div>
         <div>
-          <div class="sec-title"><span>Mjesta za vožnju na posao (kuća / posao)</span></div>
+          <div class="sec-title"><span data-en="Commute places (home / work)">Mjesta za vožnju na posao (kuća / posao)</span></div>
           <div id="commutePlacesList" style="display:flex;flex-direction:column;gap:5px;margin-bottom:8px;"></div>
         </div>
         <div style="border-top:1px solid var(--border);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
-          <div class="sec-title"><span>Dodaj novu lokaciju</span><button id="privUseMapCenterBtn" type="button" class="mini-btn" style="padding:2px 8px;font-size:11px;">Uzmi centar karte</button></div>
+          <div class="sec-title"><span data-en="Add new location">Dodaj novu lokaciju</span><button id="privUseMapCenterBtn" type="button" class="mini-btn" style="padding:2px 8px;font-size:11px;" data-en="Use map center">Uzmi centar karte</button></div>
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
             <select id="privKindSel">
-              <option value="privacy">Samo privacy zona</option>
-              <option value="commute">Mjesto za posao (+ privacy zona)</option>
+              <option value="privacy" data-en="Privacy zone only">Samo privacy zona</option>
+              <option value="commute" data-en="Work place (+ privacy zone)">Mjesto za posao (+ privacy zona)</option>
             </select>
-            <input id="privNameInp" class="input" type="text" placeholder="Naziv (npr. Kuća / Posao)" />
-            <input id="privLatInp" class="input" type="number" step="any" placeholder="Latituda (npr. 45.8150)" />
-            <input id="privLonInp" class="input" type="number" step="any" placeholder="Longituda (npr. 15.9819)" />
+            <input id="privNameInp" class="input" type="text" placeholder="Naziv (npr. Kuća / Posao)" data-en-ph="Name (e.g. Home / Work)" />
+            <input id="privLatInp" class="input" type="number" step="any" placeholder="Latituda (npr. 45.8150)" data-en-ph="Latitude (e.g. 45.8150)" />
+            <input id="privLonInp" class="input" type="number" step="any" placeholder="Longituda (npr. 15.9819)" data-en-ph="Longitude (e.g. 15.9819)" />
           </div>
           <div style="display:flex;gap:8px;align-items:center;">
-            <label style="font-size:12px;color:var(--muted);white-space:nowrap;">Radijus (m):</label>
+            <label style="font-size:12px;color:var(--muted);white-space:nowrap;" data-en="Radius (m):">Radijus (m):</label>
             <input id="privRadiusInp" class="input" type="number" min="50" max="5000" step="50" value="300" style="width:100px;" />
-            <button id="privAddBtn" type="button" class="pill-btn brand" style="margin-left:auto;">Dodaj lokaciju</button>
+            <button id="privAddBtn" type="button" class="pill-btn brand" style="margin-left:auto;" data-en="Add location">Dodaj lokaciju</button>
           </div>
           <div id="privModalStatus" style="font-size:12px;color:var(--muted);min-height:16px;"></div>
         </div>
@@ -1532,30 +1532,30 @@
     <div class="modal" style="width:620px;max-width:95vw;max-height:88vh;display:flex;flex-direction:column;">
       <div class="modal-head">
         <div>
-          <strong id="helpModalTitle" style="font-size:15px;">Pomoć i upute za korištenje</strong>
-          <div id="helpModalSub" style="font-size:11.5px;color:var(--muted);">Brzi vodič kroz ključne funkcije aplikacije</div>
+          <strong id="helpModalTitle" style="font-size:15px;" data-en="Help & User Guide">Pomoć i upute za korištenje</strong>
+          <div id="helpModalSub" style="font-size:11.5px;color:var(--muted);" data-en="Quick guide to key features">Brzi vodič kroz ključne funkcije aplikacije</div>
         </div>
-        <button id="closeHelpModalBtn" type="button" class="close-btn">✕</button>
+        <button id="closeHelpModalBtn" type="button" class="close-btn" aria-label="Zatvori" data-en-aria="Close">✕</button>
       </div>
       <div id="helpModalBody" class="modal-body" style="gap:10px;overflow-y:auto;"></div>
     </div>
   </div>
 
-  <main id="statsView" aria-label="Sažetak i Statistika">
+  <main id="statsView" aria-label="Sažetak i Statistika" data-en-aria="Summary and Statistics">
     <div class="stats-shell">
       <div class="stats-page-head">
         <div>
-          <h1 class="stats-page-title">Sažetak &amp; Analitika</h1>
-          <div id="statsSub" style="font-size:13px;color:var(--muted);margin-top:3px;">Pregled ukupnih treninga, trendova i opreme kroz vrijeme.</div>
+          <h1 class="stats-page-title" data-en="Summary & Analytics">Sažetak &amp; Analitika</h1>
+          <div id="statsSub" style="font-size:13px;color:var(--muted);margin-top:3px;" data-en="Overview of total activities, trends and gear over time.">Pregled ukupnih treninga, trendova i opreme kroz vrijeme.</div>
         </div>
         <div class="stats-tabs-bar" id="tabBar">
-          <button class="tab-btn active" data-tab="summary">Sažetak</button>
-          <button class="tab-btn" data-tab="years">Godine &amp; Mjeseci</button>
-          <button class="tab-btn" data-tab="calendar">Kalendar</button>
-          <button class="tab-btn" data-tab="records">Rekordi &amp; YTD</button>
-          <button class="tab-btn" data-tab="trends">Analiza &amp; Trendovi</button>
-          <button class="tab-btn" data-tab="training">Trening &amp; Puls</button>
-          <button class="tab-btn" data-tab="gear">Oprema (Gear)</button>
+          <button class="tab-btn active" data-tab="summary" data-en="Summary">Sažetak</button>
+          <button class="tab-btn" data-tab="years" data-en="Years & Months">Godine &amp; Mjeseci</button>
+          <button class="tab-btn" data-tab="calendar" data-en="Calendar">Kalendar</button>
+          <button class="tab-btn" data-tab="records" data-en="Records & YTD">Rekordi &amp; YTD</button>
+          <button class="tab-btn" data-tab="trends" data-en="Analysis & Trends">Analiza &amp; Trendovi</button>
+          <button class="tab-btn" data-tab="training" data-en="Training & HR">Trening &amp; Puls</button>
+          <button class="tab-btn" data-tab="gear" data-en="Gear">Oprema (Gear)</button>
         </div>
       </div>
       <div id="statsBody"></div>
@@ -1566,10 +1566,10 @@
     <div class="modal" style="width:860px;">
       <div class="modal-head">
         <div>
-          <strong id="cmpTitle" style="font-size:15px;">Usporedba prolazaka rute</strong>
+          <strong id="cmpTitle" style="font-size:15px;" data-en="Route pass comparison">Usporedba prolazaka rute</strong>
           <div id="cmpSub" style="font-size:11.5px;color:var(--muted);"></div>
         </div>
-        <button id="closeCompareBtn" class="close-btn" aria-label="Zatvori">✕</button>
+        <button id="closeCompareBtn" class="close-btn" aria-label="Zatvori" data-en-aria="Close">✕</button>
       </div>
       <div class="modal-body" id="cmpBody"></div>
     </div>
@@ -1579,67 +1579,67 @@
     <div class="modal" style="width:460px;">
       <div class="modal-head">
         <div>
-          <strong style="font-size:15px;">Uredi rutu</strong>
+          <strong style="font-size:15px;" data-en="Edit route">Uredi rutu</strong>
           <div id="editTrackSub" style="font-size:11.5px;color:var(--muted);"></div>
         </div>
-        <button id="closeEditTrackBtn" class="close-btn" aria-label="Zatvori">✕</button>
+        <button id="closeEditTrackBtn" class="close-btn" aria-label="Zatvori" data-en-aria="Close">✕</button>
       </div>
       <div class="modal-body" style="gap:12px;">
         <div>
-          <div class="sec-title"><span>Naziv rute</span></div>
+          <div class="sec-title"><span data-en="Route name">Naziv rute</span></div>
           <input id="editNameInput" class="input" type="text" maxlength="140" />
         </div>
         <div id="editTypeWrap">
-          <div class="sec-title"><span>Kategorija / tip aktivnosti</span></div>
+          <div class="sec-title"><span data-en="Category / activity type">Kategorija / tip aktivnosti</span></div>
           <select id="editTypeSel">
-            <option value="mountain_biking">MTB / Brdski biciklizam</option>
-            <option value="gravel_cycling">Gravel biciklizam</option>
-            <option value="road_biking">Cestovni biciklizam</option>
-            <option value="cycling">Biciklizam (općenito)</option>
-            <option value="hiking">Planinarenje (Hiking)</option>
-            <option value="walking">Hodanje (Walking)</option>
+            <option value="mountain_biking" data-en="MTB / Mountain biking">MTB / Brdski biciklizam</option>
+            <option value="gravel_cycling" data-en="Gravel cycling">Gravel biciklizam</option>
+            <option value="road_biking" data-en="Road cycling">Cestovni biciklizam</option>
+            <option value="cycling" data-en="Cycling (general)">Biciklizam (općenito)</option>
+            <option value="hiking" data-en="Hiking">Planinarenje (Hiking)</option>
+            <option value="walking" data-en="Walking">Hodanje (Walking)</option>
           </select>
         </div>
         <label id="editCommuteWrap" style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
           <input id="editCommuteChk" type="checkbox" style="width:16px;height:16px;accent-color:var(--accent);" />
-          <span>Vožnja na posao (commute)</span>
+          <span data-en="Commute ride">Vožnja na posao (commute)</span>
         </label>
         <label id="editGarminWrap" style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;">
           <input id="editGarminChk" type="checkbox" checked style="width:16px;height:16px;accent-color:var(--accent);" />
-          <span>Sinkroniziraj promjenu na Garmin Connect</span>
+          <span data-en="Sync change to Garmin Connect">Sinkroniziraj promjenu na Garmin Connect</span>
         </label>
         <div id="editStatus" style="font-size:12px;color:var(--muted);min-height:18px;"></div>
-        <button id="editSaveBtn" class="pill-btn active" style="justify-content:center;">Spremi promjene</button>
+        <button id="editSaveBtn" class="pill-btn active" style="justify-content:center;" data-en="Save changes">Spremi promjene</button>
       </div>
     </div>
   </div>
 
-  <div id="modalCubeBg" role="dialog" aria-modal="true" aria-label="3D Teren (CubeTrek stil)">
+  <div id="modalCubeBg" role="dialog" aria-modal="true" aria-label="3D Teren (CubeTrek stil)" data-en-aria="3D Terrain (CubeTrek style)">
     <div id="modalCubeBox">
       <div class="m3d-head">
         <div class="m3d-title-wrap">
-          <div id="cubeTitle" class="m3d-title"><svg class="ico" aria-hidden="true"><use href="#i-cube"/></svg> 3D Kocka</div>
-          <div id="cubeSub" class="m3d-sub">Povuci za 360° rotaciju · Kotačić / dva prsta za zoom</div>
+          <div id="cubeTitle" class="m3d-title"><svg class="ico" aria-hidden="true"><use href="#i-cube"/></svg> <span data-en="3D Cube">3D Kocka</span></div>
+          <div id="cubeSub" class="m3d-sub" data-en="Drag to rotate 360° · Wheel / pinch to zoom">Povuci za 360° rotaciju · Kotačić / dva prsta za zoom</div>
         </div>
         <div style="display:flex;gap:6px;flex-shrink:0;">
-          <button id="cubeExpandBtn" class="m3d-pill" title="Proširi na cijeli zaslon"><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg></button>
-          <button id="closeCubeBtn" class="m3d-pill" title="Zatvori 3D prozor">✕ Zatvori</button>
+          <button id="cubeExpandBtn" class="m3d-pill" title="Proširi na cijeli zaslon" data-en-title="Fullscreen"><svg class="ico" aria-hidden="true"><use href="#i-expand"/></svg></button>
+          <button id="closeCubeBtn" class="m3d-pill" title="Zatvori 3D prozor" data-en-title="Close 3D view" data-en="✕ Close">✕ Zatvori</button>
         </div>
       </div>
       <div id="cubeCanvasWrap">
         <div class="m3d-controls">
-          <select id="cubeLayer" class="m3d-pill" aria-label="Podloga karte">
-            <option value="gsat_places" selected>Satelit + naselja (bez POI)</option>
-            <option value="gsat">Google Satelit (čisti)</option>
-            <option value="sat">Esri Satelit (čisti)</option>
-            <option value="etopo">Esri Topografska</option>
+          <select id="cubeLayer" class="m3d-pill" aria-label="Podloga karte" data-en-aria="Map basemap">
+            <option value="gsat_places" selected data-en="Satellite + places (no POI)">Satelit + naselja (bez POI)</option>
+            <option value="gsat" data-en="Google Satellite (clean)">Google Satelit (čisti)</option>
+            <option value="sat" data-en="Esri Satellite (clean)">Esri Satelit (čisti)</option>
+            <option value="etopo" data-en="Esri Topographic">Esri Topografska</option>
             <option value="otm">OpenTopoMap</option>
-            <option value="ghyb">Google Hibrid (POI)</option>
+            <option value="ghyb" data-en="Google Hybrid (POI)">Google Hibrid (POI)</option>
           </select>
-          <button id="cubeExagBtn" class="m3d-pill active" title="Naglasak visine terena">Reljef 1.5×</button>
-          <button id="cubeSlopeBtn" class="m3d-pill" title="Prikaži nagibe iznad 30°"><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg> Nagib &gt;30°</button>
-          <button id="cubeAutoBtn" class="m3d-pill active" title="Automatska rotacija"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> Rotiraj</button>
-          <button id="cubeResetBtn" class="m3d-pill" title="Vrati početni kut">↺ Centriraj</button>
+          <button id="cubeExagBtn" class="m3d-pill active" title="Naglasak visine terena" data-en-title="Terrain elevation exaggeration" data-en="Relief 1.5×">Reljef 1.5×</button>
+          <button id="cubeSlopeBtn" class="m3d-pill" title="Prikaži nagibe iznad 30°" data-en-title="Show slopes above 30°"><svg class="ico" aria-hidden="true"><use href="#i-alert"/></svg> <span data-en="Slope >30°">Nagib &gt;30°</span></button>
+          <button id="cubeAutoBtn" class="m3d-pill active" title="Automatska rotacija" data-en-title="Auto rotate"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> <span data-en="Rotate">Rotiraj</span></button>
+          <button id="cubeResetBtn" class="m3d-pill" title="Vrati početni kut" data-en-title="Reset camera angle" data-en="↺ Center">↺ Centriraj</button>
         </div>
         <div id="cubeSlopeLeg" class="cube-slope-leg">
           <span class="cube-sw"><i style="background:#F2E50A"></i>30–35°</span>
@@ -1648,41 +1648,41 @@
           <span class="cube-sw"><i style="background:#C889BB"></i>45–50°</span>
           <span class="cube-sw"><i style="background:#4B4B4B"></i>50°+</span>
         </div>
-        <div id="cubeLoad" class="cube-load">Učitavam 3D blok terena...</div>
+        <div id="cubeLoad" class="cube-load" data-en="Loading 3D terrain block...">Učitavam 3D blok terena...</div>
         <div id="cubeErr" class="m3d-err" style="display:none;"></div>
       </div>
     </div>
   </div>
 
-  <div id="modal3d" role="dialog" aria-modal="true" aria-label="3D Flyover rute">
+  <div id="modal3d" role="dialog" aria-modal="true" aria-label="3D Flyover rute" data-en-aria="3D Route Flyover">
     <div class="m3d-head">
       <div class="m3d-title-wrap">
-        <div id="m3dTitle" class="m3d-title"><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg> Flyover</div>
-        <div id="m3dSub" class="m3d-sub">Povuci za rotaciju · Dva prsta za nagib i zoom</div>
+        <div id="m3dTitle" class="m3d-title"><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg> <span>Flyover</span></div>
+        <div id="m3dSub" class="m3d-sub" data-en="Drag to rotate · Two fingers for tilt and zoom">Povuci za rotaciju · Dva prsta za nagib i zoom</div>
       </div>
-      <button id="close3dBtn" class="m3d-pill" title="Zatvori Flyover">✕ Zatvori</button>
+      <button id="close3dBtn" class="m3d-pill" title="Zatvori Flyover" data-en-title="Close Flyover" data-en="✕ Close">✕ Zatvori</button>
     </div>
     <div class="m3d-wrap">
       <div id="map3d"></div>
       <div class="m3d-controls">
-        <select id="m3dLayer" class="m3d-pill" aria-label="Podloga karte">
-          <option value="gsat_places">Satelit + naselja (bez POI)</option>
-          <option value="gsat">Google Satelit (čisti)</option>
-          <option value="sat">Esri Satelit (čisti)</option>
-          <option value="etopo">Esri Topografska</option>
+        <select id="m3dLayer" class="m3d-pill" aria-label="Podloga karte" data-en-aria="Map basemap">
+          <option value="gsat_places" data-en="Satellite + places (no POI)">Satelit + naselja (bez POI)</option>
+          <option value="gsat" data-en="Google Satellite (clean)">Google Satelit (čisti)</option>
+          <option value="sat" data-en="Esri Satellite (clean)">Esri Satelit (čisti)</option>
+          <option value="etopo" data-en="Esri Topographic">Esri Topografska</option>
           <option value="otm">OpenTopoMap</option>
-          <option value="ghyb">Google Hibrid (POI)</option>
+          <option value="ghyb" data-en="Google Hybrid (POI)">Google Hibrid (POI)</option>
         </select>
-        <button id="m3dExag" class="m3d-pill active" title="Naglasak reljefa">Reljef 1.4×</button>
-        <button id="m3dShade" class="m3d-pill" title="Sjenčanje terena"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg> Sjene</button>
-        <button id="m3dPitch" class="m3d-pill" title="Nagib kamere"><svg class="ico" aria-hidden="true"><use href="#i-angle"/></svg> 60°</button>
-        <button id="m3dReset" class="m3d-pill" title="Vrati početni pogled">↺ Centriraj</button>
+        <button id="m3dExag" class="m3d-pill active" title="Naglasak reljefa" data-en-title="Relief exaggeration" data-en="Relief 1.4×">Reljef 1.4×</button>
+        <button id="m3dShade" class="m3d-pill" title="Sjenčanje terena" data-en-title="Terrain shading"><svg class="ico" aria-hidden="true"><use href="#i-sun"/></svg> <span data-en="Shadows">Sjene</span></button>
+        <button id="m3dPitch" class="m3d-pill" title="Nagib kamere" data-en-title="Camera pitch"><svg class="ico" aria-hidden="true"><use href="#i-angle"/></svg> 60°</button>
+        <button id="m3dReset" class="m3d-pill" title="Vrati početni pogled" data-en-title="Reset view" data-en="↺ Center">↺ Centriraj</button>
       </div>
       <div class="m3d-hud">
         <div class="m3d-hud-row">
           <button id="m3dPlay" class="m3d-pill active"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Flyover</button>
           <button id="m3dSpeed" class="m3d-pill">1×</button>
-          <label class="m3d-follow"><input id="m3dFollow" type="checkbox" checked /> <svg class="ico" aria-hidden="true"><use href="#i-video"/></svg> Prati</label>
+          <label class="m3d-follow"><input id="m3dFollow" type="checkbox" checked /> <svg class="ico" aria-hidden="true"><use href="#i-video"/></svg> <span data-en="Follow">Prati</span></label>
           <div id="m3dStat" class="m3d-stat">
             <span id="m3dKmStat">0.0 km</span>
             <span id="m3dSpdStat" class="m3d-spd">– km/h</span>
@@ -1693,9 +1693,9 @@
           <button id="m3dPeakEleBtn" type="button" class="m3d-peak-btn ele" style="display:none;"></button>
           <button id="m3dPeakSpdBtn" type="button" class="m3d-peak-btn spd" style="display:none;"></button>
         </div>
-        <div id="m3dEleBox" class="m3d-ele-box" style="display:none;" title="Klikni ili povuci za skok na lokaciju na profilu">
+        <div id="m3dEleBox" class="m3d-ele-box" style="display:none;" title="Klikni ili povuci za skok na lokaciju na profilu" data-en-title="Click or drag to jump along elevation profile">
           <div class="m3d-ele-cap">
-            <span>Visinski profil</span>
+            <span data-en="Elevation profile">Visinski profil</span>
             <span id="m3dEleRange"></span>
           </div>
           <svg id="m3dEleSvg" viewBox="0 0 600 60" preserveAspectRatio="none" style="width:100%;height:100%;display:block;">
@@ -1715,7 +1715,7 @@
           </svg>
         </div>
         <div class="m3d-hud-row">
-          <input id="m3dScrub" class="m3d-scrub" type="range" min="0" max="1000" value="0" aria-label="Napredak rute" />
+          <input id="m3dScrub" class="m3d-scrub" type="range" min="0" max="1000" value="0" aria-label="Napredak rute" data-en-aria="Route progress" />
         </div>
       </div>
       <div id="m3dErr" class="m3d-err" style="display:none;"></div>
@@ -1723,14 +1723,14 @@
   </div>
 
   <dialog id="cloudOnboarding" class="cloud-dlg" aria-labelledby="cloudOnboardTitle">
-    <h2 id="cloudOnboardTitle">Gdje želiš spremati svoje rute?</h2>
+    <h2 id="cloudOnboardTitle" data-en="Where would you like to store your routes?">Gdje želiš spremati svoje rute?</h2>
     <div class="cloud-dlg-choices">
-      <button id="cloudOnboardSignInBtn" type="button" class="pill-btn brand">Prijavi se s Googleom</button>
-      <p>Rute se spremaju u tvoj Google Drive i dostupne su na svim tvojim uređajima.</p>
-      <button id="cloudOnboardLocalBtn" type="button" class="pill-btn">Nastavi bez prijave</button>
-      <p>Rute su samo u ovom pregledniku i nestaju ako obrišeš podatke preglednika.</p>
+      <button id="cloudOnboardSignInBtn" type="button" class="pill-btn brand" data-en="Sign in with Google">Prijavi se s Googleom</button>
+      <p data-en="Routes are stored in your Google Drive and available on all your devices.">Rute se spremaju u tvoj Google Drive i dostupne su na svim tvojim uređajima.</p>
+      <button id="cloudOnboardLocalBtn" type="button" class="pill-btn" data-en="Continue without signing in">Nastavi bez prijave</button>
+      <p data-en="Routes stay only in this browser and are lost if you clear browser data.">Rute su samo u ovom pregledniku i nestaju ako obrišeš podatke preglednika.</p>
     </div>
-    <p class="cloud-dlg-note">Aplikacija vidi samo vlastitu skrivenu mapu na tvom Google Driveu, ne tvoje datoteke. Nemamo poslužitelj koji vidi tvoje rute. <a href="../docs/privatni-podaci-i-google-drive/" target="_blank" rel="noopener">Više o privatnosti</a></p>
+    <p class="cloud-dlg-note"><span data-en="The app only sees its own hidden folder in your Google Drive, never your files. We have no server that sees your tracks.">Aplikacija vidi samo vlastitu skrivenu mapu na tvom Google Driveu, ne tvoje datoteke. Nemamo poslužitelj koji vidi tvoje rute.</span> <a id="cloudOnboardPrivLink" href="../docs/privatni-podaci-i-google-drive/" target="_blank" rel="noopener" data-en="More about privacy">Više o privatnosti</a></p>
   </dialog>
   <dialog id="cloudDialog" class="cloud-dlg" aria-labelledby="cloudDialogTitle">
     <h2 id="cloudDialogTitle"></h2>
@@ -1745,6 +1745,6 @@
   <script src="tracks_data.demo.js"></script>
   <script src="cloud-config.js"></script>
   <script src="cloud-account.js?v=fb88900d"></script>
-  <script src="app.js?v=eb40c453"></script>
+  <script src="app.js?v=74badf83"></script>
 </body>
 </html>
