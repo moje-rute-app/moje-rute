@@ -687,11 +687,26 @@
       const nowIso = new Date().toISOString();
       for (const r of all) {
         if (!r || !r.p) continue;
-        const pts = decodePolyline(r.p);
-        if (!pts.length) continue;
-        const trimmed = trimPointsWithPrivacyZones(pts, zones);
-        const newPoly = trimmed.length >= 2 ? encodePolyline(trimmed) : "";
-        if (newPoly !== r.p) {
+        let newPoly = r.p;
+        if (Array.isArray(r.p)) {
+          const outSegs = [];
+          for (const seg of r.p) {
+            if (typeof seg !== "string" || !seg) continue;
+            const pts = decodePolyline(seg);
+            if (!pts.length) continue;
+            const trimmed = trimPointsWithPrivacyZones(pts, zones);
+            if (trimmed.length >= 2) outSegs.push(encodePolyline(trimmed));
+          }
+          newPoly = outSegs.length === 0 ? "" : (outSegs.length === 1 ? outSegs[0] : outSegs);
+        } else if (typeof r.p === "string") {
+          const pts = decodePolyline(r.p);
+          if (!pts.length) continue;
+          const trimmed = trimPointsWithPrivacyZones(pts, zones);
+          newPoly = trimmed.length >= 2 ? encodePolyline(trimmed) : "";
+        } else {
+          continue;
+        }
+        if (JSON.stringify(newPoly) !== JSON.stringify(r.p)) {
           changed.push({ ...r, p: newPoly, updated_at: nowIso });
         }
       }
@@ -733,10 +748,11 @@
     }
 
     function sanitizeImportedTrack(x, targetMode) {
-      const pValid = typeof x.p === "string"
+      let pValid = typeof x.p === "string"
         ? x.p
         : (Array.isArray(x.p) ? x.p.filter(s => typeof s === "string") : null);
-      if (!pValid || !pValid.length) return null;
+      if (pValid === null) return null;
+      if (Array.isArray(pValid) && !pValid.length) pValid = "";
       const numOr = (v, d = 0) => (typeof v === "number" && Number.isFinite(v)) ? v : d;
       const norm = targetMode === "planned"
         ? { c: "planned", cm: 0 }
@@ -8760,6 +8776,107 @@
       if (p) p.style.display = "none";
       showSyncToast("Google Client ID spremljen u preglednik.", "ok");
     };
+
+    const readZoneLs = (key) => {
+      try {
+        const raw = localStorage.getItem(key);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (_) {
+        return [];
+      }
+    };
+    const writeZoneLs = (key, arr) => {
+      try { localStorage.setItem(key, JSON.stringify(arr)); } catch (_) {}
+      if (typeof renderHomeSourceCard === "function") renderHomeSourceCard();
+    };
+    function renderPrivacyModal() {
+      const pListEl = document.getElementById("privZonesList");
+      const cListEl = document.getElementById("commutePlacesList");
+      if (!pListEl || !cListEl) return;
+      const renderRows = (el, key, emptyTxt) => {
+        const items = readZoneLs(key);
+        if (!items.length) {
+          el.innerHTML = `<div style="font-size:12px;color:var(--muted);">${emptyTxt}</div>`;
+          return;
+        }
+        el.innerHTML = items.map((z, idx) => {
+          const nm = z.name ? `${esc(z.name)} · ` : "";
+          const lat = Number(z.lat).toFixed(4), lon = Number(z.lon).toFixed(4);
+          const rad = Math.max(50, Number(z.radius_m) || 300);
+          return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;font-size:12px;">
+            <span>${nm}${lat}, ${lon} · ${rad} m</span>
+            <button type="button" class="mini-btn" data-zone-key="${esc(key)}" data-zone-idx="${idx}" style="padding:2px 8px;color:var(--m-hr);">Ukloni</button>
+          </div>`;
+        }).join("");
+        el.querySelectorAll("[data-zone-idx]").forEach((btn) => {
+          btn.onclick = () => {
+            const k = btn.dataset.zoneKey;
+            const i = parseInt(btn.dataset.zoneIdx, 10);
+            const cur = readZoneLs(k);
+            cur.splice(i, 1);
+            writeZoneLs(k, cur);
+            renderPrivacyModal();
+          };
+        });
+      };
+      renderRows(pListEl, "moje_rute_privacy_zones", "Nema dodanih privacy zona.");
+      renderRows(cListEl, "moje_rute_commute_places", "Nema dodanih mjesta za posao.");
+    }
+
+    const openPrivModalBtn = document.getElementById("openPrivacyModalBtn");
+    const privModalEl = document.getElementById("privacyModal");
+    if (openPrivModalBtn && privModalEl) {
+      openPrivModalBtn.onclick = () => {
+        const st = document.getElementById("privModalStatus");
+        if (st) st.textContent = "";
+        renderPrivacyModal();
+        privModalEl.classList.add("open");
+      };
+      const closePrivBtn = document.getElementById("closePrivacyModalBtn");
+      if (closePrivBtn) closePrivBtn.onclick = () => privModalEl.classList.remove("open");
+      const centerBtn = document.getElementById("privUseMapCenterBtn");
+      if (centerBtn) {
+        centerBtn.onclick = () => {
+          const activeMap = (appView === "home" && homeMapObj) ? homeMapObj : map;
+          if (!activeMap || typeof activeMap.getCenter !== "function") return;
+          const c = activeMap.getCenter();
+          const latInp = document.getElementById("privLatInp");
+          const lonInp = document.getElementById("privLonInp");
+          if (latInp) latInp.value = c.lat.toFixed(5);
+          if (lonInp) lonInp.value = c.lng.toFixed(5);
+        };
+      }
+      const addPrivBtn = document.getElementById("privAddBtn");
+      if (addPrivBtn) {
+        addPrivBtn.onclick = () => {
+          const kind = document.getElementById("privKindSel")?.value || "privacy";
+          const name = String(document.getElementById("privNameInp")?.value || "").trim().slice(0, 60);
+          const lat = parseFloat(document.getElementById("privLatInp")?.value || "");
+          const lon = parseFloat(document.getElementById("privLonInp")?.value || "");
+          const rad = Math.max(50, Math.min(5000, parseInt(document.getElementById("privRadiusInp")?.value || "300", 10) || 300));
+          const st = document.getElementById("privModalStatus");
+          if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+            if (st) { st.style.color = "var(--m-hr)"; st.textContent = "Unesi ispravnu latitudu i longitudu."; }
+            return;
+          }
+          const key = kind === "commute" ? "moje_rute_commute_places" : "moje_rute_privacy_zones";
+          const cur = readZoneLs(key);
+          cur.push({ name, lat, lon, radius_m: rad });
+          writeZoneLs(key, cur);
+          renderPrivacyModal();
+          if (st) {
+            st.style.color = "var(--m-dist)";
+            st.textContent = "Lokacija spremljena. Klikni 'Primijeni privacy zone' u Bazi ruta za rezanje postojećih ruta.";
+          }
+        };
+      }
+    }
+    window.addEventListener("storage", (ev) => {
+      if (ev && (ev.key === "moje_rute_privacy_zones" || ev.key === "moje_rute_commute_places")) {
+        if (typeof renderHomeSourceCard === "function") renderHomeSourceCard();
+      }
+    });
 
     const applyPrivBtn = document.getElementById("applyPrivacyLocalBtn");
     if (applyPrivBtn) applyPrivBtn.onclick = () => applyPrivacyZonesToLocalRoutes().catch(e => showSyncToast(e.message, "err"));
