@@ -194,7 +194,7 @@
       return { c: "bike_ride", ty: "cycling" };
     }
 
-    function finalizeParsedRoute({ name, pts, eles, hrs, times, sportRaw, srcName, targetMode }) {
+    function finalizeParsedRoute({ name, pts, eles, hrs, times, sportRaw, srcName, targetMode, fallbackDateMs = null }) {
       if (!pts || pts.length < 2) throw new Error("Datoteka nema dovoljno GPS koordinata");
       let totalM = 0;
       const toRad = Math.PI / 180;
@@ -238,6 +238,8 @@
         dur = Math.max(0, Math.round((maxT - minT) / 1000));
       } else if (validTimes.length === 1) {
         startMs = validTimes[0];
+      } else if (fallbackDateMs && Number.isFinite(fallbackDateMs)) {
+        startMs = fallbackDateMs;
       }
       const dt = new Date(startMs);
       const y = dt.getFullYear(), m = dt.getMonth() + 1;
@@ -364,7 +366,9 @@
         const hrEl = pt.getElementsByTagNameNS("*", "hr")[0] || pt.querySelector("hr");
         hrs.push(hrEl ? parseInt(hrEl.textContent, 10) : 0);
       });
-      return [finalizeParsedRoute({ name: rawName, pts, eles, hrs, times, sportRaw: sport, srcName: "GPX", targetMode })];
+      const metaTimeEl = doc.querySelector("metadata > time");
+      const fallbackDateMs = metaTimeEl ? Date.parse(metaTimeEl.textContent) : null;
+      return [finalizeParsedRoute({ name: rawName, pts, eles, hrs, times, sportRaw: sport, srcName: "GPX", targetMode, fallbackDateMs })];
     }
 
     function parseTcxText(xmlText, fallbackName, sportOverride, targetMode) {
@@ -884,9 +888,11 @@
       return mergeRouteVaultState(localRoutes, remoteRoutes, localTombstones).activeRoutes;
     }
 
-    async function parseAnyRouteFile(fileName, arrayBuffer, customName, sportOverride, targetMode) {
+    async function parseAnyRouteFile(fileName, arrayBuffer, customName, sportOverride, targetMode, opts = {}) {
       const lower = fileName.toLowerCase();
       const baseName = customName || fileName.replace(/\.(gpx|kml|kmz|tcx|fit|zip|json)(\.gz)?$/i, "");
+      const forceOverride = Boolean(opts && opts.forceSportOverride);
+      const stats = (opts && opts.stats && typeof opts.stats === "object") ? opts.stats : null;
       if (lower.endsWith(".zip") || lower.endsWith(".kmz")) {
         const entries = await extractZipFiles(arrayBuffer);
         const res = [];
@@ -894,9 +900,21 @@
           const el = ent.name.toLowerCase();
           if (!/\.(gpx|tcx|kml|fit|json)$/.test(el)) continue;
           try {
-            const parsed = await parseAnyRouteFile(ent.name, ent.buffer, entries.length === 1 ? baseName : "", sportOverride, targetMode);
+            let itemSport = sportOverride;
+            const extM = el.match(/\.(gpx|tcx|kml)$/);
+            if (!forceOverride && extM && typeof DOMParser !== "undefined") {
+              try {
+                const xmlTxt = new TextDecoder().decode(new Uint8Array(ent.buffer));
+                const doc = new DOMParser().parseFromString(xmlTxt, "application/xml");
+                const detected = detectUploadTypeFromXml(doc, extM[0]);
+                if (detected) itemSport = detected;
+              } catch (_) {}
+            }
+            const parsed = await parseAnyRouteFile(ent.name, ent.buffer, entries.length === 1 ? baseName : "", itemSport, targetMode, opts);
             res.push(...parsed);
-          } catch (_) {}
+          } catch (_) {
+            if (stats) stats.skipped = (stats.skipped || 0) + 1;
+          }
         }
         if (!res.length) throw new Error("U arhivi nisu pronađene podržane GPS rute");
         return res;
@@ -5664,7 +5682,8 @@
       if (!resp.ok) throw new Error(`Ne mogu preuzeti ogledni paket (HTTP ${resp.status}).`);
       const buf = await resp.arrayBuffer();
       const nowIso = new Date().toISOString();
-      const added = await parseAnyRouteFile("primjeri.zip", buf, "", "", "completed");
+      const stats = { skipped: 0 };
+      const added = await parseAnyRouteFile("primjeri.zip", buf, "", "", "completed", { forceSportOverride: false, stats });
       for (const it of added) {
         if (!it.updated_at) it.updated_at = nowIso;
       }
@@ -5813,9 +5832,10 @@
           const customDate = document.getElementById("uploadDateInp")?.value || "";
           const nowIso = new Date().toISOString();
           const added = [];
+          const stats = { skipped: 0 };
           for (const f of uploadFiles) {
             const buf = await f.arrayBuffer();
-            const items = await parseAnyRouteFile(f.name, buf, customName, sportType, targetMode);
+            const items = await parseAnyRouteFile(f.name, buf, customName, sportType, targetMode, { forceSportOverride: uploadTypeUserChanged, stats });
             for (const it of items) {
               if (customDate && !it.dur && /^\d{4}-\d{2}-\d{2}$/.test(customDate)) {
                 it.d = customDate;
@@ -5833,7 +5853,8 @@
           await syncCloudIfSignedIn();
           uploadStatus.style.color = "var(--m-dist)";
           const totalKm = added.reduce((s, r) => s + (r.km || 0), 0);
-          uploadStatus.textContent = `Spremljeno u IndexedDB: ${added.length} ${fmtRuteWord(added.length)} (${totalKm.toFixed(1)} km).`;
+          const skipNote = stats.skipped > 0 ? ` · ${stats.skipped} neispravna preskočena` : "";
+          uploadStatus.textContent = `Spremljeno u IndexedDB: ${added.length} ${fmtRuteWord(added.length)} (${totalKm.toFixed(1)} km)${skipNote}.`;
         }
         uploadFiles = [];
         document.getElementById("uploadNameInput").value = "";

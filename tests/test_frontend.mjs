@@ -1502,4 +1502,7 @@ test("feat/primjeri-zip: staticni primjeri.zip, gumbi za ucitavanje i KML naziv 
   assert.ok(script.includes("async function loadSampleZipPack("), "Nedostaje loadSampleZipPack u app.js");
   assert.ok(script.includes('id="loadSamplesHomeBtn"'), "Nedostaje #loadSamplesHomeBtn u praznom stanju");
   assert.ok(script.includes('.replace(/\\.(kml|kmz)$/i, "")'), "parseKmlText mora uklanjati .kml/.kmz ekstenziju");
+  assert.ok(script.includes("detectUploadTypeFromXml(doc, extM[0])"), "ZIP petlja mora koristiti detectUploadTypeFromXml po datoteci");
+  assert.ok(script.includes("stats.skipped = (stats.skipped || 0) + 1"), "ZIP petlja mora brojati preskočene datoteke");
+  assert.ok(script.includes('doc.querySelector("metadata > time")'), "parseGpxText mora čitati fallback metadata > time");
 });
