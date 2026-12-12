@@ -1,0 +1,329 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+
+function extractInlineAppScript() {
+  const html = fs.readFileSync(path.join(ROOT, "www", "index.html"), "utf8");
+  const scripts = [...html.matchAll(/<script(?:\s+src="([^"]*)")?[^>]*>([\s\S]*?)<\/script>/g)];
+  const inline = scripts.filter((m) => !m[1] && m[2].trim().length > 200);
+  assert.ok(inline.length >= 1, "Očekivan glavni inline <script> u www/index.html");
+  return { html, script: inline[0][2] };
+}
+
+function loadPureNavAndGeoHelpers() {
+  const { script } = extractInlineAppScript();
+  const extractFn = (startMarker, endMarker) => {
+    const i0 = script.indexOf(startMarker);
+    const i1 = script.indexOf(endMarker, i0);
+    assert.ok(i0 !== -1 && i1 !== -1, `Nije pronađen blok: ${startMarker} .. ${endMarker}`);
+    return script.slice(i0, i1);
+  };
+
+  const decodeFn = extractFn("function decodePolyline(", "function fmtDur(");
+  const havFn = extractFn("function havM(", "let endpointCache");
+  const climbFn = extractFn("function detectClimbs(", "function drawElevationSvg(");
+  const navCore = extractFn("function bearingDeg(", "function getTurnArrowSvg(");
+
+  const ctx = {
+    Math,
+    Set,
+    Map,
+    Array,
+    decodedCache: new Map(),
+    getSegments(t) {
+      return Array.isArray(t.p) ? t.p.map(ctx.decodePolyline) : [ctx.decodePolyline(t.p)];
+    }
+  };
+  vm.createContext(ctx);
+  vm.runInContext(`${decodeFn}\n${havFn}\n${climbFn}\n${navCore}`, ctx);
+  return ctx;
+}
+
+test("JS sintaksa u index.html, sw.js i tracks_data.demo.js je valjana", () => {
+  const { script } = extractInlineAppScript();
+  assert.doesNotThrow(() => new vm.Script(script, { filename: "index.html" }));
+
+  const swCode = fs.readFileSync(path.join(ROOT, "www", "sw.js"), "utf8");
+  assert.doesNotThrow(() => new vm.Script(swCode, { filename: "sw.js" }));
+  assert.ok(swCode.includes('const DATA_CACHE = "moje-rute-data-v1"'), "sw.js mora definirati DATA_CACHE");
+  assert.ok(swCode.includes('url.pathname.endsWith("/tracks_data.js")'), "sw.js mora keširati tracks_data.js");
+  assert.ok(!swCode.includes('url.pathname.endsWith("tracks_data.js")) return'), "sw.js ne smije preskakati tracks_data.js");
+
+  const demoCode = fs.readFileSync(path.join(ROOT, "www", "tracks_data.demo.js"), "utf8");
+  assert.doesNotThrow(() => new vm.Script(demoCode, { filename: "tracks_data.demo.js" }));
+});
+
+test("GARMIN_MAP_DEMO_DATA ima ispravne demorute i weather policy (samo MTB i hike)", () => {
+  const demoCode = fs.readFileSync(path.join(ROOT, "www", "tracks_data.demo.js"), "utf8");
+  const ctx = { window: {} };
+  vm.runInNewContext(demoCode, ctx);
+  const demo = ctx.window.GARMIN_MAP_DEMO_DATA;
+  assert.ok(demo && demo.demo === true);
+  assert.equal(demo.tracks.length, 10);
+  assert.equal(demo.planned.length, 2);
+
+  for (const t of demo.tracks) {
+    assert.ok(Array.isArray(t.sp) && t.sp.length === 80, `${t.id} treba imati sp profil za Flyover`);
+    assert.ok(t.hr > 0 && t.maxhr > 0, `${t.id} treba imati hr i maxhr za Trening & Puls`);
+    if (t.c === "walk" || t.c === "bike_commute") {
+      assert.equal(t.wx, undefined, `${t.id} (${t.c}) ne smije imati wx`);
+    } else {
+      assert.ok(t.wx && typeof t.wx.t1 === "number", `${t.id} (${t.c}) treba imati wx`);
+    }
+  }
+});
+
+test("decodePolyline dekodira sve demo trase u valjane koordinate", () => {
+  const ctx = loadPureNavAndGeoHelpers();
+  const demoCode = fs.readFileSync(path.join(ROOT, "www", "tracks_data.demo.js"), "utf8");
+  const wctx = { window: {} };
+  vm.runInNewContext(demoCode, wctx);
+  for (const t of [...wctx.window.GARMIN_MAP_DEMO_DATA.tracks, ...wctx.window.GARMIN_MAP_DEMO_DATA.planned]) {
+    const pts = ctx.decodePolyline(t.p);
+    assert.ok(pts.length >= 2, `${t.id} premalo točaka`);
+    for (const [la, lo] of pts) {
+      assert.ok(la >= 42 && la <= 47 && lo >= 13 && lo <= 19, `Neočekivana koordinata ${la},${lo}`);
+    }
+  }
+});
+
+test("detectClimbs pronalazi uspon na sintetičkom profilu, kategorizira težinu i ignorira ravnicu", () => {
+  const ctx = loadPureNavAndGeoHelpers();
+  const epAscent = Array.from({ length: 24 }, (_, i) => Math.round(200 + i * 25)); // +575 m na 6 km (~9.5% -> ~5460 -> Kat. 1)
+  const climbs = ctx.detectClimbs(epAscent, 6.0);
+  assert.ok(climbs.length >= 1, "Očekivan barem jedan uspon");
+  assert.ok(climbs[0].gainM >= 500);
+  assert.equal(climbs[0].cat, "Kat. 1");
+  assert.equal(ctx.classifyClimb(900, 9.5).cat, "HC");
+  assert.equal(ctx.classifyClimb(120, 4.5).cat, "Kat. 4");
+  assert.equal(ctx.classifyOsmWaySurface({ highway: "residential" }), "paved");
+  assert.equal(ctx.classifyOsmWaySurface({ highway: "track", tracktype: "grade2" }), "gravel");
+  assert.equal(ctx.classifyOsmWaySurface({ highway: "track", tracktype: "grade5" }), "dirt");
+  assert.equal(ctx.classifyOsmWaySurface({ highway: "path" }), "path");
+
+  const epFlat = Array.from({ length: 24 }, () => 120);
+  assert.equal(ctx.detectClimbs(epFlat, 6.0).length, 0);
+});
+
+test("extractRouteTurns prepoznaje skretanje 90° desno, polukružno 180° i ravnu trasu", () => {
+  const ctx = loadPureNavAndGeoHelpers();
+  const makeIdx = (pts) => {
+    const cumDist = [0];
+    for (let i = 1; i < pts.length; i++) {
+      cumDist.push(cumDist[i - 1] + ctx.havM(pts[i - 1], pts[i]));
+    }
+    return {
+      segs: [pts],
+      pts,
+      cumDist,
+      breakAfter: new Set(),
+      breakS: [],
+      totalM: cumDist[cumDist.length - 1]
+    };
+  };
+
+  // Ravno prema sjeveru ~500 m
+  const straightPts = Array.from({ length: 11 }, (_, i) => [45.800 + i * 0.00045, 15.900]);
+  const straightTurns = ctx.extractRouteTurns(makeIdx(straightPts));
+  assert.equal(straightTurns.filter((t) => t.type !== "finish").length, 0);
+
+  // L-trasa: sjever 300 m pa 90° desno (istok) 300 m
+  const lPts = [];
+  for (let i = 0; i <= 10; i++) lPts.push([45.800 + i * 0.00027, 15.900]);
+  for (let i = 1; i <= 10; i++) lPts.push([45.8027, 15.900 + i * 0.00038]);
+  const lTurns = ctx.extractRouteTurns(makeIdx(lPts));
+  assert.ok(lTurns.some((t) => t.type === "right"), `Očekivano desno skretanje, dobiveno: ${JSON.stringify(lTurns)}`);
+  assert.equal(lTurns[lTurns.length - 1].type, "finish");
+
+  // 180° polukružno: sjever 200 m pa odmah natrag jug 200 m
+  const uPts = [];
+  for (let i = 0; i <= 10; i++) uPts.push([45.800 + i * 0.00018, 15.900]);
+  for (let i = 1; i <= 10; i++) uPts.push([45.8018 - i * 0.00018, 15.90002]);
+  const uTurns = ctx.extractRouteTurns(makeIdx(uPts));
+  assert.ok(uTurns.some((t) => t.type.startsWith("uturn_")), `Očekivan U-turn, dobiveno: ${JSON.stringify(uTurns)}`);
+});
+
+test("UI koristi SVG ikone iz sprite-a, bez emojija (osim mape vremenskih ikona)", () => {
+  const { html } = extractInlineAppScript();
+  const symbols = new Set([...html.matchAll(/<symbol id="i-([a-z-]+)"/g)].map((m) => m[1]));
+  const used = new Set([
+    ...[...html.matchAll(/\bic\("([a-z-]+)"/g)].map((m) => m[1]),
+    ...[...html.matchAll(/href="#i-([a-z-]+)"/g)].map((m) => m[1]),
+    ...[...html.matchAll(/:\s*"([a-z-]+)"/g)].map((m) => m[1]).filter((n) => symbols.has(n)),
+  ]);
+  for (const name of used) assert.ok(symbols.has(name), `Nedostaje <symbol id="i-${name}">`);
+  const withoutWxMap = html.replace(/const WX_ICON = \{[^}]*\};/, "");
+  const emoji = withoutWxMap.match(/\p{Extended_Pictographic}/gu) || [];
+  const allowed = new Set(["✕", "✓", "✎", "↔", "⇄", "©"]);
+  const bad = emoji.filter((e) => !allowed.has(e));
+  assert.deepEqual(bad, [], `Emojiji u sučelju: ${[...new Set(bad)].join(" ")}`);
+});
+
+test("encodePolyline i finalizeParsedRoute rade round-trip za IndexedDB uvoz", () => {
+  const { script } = extractInlineAppScript();
+  const extractFn = (startMarker, endMarker) => {
+    const i0 = script.indexOf(startMarker);
+    const i1 = script.indexOf(endMarker, i0);
+    assert.ok(i0 !== -1 && i1 !== -1, `Nije pronađen blok: ${startMarker} .. ${endMarker}`);
+    return script.slice(i0, i1);
+  };
+  const decodeFn = extractFn("function decodePolyline(", "function fmtDur(");
+  const encFn = extractFn("function encodePolyline(", "function parseGpxText(");
+  const ctx = { Math, Date, Number, Array, Set, String };
+  vm.createContext(ctx);
+  vm.runInContext(`${decodeFn}\n${encFn}`, ctx);
+
+  const pts = [[45.8150, 15.9800], [45.8250, 15.9900], [45.8350, 16.0000]];
+  const poly = ctx.encodePolyline(pts);
+  const decoded = ctx.decodePolyline(poly);
+  assert.equal(decoded.length, 3);
+  assert.ok(Math.abs(decoded[1][0] - 45.8250) < 0.00002);
+
+  const track = ctx.finalizeParsedRoute({
+    name: "Sljeme test",
+    pts,
+    eles: [200, 450, 720],
+    hrs: [130, 145, 155],
+    times: [1733800000000, 1733801000000, 1733802000000],
+    sportRaw: "mountain_biking",
+    srcName: "GPX",
+    targetMode: "completed"
+  });
+  assert.equal(track.c, "bike_mtb");
+  assert.equal(track.local, true);
+  assert.ok(track.km > 2.0 && track.ele === 520 && track.hr === 143);
+});
+
+test("trackMatchesQuery i trackMatchesDates podrzavaju dijakritike, datume i opremu", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("// SEARCH_HELPERS_START");
+  const i1 = script.indexOf("// SEARCH_HELPERS_END", i0);
+  assert.ok(i0 !== -1 && i1 !== -1, "Nije pronađen SEARCH_HELPERS blok");
+  const ctx = { String, parseInt, Array, Boolean };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+
+  const cats = { bike_mtb: { label: "MTB / >10 km" }, hike: { label: "Planinarenje" } };
+  const r1 = {
+    n: "Žumberak — Kremenjak i kremšnite",
+    d: "2026-11-08",
+    t: "10:15",
+    c: "bike_mtb",
+    g: "Demo Bike",
+    desc: "Makadam preko šumske ceste",
+    src: "Garmin"
+  };
+
+  assert.equal(ctx.trackMatchesQuery(r1, "zumberak kremsnite", cats), true);
+  assert.equal(ctx.trackMatchesQuery(r1, "08.11.2026", cats), true);
+  assert.equal(ctx.trackMatchesQuery(r1, "studeni 2026", cats), true);
+  assert.equal(ctx.trackMatchesQuery(r1, "demo bike sumske", cats), true);
+  assert.equal(ctx.trackMatchesQuery(r1, "velebit", cats), false);
+
+  assert.equal(ctx.trackMatchesDates(r1, "2026-11-01", "2026-11-30"), true);
+  assert.equal(ctx.trackMatchesDates(r1, "2026-11-09", ""), false);
+  assert.equal(ctx.trackMatchesDates({ n: "Bez datuma" }, "2026-11-01", ""), false);
+  assert.equal(ctx.trackMatchesDates({ n: "Bez datuma" }, "", ""), true);
+});
+
+test("buildSpatialGrid i querySpatialGrid vracaju rute u presjeku celija", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("// SPATIAL_HELPERS_START");
+  const i1 = script.indexOf("// SPATIAL_HELPERS_END", i0);
+  assert.ok(i0 !== -1 && i1 !== -1, "Nije pronađen SPATIAL_HELPERS blok");
+  const ctx = { Math, Map, Set, Array };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+
+  const items = [
+    { id: "zg", mb: [0.544, 0.354, 0.545, 0.355] },
+    { id: "st", mb: [0.545, 0.365, 0.546, 0.366] },
+    { id: "pu", mb: [0.538, 0.359, 0.539, 0.360] }
+  ];
+  const idx = ctx.buildSpatialGrid(items, (x) => x.mb);
+  const hitZg = ctx.querySpatialGrid(idx, 0.5435, 0.3535, 0.5455, 0.3555);
+  assert.deepEqual(hitZg.map((x) => x.id), ["zg"]);
+
+  const hitEmpty = ctx.querySpatialGrid(idx, 0.1, 0.1, 0.102, 0.102);
+  assert.equal(hitEmpty.length, 0);
+
+  const hitLarge = ctx.querySpatialGrid(idx, 0.0, 0.0, 0.9, 0.9);
+  assert.equal(hitLarge.length, 3);
+});
+
+test("sigurnost: SRI hashovi, CSP meta, revokeObjectURL i sanitizeImportedTrack", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(html.includes('http-equiv="Content-Security-Policy"'), "Nedostaje CSP meta oznaka");
+  const cdnTags = html.match(/unpkg\.com\/[^"']+/g) || [];
+  assert.equal(cdnTags.length, 6, "Ocekivano 6 unpkg.com CDN resursa");
+  const integrityTags = html.match(/integrity="sha384-[A-Za-z0-9+/=]+"/g) || [];
+  assert.equal(integrityTags.length, 6, "Svih 6 CDN resursa moraju imati sha384 integrity");
+  assert.ok(script.includes("URL.revokeObjectURL(blobUrl)"), "GPX izvoz mora pozvati revokeObjectURL");
+  assert.ok(!script.includes("bindTooltip(p.name)"), "POI tooltip mora biti escapean");
+  assert.ok(script.includes("renderer.forceContextLoss()"), "3D Kocka mora pozvati forceContextLoss");
+
+  const i0 = script.indexOf("function sanitizeImportedTrack(");
+  const i1 = script.indexOf("async function parseAnyRouteFile(", i0);
+  const ctx = { String, Number, Boolean, Array, Date, Math };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+  const clean = ctx.sanitizeImportedTrack({ p: "_p~iF~ps|U_ulLnnqC", n: "<img src=x onerror=alert(1)>", km: "bad", extraHack: 1 }, "completed");
+  assert.equal(clean.extraHack, undefined);
+  assert.equal(clean.km, 0);
+  assert.equal(clean.local, true);
+
+  const merged = ctx.mergeRouteVaults(
+    [{ id: "r1", p: "_p~iF~ps|U_ulLnnqC", n: "Lokalna novija", c: "bike_mtb", km: 12 }],
+    [
+      { id: "r1", p: "_p~iF~ps|U_ulLnnqC", n: "Starija cloud", c: "bike_mtb", km: 10 },
+      { id: "p1", p: "_p~iF~ps|U_ulLnnqC", n: "Cloud plan", c: "planned", km: 15, extraLeak: 99 },
+      { id: "bad", n: "Bez polilinije" }
+    ]
+  );
+  assert.equal(merged.length, 2);
+  assert.equal(merged.find((x) => x.id === "r1").n, "Lokalna novija");
+  const p1 = merged.find((x) => x.id === "p1");
+  assert.equal(p1.c, "planned");
+  assert.equal(p1.extraLeak, undefined);
+});
+
+test("TRAINING_HELPERS: TRIMP, CTL/ATL/TSB i Z1-Z5 raspodjela pulsa", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("// TRAINING_HELPERS_START");
+  const i1 = script.indexOf("// TRAINING_HELPERS_END", i0);
+  assert.ok(i0 !== -1 && i1 !== -1, "Nije pronađen TRAINING_HELPERS blok");
+  const ctx = { Math, Map, Array, Number, String, Date, isFinite };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+
+  assert.equal(ctx.hrZoneIndex(100, 190), 0); // Z1 (<60%)
+  assert.equal(ctx.hrZoneIndex(125, 190), 1); // Z2 (60-70%)
+  assert.equal(ctx.hrZoneIndex(145, 190), 2); // Z3 (70-80%)
+  assert.equal(ctx.hrZoneIndex(165, 190), 3); // Z4 (80-90%)
+  assert.equal(ctx.hrZoneIndex(180, 190), 4); // Z5 (>=90%)
+
+  const dist = ctx.computeHrDistributionZones([[125, 300], [165, 120], [180, 60]], 190);
+  assert.equal(dist.totalSec, 480);
+  assert.deepEqual([...dist.zonesSec], [0, 300, 0, 120, 60]);
+
+  const cats = { bike_mtb: { group: "bike" }, hike: { group: "foot" } };
+  const tracks = [
+    { d: "2026-12-01", c: "bike_mtb", km: 35, ele: 400, dur: 5400, hr: 152, maxhr: 178 },
+    { d: "2026-12-05", c: "bike_mtb", km: 40, ele: 500, dur: 6000, hr: 158, maxhr: 184 },
+    { d: "2026-12-10", c: "hike", km: 12, ele: 700, dur: 9000, hr: 140, maxhr: 170 },
+    { d: "2026-12-11", c: "bike_mtb", km: 25, ele: 200, dur: 3600, hr: 0, maxhr: 0 }
+  ];
+  assert.ok(ctx.calcTrackTrimp(tracks[0], 188, 58, false, cats) > 80);
+  assert.equal(ctx.calcTrackTrimp(tracks[3], 188, 58, false, cats), 0);
+  assert.ok(ctx.calcTrackTrimp(tracks[3], 188, 58, true, cats) > 30);
+
+  const curve = ctx.computeTrainingCurve(tracks, { hrMax: 188, hrRest: 58, includeNonHr: true, windowDays: 30, endIso: "2026-12-11", catsMap: cats });
+  assert.equal(curve.days.length, 30);
+  assert.ok(curve.curAtl > curve.curCtl);
+  assert.ok(curve.curTsb < 0);
+  assert.equal(curve.hrPct, 75);
+});

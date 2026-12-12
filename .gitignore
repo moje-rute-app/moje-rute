@@ -1,0 +1,24 @@
+# Osobni podaci, tokeni, keš i sirovi GPX-ovi (NIKAD u Git)
+.garminconnect/
+.venv/
+archive_catalog/
+archive_gpx/
+courses_gpx/
+extra_gpx/
+planned_gpx/
+www/tracks_data.js
+www/tracks_data.js.tmp
+merged_routes.json
+route_descriptions.json
+routes_config.json
+config/routes.local.json
+activity_overrides.json
+weather_cache.json
+sea_tiles_cache.json
+dem_ele_cache.json
+gap_routes_cache.json
+__pycache__/
+*.pyc
+.env
+*.log
+*.bak

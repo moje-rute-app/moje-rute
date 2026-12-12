@@ -1,0 +1,40 @@
+# Korisnički vodič
+
+Sučelje aplikacije podijeljeno je na četiri glavna pogleda: **Pregled**, **Karta ruta**, **Planirano** i **Statistika** (uz tamnu i svijetlu Garmin temu te mobilnu navigaciju).
+
+## 1. Pregled i pretraga
+* **Sažetak aktivnosti i Moja statistika:** brzi uvid u tjedni/mjesečni pregled, ukupan broj ruta, kilometre, uspon, sate i najnovije rute (`>10 km`).
+* **Ciljevi & Oprema:** godišnji cilj kilometara, biciklistički Eddingtonov broj (`E`) i potrošnja opreme.
+* **Karta na vrhu:** u pregledu možeš skrolati donje kartice dok karta ostaje pri vrhu.
+
+## 2. Karta ruta i slojevi
+* **Podloge karte:** Google Karta / Satelit / Teren, **CyclOSM** (biciklističke staze), Esri Tamna / Topografska / Satelit i OpenTopoMap.
+* **Osobna Heatmapa:** aditivni 256-stupanjski prikaz gustoće prolazaka koji poštuje aktivne filtere po sportu, datumu i tražilici.
+* **Javni slojevi:** *MTB staze*, *Planinarske* i *Ciklo* (`Waymarked Trails`) te **Javni GPS tragovi (OpenStreetMap)**.
+* **Kvadrati (Explorer Tiles Z14):** ukupno posjećeni kvadrati, najveći povezani klaster i **Max Kvadrat (`N×N`)**.
+* **Filteri:** pretraga po nazivu, opremi, rasponu datuma/godina i radijusu od 10 km oko traženog mjesta uz pamćenje lokacije i zooma karte.
+
+## 3. Kartica rute, ClimbPro i analiza podloge
+Klikom na bilo koju rutu otvara se detaljna kartica (na mobitelu s podrškom za *swipe down*):
+* **ClimbPro kategorizacija uspona:** automatsko otkrivanje uspona (`HC`, `Kat. 1`–`Kat. 4`), prikaz duljine, visinske razlike i prosječnog nagiba na klikabilnom profilu.
+* **Podloga (OSM):** analiza udjela podloge duž rute (*Asfalt / Beton*, *Makadam / Šljunak*, *Šumski put*, *Singletrack staza*) pomoću javnog Overpass API-ja s automatskim failoverom.
+* **Zone pulsa rute:** raspodjela vremena u `Z1–Z5` zonama pulsa.
+* **Usporedba prolazaka:** ako si istu trasu prošao više puta, kartica uspoređuje prosječnu brzinu i trajanje kroz sva ponavljanja.
+
+## 4. 3D Kocka terena i 3D Flyover
+Dostupno za sportske/brdsko-biciklističke, planinarske i planirane rute:
+* **3D Kocka (CubeTrek stil):** Three.js 3D reljefni blok terena s čistom satelitskom/topografskom teksturom bez ikona smještaja, prilagodljivim reljefom (`1.5×`–`3.0×`), analizom strmina (`>30°` do `50°+`) i rotacijom/zoomom.
+* **3D Flyover:** animirana MapLibre GL JS kamera iznad reljefa uz dinamičnu ikonu aktivnosti (bicikl ili pješak), HUD brzine i nagiba, klikabilni visinski profil te oznake najviše točke (`▲ Vrh`) i vršne brzine (`Maks. km/h`).
+
+## 5. Terenska navigacija (`Prati rutu`)
+* Praćenje GPS položaja uživo s *heading* orijentacijom, strelicama skretanja (*Turn-by-Turn*), upozorenjem kod skretanja s trase (`>50 m`) i gumbom **⇄ Obrni**.
+* **Offline karta:** unaprijed sprema kartografske pločice duž rute u `Cache API`.
+
+## 6. Statistika (7 tabova)
+1. **Sažetak:** tjedni, mjesečni, godišnji i sveukupni pregled s tablicom **Dinamika** i paginacijom.
+2. **Godine & Mjeseci:** složeni stupčasti grafikoni uz **interaktivno filtriranje klikom na KPI kartice** (*Biciklizam* / *Pješačenje*).
+3. **Kalendar:** matrica aktivnosti kroz godinu s filterom po sportu.
+4. **Rekordi & YTD:** osobni rekordi, najdulji dnevni niz, Eddingtonov broj i YTD godišnja usporedba.
+5. **Analiza & Trendovi:** dinamika po danima u tjednu, sezonalnost, duljine tura, vremenski ekstremi i Top 10 najzahtjevnijih tura.
+6. **Trening & Puls:** Banister **TRIMP**, **Fitness (CTL)**, **Umor (ATL)**, **Forma (TSB)** i **Z1–Z5** raspodjela uz podesive `HRmax`/`HRrest` vrijednosti.
+7. **Oprema (Gear):** kilometraža i servisni intervali opreme.
