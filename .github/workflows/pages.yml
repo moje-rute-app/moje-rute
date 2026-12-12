@@ -35,6 +35,7 @@ jobs:
       - name: Sastavi Landing (/), Demo (/demo/) i Dokumentaciju (/docs/)
         env:
           CF_WEB_ANALYTICS_TOKEN: ${{ vars.CF_WEB_ANALYTICS_TOKEN }}
+          MOJE_RUTE_GOOGLE_CLIENT_ID: ${{ vars.MOJE_RUTE_GOOGLE_CLIENT_ID }}
         run: |
           rm -rf _pages
           mkdir -p _pages/demo
@@ -45,6 +46,17 @@ jobs:
           touch _pages/.nojekyll
           python3 - <<'PY'
           import os, pathlib, re
+          gid = os.environ.get("MOJE_RUTE_GOOGLE_CLIENT_ID", "").strip()
+          demo_idx = pathlib.Path("_pages/demo/index.html")
+          if gid and demo_idx.exists():
+              assert re.fullmatch(r"[0-9]+-[A-Za-z0-9_.-]+\.apps\.googleusercontent\.com", gid), "Neispravan MOJE_RUTE_GOOGLE_CLIENT_ID"
+              txt_d = demo_idx.read_text(encoding="utf-8")
+              txt_d = txt_d.replace(
+                  '<meta name="moje-rute-google-client-id" content="" />',
+                  f'<meta name="moje-rute-google-client-id" content="{gid}" />',
+              )
+              demo_idx.write_text(txt_d, encoding="utf-8")
+              print("Public Google OAuth Client ID injected into /demo/index.html.")
           tok = os.environ.get("CF_WEB_ANALYTICS_TOKEN", "").strip()
           targets = [pathlib.Path("_pages/index.html"), *pathlib.Path("_pages/docs").rglob("*.html")]
           if tok:

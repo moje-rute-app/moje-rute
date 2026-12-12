@@ -7,7 +7,7 @@
 | Način rada | Server potreban? | Pohrana i vidljivost podataka | Za koga je? |
 | :--- | :---: | :--- | :--- |
 | **Demo & Preglednik** | Ne | `IndexedDB` (`moje_rute_local_db`) — **odvojeno po korisniku/pregledniku** | Svakoga — radi odmah na GitHub Pages ili lokalno |
-| **Osobni Cloud** | Ne | `IndexedDB` + Google Drive `appDataFolder` — **odvojeno po Google računu** | Korisnike na više uređaja bez vlastitog servera |
+| **Osobni Cloud** | Ne | `IndexedDB` + Google Drive (`drive.file`) — **odvojeno po Google računu** | Korisnike na više uređaja bez vlastitog servera |
 | **Self-Hosted** | Da | Vlastiti Python API + `tracks_data.js` — **jedna zajednička baza po instanci** | Korisnike s vlastitim Linux poslužiteljem / Dockerom |
 
 !!! info "Tko vidi koje podatke?"
@@ -23,6 +23,6 @@
 ## Sadržaj dokumentacije
 
 * [Korisnički vodič](korisnicki-vodic.md) — karta svih ruta, termalna heatmapa, 3D Kocka, Flyover, ClimbPro, podloga iz OSM-a, navigacija, Explorer kvadrati i 7 tabova statistike.
-* [Privatni podaci i Google Drive](privatni-podaci-i-google-drive.md) — upute za izvoz podataka bez lozinki, `IndexedDB` pohrana i povezivanje osobnog Google Drive `appDataFolder`-a.
+* [Privatni podaci i Google Drive](privatni-podaci-i-google-drive.md) — upute za izvoz podataka bez lozinki, `IndexedDB` pohrana i povezivanje osobnog Google Drivea (`drive.file`).
 * [Self-Hosted instalacija](self-hosted.md) — Docker Compose, systemd servisi, Nginx/Caddy i sinkronizacija s Garmin Connectom.
 * [Arhitektura i razvoj](arhitektura-i-razvoj.md) — struktura koda, testovi i sigurnosni model.

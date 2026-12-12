@@ -7884,15 +7884,21 @@
     const GoogleDriveSync = (() => {
       const CLIENT_KEY = "moje_rute_gdrive_client_id_v1";
       const VAULT_NAME = "moje_rute_vault_v1.json";
-      const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
+      const SCOPE = "https://www.googleapis.com/auth/drive.file";
       let token = null;
       let fileId = null;
       let syncing = false;
       let gsiPromise = null;
 
-      function getClientId() {
+      function getPresetClientId() {
         const preset = (window.MOJE_RUTE_CLOUD_CONFIG && window.MOJE_RUTE_CLOUD_CONFIG.googleClientId) || "";
         if (preset) return String(preset).trim();
+        const metaEl = typeof document !== "undefined" && document.querySelector('meta[name="moje-rute-google-client-id"]');
+        return metaEl ? String(metaEl.getAttribute("content") || "").trim() : "";
+      }
+      function getClientId() {
+        const preset = getPresetClientId();
+        if (preset) return preset;
         try { return (localStorage.getItem(CLIENT_KEY) || "").trim(); } catch (_) { return ""; }
       }
       function loadGsi() {
@@ -7910,7 +7916,7 @@
       }
       async function findVaultFileId() {
         const q = encodeURIComponent(`name='${VAULT_NAME}' and trashed=false`);
-        const r = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&pageSize=1`, {
+        const r = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,modifiedTime)&pageSize=1`, {
           headers: { Authorization: `Bearer ${token}` }
         });
         if (!r.ok) throw new Error(`Drive pretraga HTTP ${r.status}`);
@@ -7963,7 +7969,7 @@
         try {
           if (!fileId) fileId = await findVaultFileId();
           const boundary = "mr_drive_" + Math.random().toString(36).slice(2);
-          const meta = fileId ? { name: VAULT_NAME } : { name: VAULT_NAME, parents: ["appDataFolder"] };
+          const meta = { name: VAULT_NAME };
           const payload = JSON.stringify({ version: 2, updated_at: new Date().toISOString(), tracks: vaultItems || [] });
           const body =
             `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n` +
@@ -8045,7 +8051,9 @@
         if (st) st.textContent = syncing ? "Sinkroniziram…" : (token ? `Povezano (${LOCAL_ROUTES.length})` : (cid ? "Spremno za prijavu" : "Client ID nije postavljen"));
         if (inBtn) inBtn.style.display = token ? "none" : "inline-flex";
         if (actRow) actRow.style.display = token ? "flex" : "none";
-        if (cfgToggle) cfgToggle.style.display = (window.MOJE_RUTE_CLOUD_CONFIG?.googleClientId || token) ? "none" : "block";
+        if (cfgToggle) cfgToggle.style.display = (getPresetClientId() || token) ? "none" : "block";
+        const cfgPanel = document.getElementById("gdriveCfgPanel");
+        if (cfgPanel && (getPresetClientId() || token)) cfgPanel.style.display = "none";
       }
       return {
         isSignedIn: () => !!token,
