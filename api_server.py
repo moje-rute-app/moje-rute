@@ -1558,6 +1558,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 target["c"] = classify_type_key(new_type, float(target.get("km") or 0.0))
             if not is_planned and "cm" in body and body.get("cm") is not None:
                 target["cm"] = 1 if body.get("cm") else 0
+                target["cm_src"] = "manual"
 
             overrides: dict[str, dict[str, Any]] = {}
             if OVERRIDES_FILE.exists():
@@ -1568,6 +1569,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             ov_entry: dict[str, Any] = {"n": target["n"], "ty": target.get("ty"), "c": target.get("c")}
             if "cm" in target:
                 ov_entry["cm"] = 1 if target.get("cm") else 0
+                ov_entry["cm_src"] = target.get("cm_src") or "manual"
             overrides[rid] = ov_entry
             tmp_ov = OVERRIDES_FILE.with_suffix(".json.tmp")
             tmp_ov.write_text(json.dumps(overrides, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

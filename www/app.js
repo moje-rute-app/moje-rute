@@ -254,7 +254,8 @@
       }
       const { c, ty } = mapSportToCat(sportRaw, km, spd, targetMode);
       const cm = c.startsWith("bike_") ? computeCommuteFlag(pts, null, null) : 0;
-      const poly = encodePolyline(pts);
+      const pubPts = trimPointsWithPrivacyZones(pts);
+      const poly = encodePolyline(pubPts);
       const id = (c === "planned" ? "plan_idb_" : "idb_") + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
       const outRoute = {
         id,
@@ -282,7 +283,10 @@
         desc: "Uvezeno izravno u preglednik (IndexedDB)",
         local: true
       };
-      if (cm) outRoute.cm = 1;
+      if (cm) {
+        outRoute.cm = 1;
+        outRoute.cm_src = "places";
+      }
       return outRoute;
     }
 
@@ -553,9 +557,12 @@
       return out;
     }
 
-    function normalizeCategory(c, ty = "", cm = undefined) {
+    function normalizeCategory(c, ty = "", cm = undefined, cmSrc = undefined) {
       const cStr = String(c || "").trim();
       const tyLow = String(ty || "").trim().toLowerCase();
+      const validSrc = cmSrc === "manual" || cmSrc === "places";
+      const cmVal = (validSrc && cm) ? 1 : 0;
+      const srcObj = validSrc ? { cm_src: cmSrc } : {};
       const mapTy = () => {
         if (tyLow === "road_biking" || tyLow === "virtual_ride") return "bike_road";
         if (tyLow === "gravel_cycling" || tyLow === "cyclocross") return "bike_gravel";
@@ -568,19 +575,66 @@
       if (cStr === "bike_commute") {
         const mapped = mapTy();
         const cat = mapped && mapped.startsWith("bike_") ? mapped : "bike_ride";
-        const cmVal = (cm === undefined || cm === null) ? 1 : (cm ? 1 : 0);
-        return { c: cat, cm: cmVal };
+        return { c: cat, cm: cmVal, ...srcObj };
       }
       if (cStr === "bike_mtb") {
-        const cmVal = cm ? 1 : 0;
-        if (tyLow === "road_biking" || tyLow === "virtual_ride") return { c: "bike_road", cm: cmVal };
-        if (tyLow === "gravel_cycling" || tyLow === "cyclocross") return { c: "bike_gravel", cm: cmVal };
-        return { c: "bike_mtb", cm: cmVal };
+        if (tyLow === "road_biking" || tyLow === "virtual_ride") return { c: "bike_road", cm: cmVal, ...srcObj };
+        if (tyLow === "gravel_cycling" || tyLow === "cyclocross") return { c: "bike_gravel", cm: cmVal, ...srcObj };
+        if (tyLow === "cycling" || tyLow === "biking" || tyLow === "e_bike_fitness") return { c: "bike_ride", cm: cmVal, ...srcObj };
+        return { c: "bike_mtb", cm: cmVal, ...srcObj };
       }
       if (["bike_road", "bike_gravel", "bike_mtb", "bike_ride", "hike", "walk"].includes(cStr)) {
-        return { c: cStr, cm: cm ? 1 : 0 };
+        return { c: cStr, cm: cmVal, ...srcObj };
       }
-      return { c: mapTy() || "bike_ride", cm: cm ? 1 : 0 };
+      return { c: mapTy() || "bike_ride", cm: cmVal, ...srcObj };
+    }
+
+    function getEffectiveBrowserPrivacyZones(explicitZones = null, explicitPlaces = null) {
+      const readLs = (key) => {
+        try {
+          const raw = typeof localStorage !== "undefined" ? localStorage.getItem(key) : "";
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+          return [];
+        }
+      };
+      const baseZones = Array.isArray(explicitZones) ? explicitZones : readLs("moje_rute_privacy_zones");
+      const places = Array.isArray(explicitPlaces) ? explicitPlaces : readLs("moje_rute_commute_places");
+      const toRad = Math.PI / 180;
+      const dMeters = (a, b) => {
+        const dLat = (b[0] - a[0]) * toRad, dLon = (b[1] - a[1]) * toRad;
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toRad) * Math.cos(b[0] * toRad) * Math.sin(dLon / 2) ** 2;
+        return 2 * 6371000 * Math.asin(Math.sqrt(Math.min(1, h)));
+      };
+      const merged = [];
+      for (const z of [...baseZones, ...places]) {
+        if (!z || !Number.isFinite(Number(z.lat)) || !Number.isFinite(Number(z.lon))) continue;
+        const lat = Number(z.lat), lon = Number(z.lon);
+        const rad = Math.max(50, Number(z.radius_m) || 300);
+        const existing = merged.find(m => dMeters([lat, lon], [m.lat, m.lon]) <= 10);
+        if (existing) existing.radius_m = Math.max(existing.radius_m, rad);
+        else merged.push({ lat, lon, radius_m: rad });
+      }
+      return merged;
+    }
+
+    function trimPointsWithPrivacyZones(pts, zones = null) {
+      const zList = Array.isArray(zones) ? zones : getEffectiveBrowserPrivacyZones();
+      if (!zList.length || !Array.isArray(pts) || pts.length < 2) return pts;
+      const toRad = Math.PI / 180;
+      const dMeters = (a, b) => {
+        const dLat = (b[0] - a[0]) * toRad, dLon = (b[1] - a[1]) * toRad;
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toRad) * Math.cos(b[0] * toRad) * Math.sin(dLon / 2) ** 2;
+        return 2 * 6371000 * Math.asin(Math.sqrt(Math.min(1, h)));
+      };
+      const inZone = (pt) => zList.some(z => dMeters(pt, [z.lat, z.lon]) <= z.radius_m);
+      let s = 0;
+      while (s < pts.length && inZone(pts[s])) s++;
+      let e = pts.length;
+      while (e > s && inZone(pts[e - 1])) e--;
+      const trimmed = pts.slice(s, e);
+      return trimmed.length >= 2 ? trimmed : pts;
     }
 
     function computeCommuteFlag(pts, places = null, manualCm = null) {
@@ -617,7 +671,7 @@
       const numOr = (v, d = 0) => (typeof v === "number" && Number.isFinite(v)) ? v : d;
       const norm = targetMode === "planned"
         ? { c: "planned", cm: 0 }
-        : normalizeCategory(x.c, x.ty, x.cm);
+        : normalizeCategory(x.c, x.ty, x.cm, x.cm_src);
       const cat = norm.c;
       const dStr = (typeof x.d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x.d)) ? x.d : new Date().toISOString().slice(0, 10);
       const tStr = (typeof x.t === "string" && /^\d{2}:\d{2}/.test(x.t)) ? x.t.slice(0, 5) : "12:00";
@@ -650,8 +704,13 @@
         updated_at: (typeof x.updated_at === "string" && x.updated_at) ? x.updated_at.slice(0, 40) : undefined,
         local: true
       };
-      if (norm.cm) out.cm = 1;
-      else if (x.cm === 0) out.cm = 0;
+      if (norm.cm && norm.cm_src) {
+        out.cm = 1;
+        out.cm_src = norm.cm_src;
+      } else if (x.cm === 0 && x.cm_src === "manual") {
+        out.cm = 0;
+        out.cm_src = "manual";
+      }
       if (x.wx && typeof x.wx === "object") {
         out.wx = {
           ic: Number.isFinite(x.wx.ic) ? x.wx.ic : 0,
@@ -767,9 +826,17 @@
       const useDemoBase = !(!HAS_LIVE && HIDE_DEMO && LOCAL_ROUTES.length > 0);
       const normalizeLiveTrack = (t) => {
         if (!t || t.c === "planned") return t;
-        if (COMPLETED_CAT_KEYS.includes(t.c)) return t;
-        const norm = normalizeCategory(t.c, t.ty, t.cm);
-        return { ...t, c: norm.c, ...(norm.cm ? { cm: 1 } : {}) };
+        if (COMPLETED_CAT_KEYS.includes(t.c) && (!t.cm || t.cm_src === "manual" || t.cm_src === "places")) return t;
+        const norm = normalizeCategory(t.c, t.ty, t.cm, t.cm_src);
+        const out = { ...t, c: norm.c };
+        if (norm.cm && norm.cm_src) {
+          out.cm = 1;
+          out.cm_src = norm.cm_src;
+        } else {
+          delete out.cm;
+          delete out.cm_src;
+        }
+        return out;
       };
       const baseTracks = (useDemoBase ? (BASE_DATA.tracks || []) : []).map(normalizeLiveTrack);
       const basePlanned = useDemoBase ? (BASE_DATA.planned || []) : [];
@@ -8429,6 +8496,7 @@
     document.getElementById("clearLocalBtn").onclick = async () => {
       if (!confirm(`Obrisati svih ${LOCAL_ROUTES.length} lokalno spremljenih ruta iz preglednika? (Google Drive backup ostaje netaknut.)`)) return;
       await MojeRuteDB.clearAll();
+      try { localStorage.removeItem("moje_rute_commute_places"); } catch (_) {}
       await refreshFromLocalDb(null);
     };
     document.getElementById("toggleDemoHideBtn").onclick = () => {

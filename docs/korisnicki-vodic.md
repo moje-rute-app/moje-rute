@@ -6,6 +6,7 @@ Sučelje aplikacije podijeljeno je na četiri glavna pogleda: **Pregled**, **Kar
 
 * **Sažetak aktivnosti i Moja statistika:** brzi uvid u tjedni/mjesečni pregled, ukupan broj ruta, kilometre, uspon, sate i najnovije rute (uključujući filter **Bez vožnji na posao**).
 * **Kategorije biciklizma i vožnja na posao:** biciklističke rute razvrstavaju se po tipu aktivnosti (`Cesta`, `Gravel`, `MTB`, `Biciklizam`), neovisno o kilometraži. Oznaka **Vožnja na posao** (`cm`) odvojena je zastavica: može se postaviti ručno u uređivanju rute ili automatski definiranjem mjesta (npr. *Kuća* i *Posao*, zadani radijus 300 m) u `commute_places` / `localStorage` (`moje_rute_commute_places`). Ručna oznaka uvijek ima prednost.
+* **Privatnost mjesta za vožnju na posao:** svako mjesto definirano u `commute_places` (i `moje_rute_commute_places`) automatski se dodaje u efektivne *privacy zone* (unija s `privacy_zones`, uz veći radijus), pa se početak i kraj rute unutar radijusa režu prije zapisa javnog traga dok se `cm` i dalje računa na punom tragu. Zbog dijeljenog origina na javnom demou, mjesta je preporučljivo postavljati na *self-hosted* instanci (na demou se `moje_rute_commute_places` briše i pri akciji *Očisti lokalno*).
 * **Ciljevi & Oprema:** godišnji cilj kilometara, biciklistički Eddingtonov broj (`E`) i potrošnja opreme.
 * **Karta na vrhu:** u pregledu možeš skrolati donje kartice dok karta ostaje pri vrhu.
 

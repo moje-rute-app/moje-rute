@@ -117,12 +117,25 @@ def interactive_garmin_login(base: Path) -> int:
     return 0
 
 
+def _effective_privacy_zones() -> list[dict[str, float]]:
+    merged: list[dict[str, float]] = [dict(z) for z in PRIVACY_ZONES]
+    for pl in COMMUTE_PLACES:
+        lat, lon = float(pl["lat"]), float(pl["lon"])
+        rad = max(50.0, float(pl.get("radius_m") or 300.0))
+        matched = next((z for z in merged if dist_m((lat, lon), (z["lat"], z["lon"])) <= 10.0), None)
+        if matched is not None:
+            matched["radius_m"] = max(matched["radius_m"], rad)
+        else:
+            merged.append({"lat": lat, "lon": lon, "radius_m": rad})
+    return merged
+
+
 def apply_privacy_zones_to_segments(
     segs: list[list[tuple[float, float]]],
     zones: list[dict[str, float]] | None = None,
 ) -> list[list[tuple[float, float]]]:
-    """Odrezi pocetak i kraj trase unutar konfiguriranih privacy zona (npr. kucna adresa)."""
-    z_list = PRIVACY_ZONES if zones is None else zones
+    """Odrezi pocetak i kraj trase unutar konfiguriranih privacy zona (npr. kucna adresa i commute_places)."""
+    z_list = _effective_privacy_zones() if zones is None else zones
     if not z_list or not segs:
         return segs
 
@@ -242,25 +255,41 @@ def classify_activity(type_key: str | None, km: float = 0.0) -> str | None:
     return None
 
 
-def normalize_category(c: str | None, ty: str | None = "", cm: Any = None) -> tuple[str, int]:
+def normalize_category(
+    c: str | None,
+    ty: str | None = "",
+    cm: Any = None,
+    cm_src: str | None = None,
+) -> tuple[str, int]:
     c_str = (c or "").strip()
     ty_low = (ty or "").strip().lower()
+    cm_val = 1 if (cm_src in ("manual", "places") and cm) else 0
     if c_str == "bike_commute":
         mapped = classify_activity(ty_low)
         cat = mapped if mapped in BIKE_ALL_CATS else "bike_ride"
-        cm_val = 1 if cm is None else (1 if cm else 0)
         return cat, cm_val
     if c_str == "bike_mtb":
-        cm_val = 1 if cm else 0
         if ty_low in BIKE_ROAD_TYPES:
             return "bike_road", cm_val
         if ty_low in BIKE_GRAVEL_TYPES:
             return "bike_gravel", cm_val
+        if ty_low in BIKE_RIDE_TYPES:
+            return "bike_ride", cm_val
         return "bike_mtb", cm_val
     if c_str in COMPLETED_CATS:
-        return c_str, (1 if cm else 0)
+        return c_str, cm_val
     mapped = classify_activity(ty_low)
-    return (mapped or "bike_ride"), (1 if cm else 0)
+    return (mapped or "bike_ride"), cm_val
+
+
+def _reclassify_catalog_item(item: dict[str, Any]) -> str:
+    cls = classify_activity(item.get("ty"))
+    if cls:
+        return cls
+    old_c = str(item.get("c") or "").strip()
+    if old_c in ("hike", "walk"):
+        return old_c
+    return "bike_ride"
 
 
 def compute_auto_commute(pts: list[tuple[float, float]], places: list[dict[str, Any]] | None = None) -> int:
@@ -978,7 +1007,10 @@ def build_completed_data(
             cached_api.update(api_acts)
             catalog.update(api_acts)
             archive_catalog_dir.mkdir(parents=True, exist_ok=True)
-            api_cache_file.write_text(json.dumps(cached_api, ensure_ascii=False), encoding="utf-8")
+            api_cache_file.write_text(
+                json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "c"} for k, v in cached_api.items()}, ensure_ascii=False),
+                encoding="utf-8",
+            )
 
     # Pronađi što treba skinuti (preskoči već postojeće neprazne GPX-ove po activityId)
     to_download: list[str] = []
@@ -1098,8 +1130,8 @@ def build_completed_data(
                 hr_vals = [p["hr"] for p in parts if p["hr"] > 0]
                 act["hr"] = int(round(sum(hr_vals) / len(hr_vals))) if hr_vals else 0
             act["maxhr"] = max((p["maxhr"] for p in parts), default=0)
-            if any(p["c"] == "bike_mtb" for p in parts):
-                act["c"] = "bike_mtb"
+            part_cats = [_reclassify_catalog_item(p) for p in parts]
+            act["c"] = "bike_mtb" if "bike_mtb" in part_cats else _reclassify_catalog_item(act)
             if len(present_ids) > 1:
                 act["merged"] = present_ids
                 merged_done += 1
@@ -1152,6 +1184,7 @@ def build_completed_data(
             if len(flat_pts) < 2:
                 continue
             act = dict(catalog[aid])
+            act["c"] = _reclassify_catalog_item(act)
             if aid in act_to_gear:
                 g_obj = act_to_gear[aid]
                 act["g"] = g_obj["name"]
@@ -1161,6 +1194,10 @@ def build_completed_data(
 
         if act["c"].startswith("bike_") and compute_auto_commute(flat_pts):
             act["cm"] = 1
+            act["cm_src"] = "places"
+        else:
+            act.pop("cm", None)
+            act.pop("cm_src", None)
         desc, is_loop = build_description(act, flat_pts, eles, custom_descs)
         act["pts"] = len(flat_pts)
         act["mine"] = int(round(min(eles))) if eles else None
@@ -1209,7 +1246,7 @@ def build_completed_data(
             raw_ov_c = str(ov.get("c") or "")
             raw_ov_ty = str(ov.get("ty") or "cycling")
             if raw_ov_c:
-                cat_val, cm_val = normalize_category(raw_ov_c, raw_ov_ty, ov.get("cm"))
+                cat_val, cm_val = normalize_category(raw_ov_c, raw_ov_ty, ov.get("cm"), ov.get("cm_src") or ("manual" if "cm" in ov else None))
             else:
                 cat_val = classify_activity(raw_ov_ty) or "bike_ride"
                 cm_val = 1 if ov.get("cm") else compute_auto_commute(flat_pts)
@@ -1234,6 +1271,7 @@ def build_completed_data(
             }
             if cm_val:
                 act["cm"] = 1
+                act["cm_src"] = "manual" if ov.get("cm") else "places"
             desc, is_loop = build_description(act, flat_pts, eles, custom_descs)
             act["pts"] = len(flat_pts)
             act["mine"] = int(round(min(eles))) if eles else None
@@ -1985,11 +2023,13 @@ def apply_activity_overrides(
             if ov["c"] in COMPLETED_CATS:
                 t["c"] = ov["c"]
             else:
-                t["c"], legacy_cm = normalize_category(ov["c"], t.get("ty"), ov.get("cm"))
+                t["c"], legacy_cm = normalize_category(ov["c"], t.get("ty"), ov.get("cm"), ov.get("cm_src") or ("manual" if "cm" in ov else None))
                 if legacy_cm and "cm" not in ov:
                     t["cm"] = 1
+                    t["cm_src"] = "manual"
         if "cm" in ov and ov["cm"] is not None:
             t["cm"] = 1 if ov["cm"] else 0
+            t["cm_src"] = "manual"
         applied += 1
     for p in planned_tracks:
         ov = overrides.get(str(p.get("id")))
@@ -2121,6 +2161,7 @@ def sync_latest_activities(
         if len(flat_pts) < 2:
             continue
         act = dict(recent_api[aid])
+        act["c"] = _reclassify_catalog_item(act)
         if aid in act_to_gear:
             g_obj = act_to_gear[aid]
             act["g"] = g_obj["name"]

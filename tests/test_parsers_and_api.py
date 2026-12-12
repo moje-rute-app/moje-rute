@@ -12,6 +12,7 @@ import threading
 import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 import zipfile
 from http.server import ThreadingHTTPServer
@@ -24,6 +25,21 @@ if str(ROOT) not in sys.path:
 
 import api_server  # noqa: E402
 import sync_garmin_map  # noqa: E402
+
+os.environ["MOJE_RUTE_DISABLE_WEATHER"] = "1"
+_ORIG_URLOPEN = getattr(urllib.request, "_orig_urlopen_for_tests", urllib.request.urlopen)
+urllib.request._orig_urlopen_for_tests = _ORIG_URLOPEN  # type: ignore[attr-defined]
+
+
+def _blocked_urlopen(url, *args, **kwargs):  # type: ignore[no-untyped-def]
+    target = str(getattr(url, "full_url", url) or "")
+    host = (urllib.parse.urlparse(target).hostname or "").lower()
+    if host in ("127.0.0.1", "localhost", "::1"):
+        return _ORIG_URLOPEN(url, *args, **kwargs)
+    raise AssertionError(f"Neocekivani mrezni poziv u testovima: {target}")
+
+
+urllib.request.urlopen = _blocked_urlopen  # type: ignore[assignment]
 
 
 def encode_b64(data: bytes | str) -> str:
@@ -1381,20 +1397,107 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(api_server.classify_type_key("cycling", 50.0), "bike_ride")
 
         cases = [
-            (("bike_commute", "cycling", None), ("bike_ride", 1)),
-            (("bike_commute", "road_biking", None), ("bike_road", 1)),
-            (("bike_commute", "gravel_cycling", None), ("bike_gravel", 1)),
-            (("bike_commute", "mountain_biking", None), ("bike_mtb", 1)),
-            (("bike_commute", "cycling", 0), ("bike_ride", 0)),
-            (("bike_mtb", "road_biking", None), ("bike_road", 0)),
-            (("bike_mtb", "gravel_cycling", None), ("bike_gravel", 0)),
-            (("bike_mtb", "cyclocross", None), ("bike_gravel", 0)),
-            (("bike_mtb", "mountain_biking", None), ("bike_mtb", 0)),
-            (("bike_mtb", "", None), ("bike_mtb", 0)),
-            (("bike_road", "cycling", None), ("bike_road", 0)),
+            (("bike_commute", "cycling", None, None), ("bike_ride", 0)),
+            (("bike_commute", "road_biking", None, None), ("bike_road", 0)),
+            (("bike_commute", "gravel_cycling", None, None), ("bike_gravel", 0)),
+            (("bike_commute", "mountain_biking", None, None), ("bike_mtb", 0)),
+            (("bike_commute", "cycling", 1, None), ("bike_ride", 0)),
+            (("bike_commute", "cycling", 1, "manual"), ("bike_ride", 1)),
+            (("bike_commute", "cycling", 0, "manual"), ("bike_ride", 0)),
+            (("bike_mtb", "cycling", None, None), ("bike_ride", 0)),
+            (("bike_mtb", "biking", None, None), ("bike_ride", 0)),
+            (("bike_mtb", "road_biking", None, None), ("bike_road", 0)),
+            (("bike_mtb", "gravel_cycling", None, None), ("bike_gravel", 0)),
+            (("bike_mtb", "cyclocross", None, None), ("bike_gravel", 0)),
+            (("bike_mtb", "mountain_biking", None, None), ("bike_mtb", 0)),
+            (("bike_mtb", "", None, None), ("bike_mtb", 0)),
+            (("bike_road", "cycling", None, None), ("bike_road", 0)),
         ]
         for args, expected in cases:
             self.assertEqual(sync_garmin_map.normalize_category(*args), expected, f"args={args}")
+
+    def test_cached_api_catalog_is_reclassified_by_ty_on_incremental_build(self) -> None:
+        gpx_tpl = """<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1"><trk><trkseg>
+  <trkpt lat="45.800" lon="15.900"><ele>120</ele></trkpt>
+  <trkpt lat="45.805" lon="15.905"><ele>130</ele></trkpt>
+</trkseg></trk></gpx>"""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            cat_dir = base / "archive_catalog"
+            gpx_dir = base / "archive_gpx"
+            cat_dir.mkdir()
+            gpx_dir.mkdir()
+            for aid in ("111", "222", "333"):
+                (gpx_dir / f"activity_{aid}.gpx").write_text(gpx_tpl, encoding="utf-8")
+            cached_api = {
+                "111": {"id": "111", "d": "2024-05-01", "t": "08:00", "y": 2024, "m": 5, "n": "Stari commute", "c": "bike_commute", "ty": "cycling", "km": 4.0, "dur": 900, "spd": 16.0, "ele": 10, "cal": 100, "hr": 0, "maxhr": 0},
+                "222": {"id": "222", "d": "2024-05-02", "t": "08:00", "y": 2024, "m": 5, "n": "Stari mtb cycling", "c": "bike_mtb", "ty": "cycling", "km": 40.0, "dur": 5400, "spd": 26.0, "ele": 200, "cal": 800, "hr": 0, "maxhr": 0},
+                "333": {"id": "333", "d": "2024-05-03", "t": "08:00", "y": 2024, "m": 5, "n": "Stari mtb road", "c": "bike_mtb", "ty": "road_biking", "km": 50.0, "dur": 6000, "spd": 30.0, "ele": 300, "cal": 900, "hr": 0, "maxhr": 0},
+            }
+            (cat_dir / "api_catalog.json").write_text(json.dumps(cached_api), encoding="utf-8")
+            args = sync_garmin_map.argparse.Namespace(
+                skip_download=True, skip_dem=True, no_osrm_gaps=True, no_weather=True,
+                workers=1, since="", incremental=True, latest=False, planned_only=False,
+            )
+            orig_pz, orig_cp = list(sync_garmin_map.PRIVACY_ZONES), list(sync_garmin_map.COMMUTE_PLACES)
+            try:
+                sync_garmin_map.PRIVACY_ZONES = []
+                sync_garmin_map.COMMUTE_PLACES = []
+                tracks, _, _, _ = sync_garmin_map.build_completed_data(args, base, cat_dir, gpx_dir, base / ".garminconnect", {})
+            finally:
+                sync_garmin_map.PRIVACY_ZONES = orig_pz
+                sync_garmin_map.COMMUTE_PLACES = orig_cp
+            by_id = {t["id"]: t for t in tracks}
+            self.assertEqual(by_id["111"]["c"], "bike_ride")
+            self.assertFalse(by_id["111"].get("cm"))
+            self.assertEqual(by_id["222"]["c"], "bike_ride")
+            self.assertEqual(by_id["333"]["c"], "bike_road")
+
+    def test_commute_places_act_as_privacy_zones_while_preserving_cm(self) -> None:
+        trkpts = "\n".join(
+            f'  <trkpt lat="{45.8001 + i * 0.001:.6f}" lon="{15.9001 + i * 0.0025:.6f}"><ele>120</ele></trkpt>'
+            for i in range(21)
+        )
+        gpx = f"""<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1"><trk><trkseg>
+{trkpts}
+</trkseg></trk></gpx>"""
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            cat_dir = base / "archive_catalog"
+            gpx_dir = base / "archive_gpx"
+            cat_dir.mkdir()
+            gpx_dir.mkdir()
+            (gpx_dir / "activity_555.gpx").write_text(gpx, encoding="utf-8")
+            (cat_dir / "api_catalog.json").write_text(json.dumps({
+                "555": {"id": "555", "d": "2024-06-01", "t": "08:00", "y": 2024, "m": 6, "n": "Na posao", "ty": "cycling", "km": 5.0, "dur": 900, "spd": 20.0, "ele": 10, "cal": 100, "hr": 0, "maxhr": 0},
+            }), encoding="utf-8")
+            (base / "routes_config.json").write_text(
+                json.dumps({
+                    "commute_places": [
+                        {"name": "Kuca", "lat": 45.8000, "lon": 15.9000, "radius_m": 300.0},
+                        {"name": "Posao", "lat": 45.8200, "lon": 15.9500, "radius_m": 300.0},
+                    ]
+                }),
+                encoding="utf-8",
+            )
+            args = sync_garmin_map.argparse.Namespace(
+                skip_download=True, skip_dem=True, no_osrm_gaps=True, no_weather=True,
+                workers=1, since="", incremental=True, latest=False, planned_only=False,
+            )
+            orig_pz, orig_cp = list(sync_garmin_map.PRIVACY_ZONES), list(sync_garmin_map.COMMUTE_PLACES)
+            try:
+                tracks, _, _, _ = sync_garmin_map.build_completed_data(args, base, cat_dir, gpx_dir, base / ".garminconnect", {})
+            finally:
+                sync_garmin_map.PRIVACY_ZONES = orig_pz
+                sync_garmin_map.COMMUTE_PLACES = orig_cp
+            self.assertEqual(len(tracks), 1)
+            self.assertEqual(tracks[0].get("cm"), 1)
+            pub_pts = sync_garmin_map._decode_polyline_pts(tracks[0]["p"])
+            for pt in pub_pts:
+                self.assertGreater(sync_garmin_map.dist_m(pt, (45.8000, 15.9000)), 300.0)
+                self.assertGreater(sync_garmin_map.dist_m(pt, (45.8200, 15.9500)), 300.0)
 
     def test_commute_places_and_manual_cm_override(self) -> None:
         places = [
@@ -1412,6 +1515,10 @@ class ApiIntegrationTests(unittest.TestCase):
             summary: dict[str, object] = {}
             sync_garmin_map.apply_activity_overrides(tracks, [], ov_p, summary)
         self.assertEqual(tracks[0].get("cm"), 0)
+
+    def test_network_guard_blocks_unexpected_urlopen(self) -> None:
+        with self.assertRaises(AssertionError):
+            urllib.request.urlopen("https://archive-api.open-meteo.com/v1/archive")
 
 
 if __name__ == "__main__":

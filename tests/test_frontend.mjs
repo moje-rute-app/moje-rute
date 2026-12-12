@@ -177,10 +177,10 @@ test("encodePolyline i finalizeParsedRoute rade round-trip za IndexedDB uvoz", (
   };
   const decodeFn = extractFn("function decodePolyline(", "function fmtDur(");
   const encFn = extractFn("function encodePolyline(", "function parseGpxText(");
-  const commFn = extractFn("function computeCommuteFlag(", "function sanitizeImportedTrack(");
+  const privFn = extractFn("function getEffectiveBrowserPrivacyZones(", "function sanitizeImportedTrack(");
   const ctx = { Math, Date, Number, Array, Set, String };
   vm.createContext(ctx);
-  vm.runInContext(`${decodeFn}\n${encFn}\n${commFn}`, ctx);
+  vm.runInContext(`${decodeFn}\n${encFn}\n${privFn}`, ctx);
 
   const pts = [[45.8150, 15.9800], [45.8250, 15.9900], [45.8350, 16.0000]];
   const poly = ctx.encodePolyline(pts);
@@ -912,8 +912,11 @@ test("nova klasifikacija biciklizma: normalizeCategory, vault migracija, commute
   vm.createContext(ctx);
   vm.runInContext(script.slice(iNorm, iMergeEnd), ctx);
 
-  assert.deepEqual({ ...ctx.normalizeCategory("bike_commute", "cycling") }, { c: "bike_ride", cm: 1 });
-  assert.deepEqual({ ...ctx.normalizeCategory("bike_commute", "road_biking") }, { c: "bike_road", cm: 1 });
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_commute", "cycling") }, { c: "bike_ride", cm: 0 });
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_commute", "road_biking") }, { c: "bike_road", cm: 0 });
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_commute", "cycling", 1) }, { c: "bike_ride", cm: 0 });
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_commute", "cycling", 1, "manual") }, { c: "bike_ride", cm: 1, cm_src: "manual" });
+  assert.deepEqual({ ...ctx.normalizeCategory("bike_mtb", "cycling") }, { c: "bike_ride", cm: 0 });
   assert.deepEqual({ ...ctx.normalizeCategory("bike_mtb", "road_biking") }, { c: "bike_road", cm: 0 });
   assert.deepEqual({ ...ctx.normalizeCategory("bike_mtb", "gravel_cycling") }, { c: "bike_gravel", cm: 0 });
   assert.deepEqual({ ...ctx.normalizeCategory("bike_mtb", "cyclocross") }, { c: "bike_gravel", cm: 0 });
@@ -925,14 +928,19 @@ test("nova klasifikacija biciklizma: normalizeCategory, vault migracija, commute
     { id: "v1", p: "_p~iF~ps|U_ulLnnqC", n: "Stari commute", c: "bike_commute", ty: "cycling", km: 6, updated_at: "2026-12-01T10:00:00Z" },
     { id: "v2", p: "_p~iF~ps|U_ulLnnqC", n: "Stari road", c: "bike_mtb", ty: "road_biking", km: 55, updated_at: "2026-12-01T10:00:00Z" },
     { id: "v3", p: "_p~iF~ps|U_ulLnnqC", n: "Stari gravel", c: "bike_mtb", ty: "gravel_cycling", km: 40, updated_at: "2026-12-01T10:00:00Z" },
+    { id: "v4", p: "_p~iF~ps|U_ulLnnqC", n: "Migriran d7c357a", c: "bike_ride", ty: "cycling", cm: 1, km: 5, updated_at: "2026-12-01T10:00:00Z" },
+    { id: "v5", p: "_p~iF~ps|U_ulLnnqC", n: "Rucni commute", c: "bike_ride", ty: "cycling", cm: 1, cm_src: "manual", km: 5, updated_at: "2026-12-01T10:00:00Z" },
   ];
   const merged = ctx.mergeRouteVaultState([], legacyRemote, []);
-  assert.equal(merged.activeRoutes.length, 3);
+  assert.equal(merged.activeRoutes.length, 5);
   const byId = Object.fromEntries(merged.activeRoutes.map((r) => [r.id, r]));
   assert.equal(byId.v1.c, "bike_ride");
-  assert.equal(byId.v1.cm, 1);
+  assert.equal(byId.v1.cm, undefined);
   assert.equal(byId.v2.c, "bike_road");
   assert.equal(byId.v3.c, "bike_gravel");
+  assert.equal(byId.v4.cm, undefined);
+  assert.equal(byId.v5.cm, 1);
+  assert.equal(byId.v5.cm_src, "manual");
 
   const places = [
     { name: "Kuća", lat: 45.8, lon: 15.9, radius_m: 300 },
@@ -941,4 +949,13 @@ test("nova klasifikacija biciklizma: normalizeCategory, vault migracija, commute
   assert.equal(ctx.computeCommuteFlag([[45.8005, 15.9005], [45.8205, 15.9505]], [], null), 0);
   assert.equal(ctx.computeCommuteFlag([[45.8005, 15.9005], [45.8205, 15.9505]], places, null), 1);
   assert.equal(ctx.computeCommuteFlag([[45.8005, 15.9005], [45.8205, 15.9505]], places, 0), 0);
+
+  // K1 u pregledniku: commute_places su automatski i privacy zone
+  const effZones = ctx.getEffectiveBrowserPrivacyZones([], places);
+  assert.equal(effZones.length, 2);
+  const trimmed = ctx.trimPointsWithPrivacyZones(
+    [[45.8001, 15.9001], [45.8100, 15.9250], [45.8120, 15.9300], [45.8201, 15.9501]],
+    effZones
+  );
+  assert.deepEqual(trimmed.map(p => [...p]), [[45.8100, 15.9250], [45.8120, 15.9300]]);
 });
