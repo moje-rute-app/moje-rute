@@ -43,6 +43,7 @@ jobs:
           cp www/tracks_data.example.js _pages/demo/tracks_data.js
           mkdocs build --strict -d _pages/docs
           mkdocs build --strict -f mkdocs.en.yml -d _pages/docs/en
+          python3 tools/gen_sitemap.py _pages
           touch _pages/.nojekyll
           python3 - <<'PY'
           import os, pathlib, re
