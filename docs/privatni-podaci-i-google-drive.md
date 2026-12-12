@@ -6,9 +6,9 @@
 
 Kada aplikaciju koristiš u **Demo / GitHub Pages načinu**:
 
-* Sve datoteke učitane putem **+ Učitaj** spremaju se lokalno u preglednik u `IndexedDB` (`MojeRuteDB`).
+* Sve datoteke učitane putem **+ Učitaj** spremaju se lokalno u preglednik u `IndexedDB` (`moje_rute_local_db`).
 * Tvoje rute nikada se ne šalju na tuđi poslužitelj — sve parsiranje (`.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip`, `.json`) odvija se lokalno u JavaScriptu.
-* Kroz izbornik možeš u bilo kojem trenutku napraviti JSON backup (`Izvezi lokalne rute`) ili obrisati lokalne podatke (`Očisti lokalno`).
+* Kroz izbornik možeš u bilo kojem trenutku napraviti JSON backup (**Izvoz JSON**) ili obrisati lokalne podatke (**Očisti lokalno** — briše samo lokalni preglednik, ne dira Google Drive backup).
 
 ### Uvoz arhive iz Garmina, Strave i Komoota (bez dijeljenja lozinki)
 
@@ -22,19 +22,27 @@ Kada aplikaciju koristiš u **Demo / GitHub Pages načinu**:
 
 * Koristi se isključivo scope `https://www.googleapis.com/auth/drive.appdata`.
 * Aplikacija pohranjuje jednu datoteku (`moje_rute_vault_v1.json`) u skrivenu aplikacijsku mapu tvog osobnog Google Drivea i **nema pristup** nijednoj drugoj datoteci na tvom Driveu.
-* Podaci se pri sinkronizaciji sigurno spajaju funkcijom `mergeRouteVaults()` bez duplikata i bez prepisivanja novijih lokalnih ruta.
+* Pri svakoj lokalnoj promjeni ili ručnoj sinkronizaciji najprije se izvršava **pull + merge** (`mergeRouteVaultState()`) s *tombstone* zapisima brisanja (`{id, deleted: true, updated_at}`), a sigurnosna provjera (`canPushRouteVault()`) sprječava prepisivanje postojećeg Drive vaulta praznom ili manjom listom.
+* **Očisti lokalno** uklanja rute samo iz tvog preglednika; za trajno uklanjanje backupa s Drivea koristi poseban gumb **Obriši Drive backup** s vlastitom potvrdom.
+
+### Javni demo vs vlastiti fork (`Google OAuth Client ID`)
+
+* Možeš koristiti javni demo na `https://moje-rute-app.github.io` ako u svom Google Cloud projektu (u *Testing* modu sa svojom adresom kao *Test user*) pod **Authorized JavaScript origins** upišeš `https://moje-rute-app.github.io`, a svoj `Client ID` spremiš lokalno u preglednik (**Postavi Google Client ID**).
+* Ako želiš potpunu kontrolu nad originom, domenom ili objavu za više korisnika, napravi **vlastiti fork** (ili deploy na vlastitu domenu / Cloudflare Pages) i u njega upiši svoj `Client ID`.
 
 ### Kako postaviti vlastiti Google OAuth Client ID
 
 1. U [Google Cloud Console](https://console.cloud.google.com/) otvori novi projekt i omogući **Google Drive API**.
 2. Na ekranu **OAuth consent screen** dodaj scope `.../auth/drive.appdata` i svoju adresu kao *Test user* (dok je aplikacija u *Testing* modu za osobnu upotrebu).
-3. Pod **Credentials → Create Credentials → OAuth client ID** odaberi **Web application** i dodaj domenu na kojoj otvaraš aplikaciju (npr. `https://<korisnik>.github.io`) pod *Authorized JavaScript origins*.
+3. Pod **Credentials → Create Credentials → OAuth client ID** odaberi **Web application** i dodaj origin na kojem otvaraš aplikaciju (`https://moje-rute-app.github.io` ili svoju domenu) pod *Authorized JavaScript origins*.
 4. Kopiraj dobiveni `Client ID` (`...apps.googleusercontent.com`), klikni **Postavi Google Client ID** u aplikaciji i spremi ga lokalno u preglednik.
 
 ## 3. Koje se vanjske usluge pozivaju iz preglednika
 
+* **CDN biblioteke (`unpkg.com`):** Leaflet, MapLibre GL JS i Three.js učitavaju se s `unpkg.com` uz strogi `sha384` Subresource Integrity (SRI) i suženi CSP.
 * **Cloudflare Web Analytics (samo na javnom GitHub Pages portalu):** agregirani broj posjeta stranicama bez kolačića i bez osobnih ili GPS podataka. Self-hosted instalacije ne pozivaju Cloudflare.
-* **Kartografske pločice i javni slojevi:** Google Maps, Esri, OpenTopoMap, CyclOSM, Waymarked Trails i OpenStreetMap javni GPS tragovi primaju isključivo HTTP zahtjeve za pločice vidljivog dijela karte.
+* **Kartografske pločice i javni slojevi:** zadana podloga je **Google Karta**, a dostupni su još Esri, OpenTopoMap, CyclOSM, Waymarked Trails i OpenStreetMap javni GPS tragovi; primaju isključivo HTTP zahtjeve za pločice vidljivog dijela karte.
+* **Geolokacija preglednika (`navigator.geolocation`):** pri otvaranju (ako preglednik dopusti) i pri navigaciji koristi se za centriranje karte i izračun udaljenosti; podaci nikad ne napuštaju tvoj uređaj.
 * **Visinski podaci (3D Kocka / Flyover):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).
 * **Analiza podloge i zanimljivosti (isključivo na klik korisnika):** Overpass API, Nominatim i Wikipedia GeoSearch primaju uzorkovane koordinate odabrane rute tek kad klikneš **Podloga (OSM)** ili **Otkrij mjesta**.
 

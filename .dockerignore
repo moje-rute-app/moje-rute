@@ -1,0 +1,16 @@
+www/tracks_data.js
+www/tracks_data.js.tmp
+config/routes.local.json
+routes_config.json
+.garminconnect/
+.env
+data/
+archive_*/
+planned_gpx/
+courses_gpx/
+extra_gpx/
+deploy/.htpasswd
+.venv/
+.git/
+__pycache__/
+*.pyc

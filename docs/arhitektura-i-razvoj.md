@@ -24,8 +24,9 @@ Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanill
 
 ## Sigurnosne mjere u kodu
 
-* **CSP i SRI:** stroga *Content-Security-Policy* meta oznaka bez `'unsafe-inline'` u `script-src` (JS je izdvojen u `www/app.js`) i `sha384` Subresource Integrity provjera za vanjske CDN biblioteke (`unpkg.com` sužen na točne putanje).
-* **Fail-closed API, Host allowlist & CSRF:** `api_server.py` zahtijeva `MOJE_RUTE_API_TOKEN` (`>= 32` znaka, osim uz `--insecure-no-auth`), odbija nepoznati `Host` (DNS rebinding zaštita), ignorira `X-Forwarded-Host` bez `MOJE_RUTE_TRUST_PROXY=1` te provjerava `Origin` i `Sec-Fetch-Site`.
+* **CSP i SRI:** stroga *Content-Security-Policy* meta oznaka bez `'unsafe-inline'` u `script-src` (JS je izdvojen u `www/app.js`), `unpkg.com` sužen na točne putanje (`leaflet@1.9.4/`, `maplibre-gl@4.7.1/`, `three@0.147.0/`), dozvola za `static.cloudflareinsights.com` (samo na GitHub Pagesu) te `sha384` Subresource Integrity (SRI) za sve vanjske CDN resurse.
+* **Fail-closed API, Host/Origin provjera & CSRF:** `api_server.py` zahtijeva `MOJE_RUTE_API_TOKEN` (`≥ 32` znaka, blokira zadane slabe stringove; `--insecure-no-auth` samo na `127.0.0.1`/`::1`), provjerava `Host` i `Origin` (`host:port`) protiv `MOJE_RUTE_ALLOWED_HOSTS` (DNS rebinding zaštita), ignorira `X-Forwarded-Host` bez `MOJE_RUTE_TRUSTED_PROXY=1` te provjerava `Sec-Fetch-Site`.
+* **Docker izolacija (`.dockerignore`):** kontejner radi kao neprivilegirani `10001:10001`, a `.dockerignore` sprječava ulazak osobnih podataka (`tracks_data.js`, `.garminconnect/`, `.env`, `routes.local.json`, `deploy/.htpasswd`) u image.
 * **XXE i Path Traversal zaštita:** blokiranje XML vanjskih entiteta (`DOCTYPE` / `ENTITY`), sigurno raspakiravanje `.kmz` / `.zip` arhiva s ograničenjem veličine i provjera putanja unutar dopuštenih direktorija.
 * **Sanitizacija podataka:** uvoz u `IndexedDB` i spajanje kroz `mergeRouteVaults()` filtriraju dopuštena polja i ne koriste neprovjereni HTML u popupovima/tooltipovima.
 

@@ -230,6 +230,48 @@ class ParserTests(unittest.TestCase):
         fully_inside = [[(45.8000, 15.9000), (45.8010, 15.9005)]]
         self.assertEqual(sync_garmin_map.apply_privacy_zones_to_segments(fully_inside, zones), [])
 
+    def test_planned_only_works_without_garmin_or_catalog(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            pdir = base / "planned_gpx"
+            pdir.mkdir(parents=True, exist_ok=True)
+            (pdir / "ruta.gpx").write_text(
+                '<?xml version="1.0"?><gpx version="1.1"><trk><name>Test Plan</name><trkseg>'
+                '<trkpt lat="45.80" lon="15.90"><ele>120</ele></trkpt>'
+                '<trkpt lat="45.81" lon="15.91"><ele>180</ele></trkpt>'
+                '</trkseg></trk></gpx>',
+                encoding="utf-8",
+            )
+            with mock.patch.object(sync_garmin_map, "Garmin") as mocked_garmin:
+                rc = sync_garmin_map.main_args(["--base-dir", str(base), "--planned-only"])
+            mocked_garmin.assert_not_called()
+            self.assertEqual(rc, 0)
+            out_js = (base / "www" / "tracks_data.js").read_text(encoding="utf-8")
+            payload = json.loads(out_js[out_js.index("{"):out_js.rindex("}") + 1])
+            self.assertEqual(payload["summary"]["planned_count"], 1)
+            self.assertEqual(payload["planned"][0]["n"], "Test Plan")
+
+    def test_interactive_garmin_login_uses_getpass_and_saves_tokenstore(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            fake_client = mock.MagicMock()
+            with mock.patch.object(sync_garmin_map, "Garmin", return_value=fake_client) as mocked_ctor, \
+                 mock.patch("builtins.input", side_effect=["user@example.com", "123456"]), \
+                 mock.patch("sync_garmin_map.getpass.getpass", return_value="secret-pass"):
+                rc = sync_garmin_map.interactive_garmin_login(base)
+            self.assertEqual(rc, 0)
+            mocked_ctor.assert_called_once()
+            self.assertEqual(mocked_ctor.call_args.kwargs["email"], "user@example.com")
+            self.assertEqual(mocked_ctor.call_args.kwargs["password"], "secret-pass")
+            self.assertTrue(callable(mocked_ctor.call_args.kwargs["prompt_mfa"]))
+            fake_client.login.assert_called_once_with(tokenstore=str(base / ".garminconnect"))
+            self.assertTrue((base / ".garminconnect").is_dir())
+
+    def test_no_hardcoded_personal_cutoff_date(self) -> None:
+        src = Path(__file__).resolve().parent.parent.joinpath("sync_garmin_map.py").read_text(encoding="utf-8")
+        self.assertNotIn("2026-08-01", src)
+        self.assertNotIn("new_since_2026_08_02", src)
+
     def test_parse_gpx_alignment_and_interpolate_eles(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "partial.gpx"
@@ -501,7 +543,11 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertEqual(code_no_tok, 401)
         self.assertFalse(api_server.validate_api_token("")[0])
         self.assertFalse(api_server.validate_api_token("promijeni-ovaj-token")[0])
+        self.assertFalse(api_server.validate_api_token("tajni-token")[0])
+        self.assertFalse(api_server.validate_api_token("jaki-nasumicni-token")[0])
         self.assertFalse(api_server.validate_api_token("prekratak")[0])
+        self.assertFalse(api_server.validate_api_token("", insecure_no_auth=True, bind_host="0.0.0.0")[0])
+        self.assertTrue(api_server.validate_api_token("", insecure_no_auth=True, bind_host="127.0.0.1")[0])
 
         api_server.INSECURE_NO_AUTH = True
         code_dev, _ = self._req("GET", "/api/health", include_auth=False)
@@ -576,7 +622,7 @@ class ApiIntegrationTests(unittest.TestCase):
             )
             self.assertEqual(code_rebind, 403)
 
-            # Spoofani X-Forwarded-Host ignorira se kad MOJE_RUTE_TRUST_PROXY != 1
+            # Spoofani X-Forwarded-Host ignorira se kad MOJE_RUTE_TRUSTED_PROXY != 1
             code_xfh, _ = self._req(
                 "POST",
                 "/api/sync-latest",
@@ -588,6 +634,31 @@ class ApiIntegrationTests(unittest.TestCase):
                 },
             )
             self.assertEqual(code_xfh, 403)
+
+            # Origin s host:port (npr. Docker nginx na 127.0.0.1:8080) prolazi prema MOJE_RUTE_ALLOWED_HOSTS
+            os.environ["MOJE_RUTE_ALLOWED_HOSTS"] = "127.0.0.1:8080,moje-rute.example.com"
+            code_docker_origin, _ = self._req(
+                "POST",
+                "/api/sync-latest",
+                {},
+                headers={
+                    "Host": "127.0.0.1",
+                    "Origin": "http://127.0.0.1:8080",
+                },
+            )
+            self.assertEqual(code_docker_origin, 200)
+
+            # Neobrađena iznimka u endpointu vraća JSON 500 umjesto pucanja veze (502)
+            with mock.patch.object(api_server.ApiHandler, "_handle_sync_latest", side_effect=RuntimeError("boom")):
+                code_500, res_500 = self._req(
+                    "POST",
+                    "/api/sync-latest",
+                    {},
+                    headers={"Host": "127.0.0.1:8080", "Origin": "http://127.0.0.1:8080"},
+                )
+            self.assertEqual(code_500, 500)
+            self.assertFalse(res_500["ok"])
+            os.environ.pop("MOJE_RUTE_ALLOWED_HOSTS", None)
 
             xxe_gpx = '<?xml version="1.0"?><!DOCTYPE foo [<!ENTITY x "1">]><gpx><trk><trkseg><trkpt lat="45.8" lon="16.0"/><trkpt lat="45.81" lon="16.01"/></trkseg></trk></gpx>'
             code_xxe, _ = self._req(
@@ -628,6 +699,27 @@ class ApiIntegrationTests(unittest.TestCase):
 
         code_bad, _ = self._req("GET", "/api/track-telemetry?id=../secret")
         self.assertEqual(code_bad, 404)
+
+    def test_upload_without_garmin_tokenstore_succeeds_locally(self) -> None:
+        gpx = """<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk><name>Lokalna Planirana</name><trkseg>
+    <trkpt lat="45.8000" lon="16.0000"><ele>120</ele></trkpt>
+    <trkpt lat="45.8100" lon="16.0100"><ele>150</ele></trkpt>
+  </trkseg></trk>
+</gpx>"""
+        with mock.patch.object(api_server, "Garmin") as mocked_garmin, \
+             mock.patch.object(api_server, "run_sync_script", return_value={"planned_count": 1}):
+            code, res = self._req(
+                "POST",
+                "/api/upload-planned",
+                {"filename": "plan.gpx", "data_b64": encode_b64(gpx), "sync_garmin": True},
+            )
+        mocked_garmin.assert_not_called()
+        self.assertEqual(code, 200)
+        self.assertTrue(res["ok"])
+        self.assertFalse(res["garmin_synced"])
+        self.assertEqual(res["garmin_error"], "Garmin nije povezan")
 
 
 if __name__ == "__main__":

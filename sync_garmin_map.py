@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import getpass
 import json
 import math
 import os
@@ -77,6 +78,38 @@ def ensure_secure_tokenstore(tokenstore: Path) -> None:
                     os.chmod(child, 0o600)
     except Exception as exc:
         print(f"[upozorenje] Nije moguce stegnuti dozvole za {tokenstore}: {exc}", file=sys.stderr, flush=True)
+
+
+def has_garmin_tokenstore(tokenstore: Path) -> bool:
+    return tokenstore.is_dir() and any(tokenstore.iterdir())
+
+
+def interactive_garmin_login(base: Path) -> int:
+    """Interaktivna jednokratna prijava na Garmin Connect i sigurno spremanje tokena u .garminconnect/."""
+    if Garmin is None:
+        print("[login] GREŠKA: garminconnect biblioteka nije instalirana.", file=sys.stderr, flush=True)
+        return 2
+    tokenstore = base / ".garminconnect"
+    tokenstore.mkdir(parents=True, exist_ok=True)
+    if os.name != "nt":
+        os.chmod(tokenstore, 0o700)
+    email = input("Garmin Connect e-mail: ").strip()
+    password = getpass.getpass("Garmin Connect lozinka: ")
+    if not email or not password:
+        print("[login] GREŠKA: E-mail i lozinka su obavezni.", file=sys.stderr, flush=True)
+        return 2
+    try:
+        client = Garmin(
+            email=email,
+            password=password,
+            prompt_mfa=lambda: input("Garmin MFA kod (ostavi prazno ako nije potreban): ").strip(),
+        )
+        client.login(tokenstore=str(tokenstore))
+    finally:
+        password = ""
+    ensure_secure_tokenstore(tokenstore)
+    print(f"Garmin Connect prijava uspjesna. Tokeni spremljeni u {tokenstore} (0700).")
+    return 0
 
 
 def apply_privacy_zones_to_segments(
@@ -849,20 +882,22 @@ def build_completed_data(
             cached_api = {}
 
     client: Garmin | None = None
+    since_cutoff = (getattr(args, "since", None) or "").strip() or (dt.date.today() - dt.timedelta(days=60)).isoformat()
     if not args.skip_download or not catalog:
-        if Garmin is None:
-            raise RuntimeError("Garmin Connect biblioteka nije instalirana na poslužitelju")
-        client = Garmin()
-        client.login(tokenstore=str(tokenstore))
-        today_plus = (dt.date.today() + dt.timedelta(days=1)).isoformat()
-        start_q = (dt.date.today() - dt.timedelta(days=60)).isoformat() if (args.incremental and cached_api) else "2026-08-01"
-        if not catalog:
-            start_q = "2010-01-01"
-        api_acts = fetch_api_catalog(client, start_q, today_plus)
-        cached_api.update(api_acts)
-        catalog.update(api_acts)
-        archive_catalog_dir.mkdir(parents=True, exist_ok=True)
-        api_cache_file.write_text(json.dumps(cached_api, ensure_ascii=False), encoding="utf-8")
+        if not has_garmin_tokenstore(tokenstore):
+            print("Garmin nije povezan (.garminconnect nije konfiguriran) — preskačem preuzimanje s Garmina.", flush=True)
+        else:
+            if Garmin is None:
+                raise RuntimeError("Garmin Connect biblioteka nije instalirana na poslužitelju")
+            client = Garmin()
+            client.login(tokenstore=str(tokenstore))
+            today_plus = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+            start_q = since_cutoff if cached_api else "2010-01-01"
+            api_acts = fetch_api_catalog(client, start_q, today_plus)
+            cached_api.update(api_acts)
+            catalog.update(api_acts)
+            archive_catalog_dir.mkdir(parents=True, exist_ok=True)
+            api_cache_file.write_text(json.dumps(cached_api, ensure_ascii=False), encoding="utf-8")
 
     # Pronađi što treba skinuti
     to_download: list[str] = []
@@ -1118,7 +1153,8 @@ def build_completed_data(
             tracks.append(act)
 
     tracks.sort(key=lambda t: (t["d"], t["t"]), reverse=True)
-    new_since_aug = sum(1 for t in tracks if t["d"] > "2026-08-01")
+    recent_cutoff = (getattr(args, "since", None) or "").strip() or (dt.date.today() - dt.timedelta(days=60)).isoformat()
+    recent_cnt = sum(1 for t in tracks if t["d"] >= recent_cutoff)
     summary = {
         "total": len(tracks),
         "planned_count": 0,
@@ -1126,7 +1162,7 @@ def build_completed_data(
         "bike_mtb": sum(1 for t in tracks if t["c"] == "bike_mtb"),
         "hike": sum(1 for t in tracks if t["c"] == "hike"),
         "walk": sum(1 for t in tracks if t["c"] == "walk"),
-        "new_since_2026_08_02": new_since_aug,
+        "recent_count": recent_cnt,
         "merged_groups": merged_done,
         "multi_segment_tracks": sum(1 for t in tracks if isinstance(t["p"], list)),
         "min_date": tracks[-1]["d"] if tracks else None,
@@ -2071,7 +2107,8 @@ def sync_latest_activities(
     summary["bike_mtb"] = sum(1 for t in tracks if t.get("c") == "bike_mtb")
     summary["hike"] = sum(1 for t in tracks if t.get("c") == "hike")
     summary["walk"] = sum(1 for t in tracks if t.get("c") == "walk")
-    summary["new_since_2026_08_02"] = sum(1 for t in tracks if t.get("d", "") > "2026-08-01")
+    recent_cutoff = (dt.date.today() - dt.timedelta(days=60)).isoformat()
+    summary["recent_count"] = sum(1 for t in tracks if t.get("d", "") >= recent_cutoff)
     summary["multi_segment_tracks"] = sum(1 for t in tracks if isinstance(t.get("p"), list))
     summary["min_date"] = tracks[-1]["d"] if tracks else None
     summary["max_date"] = tracks[0]["d"] if tracks else None
@@ -2105,24 +2142,37 @@ def sync_latest_activities(
     return summary
 
 
-def main() -> int:
+def build_arg_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Sinkronizacija svih Garmin GPX aktivnosti za web kartu.")
     parser.add_argument("--base-dir", type=Path, default=Path("/opt/garmin-map"))
+    parser.add_argument("--login", action="store_true", help="Interaktivna prijava na Garmin Connect i spremanje tokena u .garminconnect/")
     parser.add_argument("--incremental", action="store_true", help="Dohvati samo zadnjih 60 dana preko API-ja")
     parser.add_argument("--latest", action="store_true", help="Brzo dohvati najnovije aktivnosti (zadnjih 14 dana) bez ponovnog parsiranja cijele arhive")
     parser.add_argument("--skip-download", action="store_true", help="Samo regeneriraj tracks_data.js iz keša")
     parser.add_argument("--planned-only", action="store_true", help="Brzo osvježi samo planirane rute bez ponovnog parsiranja odrađenih")
+    parser.add_argument("--since", default=os.environ.get("MOJE_RUTE_SINCE", "").strip() or None, help="Početni YYYY-MM-DD datum za inkrementalni dohvat (zadano zadnjih 60 dana)")
     parser.add_argument("--no-osrm", action="store_true", help="Isključi slanje GPS prekida javnom/vanjskom OSRM poslužitelju")
     parser.add_argument("--no-weather", action="store_true", help="Isključi dohvat povijesnog vremena s Open-Meteo API-ja")
     parser.add_argument("--workers", type=int, default=4)
-    args = parser.parse_args()
+    return parser
+
+
+def main_args(argv: list[str] | None = None) -> int:
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
     if args.no_osrm:
         os.environ["MOJE_RUTE_DISABLE_OSRM"] = "1"
     if args.no_weather:
         os.environ["MOJE_RUTE_DISABLE_WEATHER"] = "1"
+    if args.login:
+        return interactive_garmin_login(args.base_dir)
 
     with _process_sync_lock(args.base_dir):
         return _run_main(args)
+
+
+def main() -> int:
+    return main_args(None)
 
 
 def _run_main(args: argparse.Namespace) -> int:
@@ -2167,6 +2217,23 @@ def _run_main(args: argparse.Namespace) -> int:
         tracks = existing_payload.get("tracks", [])
         payload_gear = existing_payload.get("gear", [])
         summary = dict(existing_payload.get("summary", {}))
+    elif args.planned_only:
+        tracks = []
+        payload_gear = []
+        summary = {
+            "total": 0,
+            "planned_count": 0,
+            "bike_commute": 0,
+            "bike_mtb": 0,
+            "hike": 0,
+            "walk": 0,
+            "recent_count": 0,
+            "merged_groups": 0,
+            "multi_segment_tracks": 0,
+            "min_date": None,
+            "max_date": None,
+            "total_km": 0.0,
+        }
     else:
         tracks, payload_gear, summary, client = build_completed_data(
             args, base, archive_catalog_dir, gpx_dir, tokenstore, custom_descs
