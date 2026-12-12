@@ -1,4 +1,4 @@
-const CACHE_NAME = "moje-rute-v61";
+const CACHE_NAME = "moje-rute-v62";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
 const MAX_TILE_CACHE_ENTRIES = 1200;
@@ -160,7 +160,7 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req).then((r) => r || caches.match("./index.html")))
+        .catch(() => caches.match(req).then((r) => r || caches.match("/index.html")))
     );
     return;
   }
