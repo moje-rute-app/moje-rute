@@ -623,3 +623,231 @@ test("formatSyncDoneToast prikazuje ukupan broj ruta i broj planiranih", () => {
 
 
 
+
+// ---------------------------------------------------------------------------
+// Google prijava za cloud korisnike (www/cloud-account.js)
+// ---------------------------------------------------------------------------
+
+function loadCloudAccount(extra = {}) {
+  const code = fs.readFileSync(path.join(ROOT, "www", "cloud-account.js"), "utf8");
+  const ctx = { window: {}, JSON, Date, Math, String, Number, Array, Object, Promise, Error, RegExp, setTimeout, clearTimeout, ...extra };
+  vm.createContext(ctx);
+  vm.runInContext(code, ctx, { filename: "cloud-account.js" });
+  assert.ok(ctx.window.MojeRuteCloud, "cloud-account.js mora izložiti window.MojeRuteCloud");
+  return ctx.window.MojeRuteCloud;
+}
+
+const VALID_CID = "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com";
+
+test("cloud config: ugrađeni Client ID se prihvaća samo u ispravnom formatu", () => {
+  const C = loadCloudAccount();
+  assert.equal(C.getEmbeddedClientId({ googleClientId: VALID_CID }), VALID_CID);
+  assert.equal(C.getEmbeddedClientId({ googleClientId: `  ${VALID_CID} ` }), VALID_CID);
+  assert.equal(C.getEmbeddedClientId(undefined), "");
+  assert.equal(C.getEmbeddedClientId({}), "");
+  assert.equal(C.getEmbeddedClientId({ googleClientId: "REPLACE_ME" }), "");
+  assert.equal(C.getEmbeddedClientId({ googleClientId: "x.apps.googleusercontent.com\"><script>" }), "");
+  assert.equal(C.getEmbeddedClientId({ googleClientId: "evil.example.com" }), "");
+});
+
+test("vezanje uz račun: tuđe lokalne rute se nikad ne spajaju bez potvrde", () => {
+  const C = loadCloudAccount();
+  const d = (o) => C.decideAccountBinding(o);
+  // isti vlasnik -> normalna sinkronizacija
+  assert.equal(d({ storedOwner: "A", currentOwner: "A", localCount: 5 }), "proceed");
+  // nema lokalnih ruta -> slobodno vezati na novi račun
+  assert.equal(d({ storedOwner: "A", currentOwner: "B", localCount: 0 }), "proceed");
+  assert.equal(d({ storedOwner: "", currentOwner: "B", localCount: 0 }), "proceed");
+  // lokalne rute drugog računa -> dijalog, nema spajanja
+  assert.equal(d({ storedOwner: "A", currentOwner: "B", localCount: 3 }), "foreign");
+  // rute nastale bez prijave -> samo uz izričit pristanak
+  assert.equal(d({ storedOwner: "", currentOwner: "B", localCount: 2 }), "claim");
+  // bez identiteta računa nema odluke
+  assert.equal(d({ storedOwner: "A", currentOwner: "", localCount: 2 }), "error");
+});
+
+test("vlasnik ruta: sprema se samo neprozirni permissionId, bez imena i e-maila", () => {
+  const store = new Map();
+  const ls = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+  const C = loadCloudAccount();
+  const owner = C.createOwnerStore(ls);
+  assert.equal(owner.get(), "");
+  owner.set("09876543210987654321");
+  assert.equal(owner.get(), "09876543210987654321");
+  assert.ok(![...store.values()].some((v) => /@|Ana|ya29/.test(v)), "u storageu ne smije biti ime, e-mail ni token");
+  owner.set("<script>"); // neispravan ID se ignorira
+  assert.equal(owner.get(), "09876543210987654321");
+  owner.clear();
+  assert.equal(owner.get(), "");
+});
+
+test("Drive about: identitet računa se čita iz /drive/v3/about uz drive.appdata scope", async () => {
+  const C = loadCloudAccount();
+  const calls = [];
+  const fetchOk = async (url, opts) => {
+    calls.push({ url, opts });
+    return { ok: true, status: 200, json: async () => ({ user: { permissionId: "1122334455", displayName: "Ana Anić", emailAddress: "ana@example.com" } }) };
+  };
+  const who = await C.fetchDriveAccount("ya29.tok", fetchOk);
+  assert.equal(who.permissionId, "1122334455");
+  assert.equal(who.displayName, "Ana Anić");
+  assert.equal(who.emailAddress, undefined, "e-mail ne tražimo ni ne vraćamo");
+  assert.match(calls[0].url, /^https:\/\/www\.googleapis\.com\/drive\/v3\/about\?fields=user\(permissionId,displayName\)$/);
+  assert.equal(calls[0].opts.headers.Authorization, "Bearer ya29.tok");
+
+  const fetchBad = async () => ({ ok: true, status: 200, json: async () => ({ user: { permissionId: "../x" } }) });
+  await assert.rejects(() => C.fetchDriveAccount("t", fetchBad));
+  const fetch401 = async () => ({ ok: false, status: 401, json: async () => ({}) });
+  await assert.rejects(() => C.fetchDriveAccount("t", fetch401), (e) => e.status === 401);
+});
+
+test("Drive vault je nepovjerljiv ulaz: veličina, shema i broj zapisa su ograničeni", () => {
+  const C = loadCloudAccount();
+  assert.deepEqual(C.parseVaultPayload('{"version":2,"tracks":[{"id":"a"}]}').length, 1);
+  assert.throws(() => C.parseVaultPayload("x".repeat(C.MAX_VAULT_BYTES + 1)), /prevelik/);
+  assert.throws(() => C.parseVaultPayload("not json"), /JSON/);
+  assert.throws(() => C.parseVaultPayload('{"tracks":"nope"}'), /shem/);
+  assert.throws(() => C.parseVaultPayload("[]"), /shem/);
+  const many = JSON.stringify({ tracks: Array.from({ length: C.MAX_VAULT_ITEMS + 10 }, (_, i) => ({ id: "r" + i })) });
+  assert.equal(C.parseVaultPayload(many).length, C.MAX_VAULT_ITEMS);
+  assert.equal(C.parseVaultPayload('{"tracks":[1,null,"x",{"id":"ok"}]}').length, 1, "zapisi koji nisu objekti se odbacuju");
+});
+
+function makeFakeGis() {
+  const log = { requests: [], revoked: [], clients: 0 };
+  let nextResp = null;
+  const gis = {
+    accounts: {
+      oauth2: {
+        initTokenClient(cfg) {
+          log.clients++;
+          const client = {
+            callback: cfg.callback,
+            error_callback: cfg.error_callback,
+            requestAccessToken(o) {
+              log.requests.push({ prompt: o && o.prompt, scope: cfg.scope, client_id: cfg.client_id });
+              const r = typeof nextResp === "function" ? nextResp(o) : nextResp;
+              queueMicrotask(() => {
+                if (r && r.type === "popup_closed") client.error_callback && client.error_callback(r);
+                else client.callback(r);
+              });
+            }
+          };
+          return client;
+        },
+        revoke(tok, done) { log.revoked.push(tok); if (done) done({ successful: true }); }
+      }
+    }
+  };
+  return { gis, log, respond(r) { nextResp = r; } };
+}
+
+test("token sesija: token je samo u memoriji, tiho obnavljanje i bez petlje popupa", async () => {
+  const lsWrites = [];
+  const fakeLs = { setItem: (k, v) => lsWrites.push([k, v]), getItem: () => null, removeItem() {} };
+  const C = loadCloudAccount({ localStorage: fakeLs, sessionStorage: fakeLs, queueMicrotask });
+  const { gis, log, respond } = makeFakeGis();
+  let now = 1_000_000;
+  const s = C.createTokenSession({ gis, clientId: VALID_CID, now: () => now });
+
+  respond({ access_token: "ya29.first", expires_in: 3600 });
+  assert.equal(await s.ensureToken({ interactive: true }), "ya29.first");
+  assert.equal(log.requests[0].scope, "https://www.googleapis.com/auth/drive.appdata", "samo drive.appdata scope");
+  assert.equal(log.requests[0].prompt, "", "prvi interaktivni zahtjev ne forsira consent ekran");
+  assert.equal(log.clients, 1);
+
+  // dok vrijedi, nema novog zahtjeva
+  assert.equal(await s.ensureToken({ interactive: false }), "ya29.first");
+  assert.equal(log.requests.length, 1);
+
+  // istekao -> tihi zahtjev s prompt ""
+  now += 3600 * 1000;
+  respond({ access_token: "ya29.second", expires_in: 3600 });
+  assert.equal(await s.ensureToken({ interactive: false }), "ya29.second");
+  assert.equal(log.requests[1].prompt, "");
+
+  // tiha obnova ne uspije -> stanje needsReauth, drugi tihi poziv ne otvara popup
+  now += 3600 * 1000;
+  respond({ error: "interaction_required" });
+  await assert.rejects(() => s.ensureToken({ interactive: false }), (e) => e.code === "reauth_required");
+  assert.equal(s.needsReauth(), true);
+  const before = log.requests.length;
+  await assert.rejects(() => s.ensureToken({ interactive: false }), (e) => e.code === "reauth_required");
+  assert.equal(log.requests.length, before, "bez ponovljenih popupa nakon neuspjele tihe obnove");
+
+  // korisnik zatvori popup
+  respond({ type: "popup_closed" });
+  await assert.rejects(() => s.ensureToken({ interactive: true }), (e) => e.code === "popup_closed");
+
+  // token nikad nije završio u web storageu
+  assert.equal(lsWrites.length, 0);
+});
+
+test("odjava zove revoke, briše token iz memorije i ne ostavlja trag", async () => {
+  const C = loadCloudAccount({ queueMicrotask });
+  const { gis, log, respond } = makeFakeGis();
+  const s = C.createTokenSession({ gis, clientId: VALID_CID, now: () => 0 });
+  respond({ access_token: "ya29.live", expires_in: 3600 });
+  await s.ensureToken({ interactive: true });
+  assert.equal(s.hasToken(), true);
+  await s.revoke();
+  assert.deepEqual(log.revoked, ["ya29.live"]);
+  assert.equal(s.hasToken(), false);
+  assert.equal(s.peekToken(), null);
+  await s.revoke(); // dvostruka odjava je bezopasna
+  assert.equal(log.revoked.length, 1);
+});
+
+test("app.js koristi MojeRuteCloud: vezanje računa, revoke i brisanje svih Drive podataka", () => {
+  const { html, script } = extractInlineAppScript();
+  const i0 = script.indexOf("const GoogleDriveSync = (() => {");
+  const i1 = script.indexOf("async function syncCloudIfSignedIn(", i0);
+  assert.ok(i0 !== -1 && i1 !== -1);
+  const gd = script.slice(i0, i1);
+  assert.ok(gd.includes("const Cloud = window.MojeRuteCloud;"));
+  assert.ok(gd.includes("Cloud.decideAccountBinding("), "sync mora provjeriti vlasnika prije spajanja");
+  assert.ok(gd.includes("Cloud.fetchDriveAccount("), "sync mora dohvatiti identitet računa");
+  assert.ok(gd.includes("Cloud.parseVaultPayload("), "Drive vault mora proći validaciju");
+  assert.ok(gd.includes("Cloud.createTokenSession("), "token samo kroz memorijsku sesiju");
+  assert.ok(!/\blet token\b/.test(gd), "app.js ne drži vlastitu kopiju tokena");
+  assert.ok(gd.includes("deleteAllDriveData"), "mora postojati brisanje svih podataka s Drivea");
+  assert.ok(!/localStorage\.setItem\([^)]*token/i.test(gd), "token se ne smije spremati u localStorage");
+  assert.ok(!/sessionStorage\.setItem\([^)]*token/i.test(gd.replace(/moje_rute_api_token/g, "")), "Google token se ne smije spremati u sessionStorage");
+  // pull ne smije zvati mergeRouteVaultState prije provjere vlasnika
+  const pIdx = gd.indexOf("async function pullAndMerge(");
+  const pBody = gd.slice(pIdx, gd.indexOf("\n      }\n", pIdx));
+  assert.ok(pBody.indexOf("ensureBoundAccount") !== -1 && pBody.indexOf("ensureBoundAccount") < pBody.indexOf("mergeRouteVaultState"), "provjera vlasnika mora biti prije spajanja");
+
+  // index.html učitava cloud-config.js i cloud-account.js prije app.js
+  const iCfg = html.indexOf('<script src="cloud-config.js"></script>');
+  const iAcc = html.indexOf('<script src="cloud-account.js"></script>');
+  const iApp = html.search(/<script src="app\.js(\?v=[a-f0-9]+)?"><\/script>/);
+  assert.ok(iCfg !== -1 && iAcc !== -1 && iCfg < iAcc && iAcc < iApp);
+  assert.ok(html.includes('id="cloudOnboarding"'), "nedostaje onboarding za prvo pokretanje");
+  assert.ok(!/id="cloudOnboarding"[\s\S]{0,4000}(OAuth|Client ID|appDataFolder)/.test(html.slice(html.indexOf('id="cloudOnboarding"'), html.indexOf('id="cloudOnboarding"') + 4000)), "onboarding bez žargona");
+  assert.ok(fs.existsSync(path.join(ROOT, "www", "cloud-config.example.js")), "u repou mora biti cloud-config.example.js");
+  assert.ok(!fs.existsSync(path.join(ROOT, "www", "cloud-config.js")), "stvarni cloud-config.js se ne commita");
+});
+
+test("CSP aplikacije: Google izvori su uski, bez unsafe-inline skripti i bez Cloudflarea", () => {
+  const { html } = extractInlineAppScript();
+  const csp = html.match(/http-equiv="Content-Security-Policy"\s+content="([^"]+)"/)[1];
+  const dir = (name) => (csp.split(";").map((s) => s.trim()).find((s) => s.startsWith(name + " ")) || "");
+  assert.ok(dir("script-src").includes("https://accounts.google.com/gsi/client"));
+  assert.ok(!dir("script-src").includes("'unsafe-inline'"));
+  assert.ok(!dir("script-src").includes("'unsafe-eval'"));
+  assert.ok(dir("frame-src").includes("https://accounts.google.com"), "GIS popup/iframe treba frame-src");
+  assert.ok(!/https:\/\/\*\.google\.com/.test(dir("connect-src")), "connect-src bez wildcarda *.google.com");
+  assert.ok(dir("connect-src").includes("https://www.googleapis.com"));
+  assert.ok(!csp.includes("cloudflareinsights"));
+  assert.ok(!html.includes("cloudflareinsights"));
+});
+
+test("pages.yml: cloud-config.js se generira iz repo varijable, bez secreta i bez beacona u aplikaciji", () => {
+  const wf = fs.readFileSync(path.join(ROOT, ".github", "workflows", "pages.yml"), "utf8");
+  assert.ok(wf.includes("vars.GOOGLE_CLIENT_ID"), "Client ID dolazi iz repo varijable");
+  assert.ok(!/secrets\.GOOGLE_CLIENT_SECRET|client_secret/i.test(wf), "client secret ne postoji");
+  assert.ok(wf.includes("cloud-config.js"));
+  assert.ok(/GOOGLE_CLIENT_ID[^\n]*\n[\s\S]*apps\\\.googleusercontent\\\.com/.test(wf), "format Client ID-a se validira u buildu");
+  assert.ok(wf.includes("_pages/demo/cloud-config.js"), "cloud-config.js ide samo uz aplikaciju");
+});

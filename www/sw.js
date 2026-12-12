@@ -1,9 +1,9 @@
-const CACHE_NAME = "moje-rute-v68-3c637e6f";
+const CACHE_NAME = "moje-rute-v68-413b3b11";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
 const MAX_TILE_CACHE_ENTRIES = 1200;
 const MAX_APP_CACHE_ENTRIES = 80;
-const STATIC_ASSETS = ["./", "./index.html", "./app.js", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const STATIC_ASSETS = ["./", "./index.html", "./app.js", "./cloud-account.js", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 const CDN_HOSTS = ["unpkg.com"];
 const TILE_HOSTS = [
   "mt0.google.com", "mt1.google.com", "mt2.google.com", "mt3.google.com",
@@ -152,7 +152,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith("/app.js")) {
+  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith("/app.js") || url.pathname.endsWith("/cloud-config.js") || url.pathname.endsWith("/cloud-account.js")) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         fetch(new Request(req, { cache: "no-cache" }))

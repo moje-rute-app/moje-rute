@@ -62,6 +62,23 @@ jobs:
               print("CF_WEB_ANALYTICS_TOKEN not set; skipping analytics beacon.")
           PY
 
+      - name: Ugradi Google Client ID za cloud prijavu (samo aplikacija)
+        env:
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib, re
+          cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+          out = pathlib.Path("_pages/demo/cloud-config.js")
+          if not cid:
+              print("GOOGLE_CLIENT_ID nije postavljen; aplikacija radi bez ugrađene Google prijave.")
+              raise SystemExit(0)
+          # Client ID nije tajna; client secret se NE koristi (GIS token flow u pregledniku).
+          assert re.fullmatch(r"[0-9]{6,30}-[a-z0-9]{10,64}\.apps\.googleusercontent\.com", cid), "Neispravan GOOGLE_CLIENT_ID format"
+          out.write_text("window.MOJE_RUTE_CLOUD_CONFIG = " + json.dumps({"googleClientId": cid}) + ";\n", encoding="utf-8")
+          print(f"Upisan {out}")
+          PY
+
       - name: Provjeri da /demo/ ne sadrži Cloudflare beacon
         run: |
           if grep -ri "cloudflareinsights" _pages/demo/; then
