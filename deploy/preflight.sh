@@ -39,11 +39,12 @@ if [ ! -f "$ENV_FILE" ]; then
   fail "Datoteka .env ne postoji (nedostaje MOJE_RUTE_API_TOKEN)." "$FIX_ENV_CMD"
 else
   ENV_PERM="$(_stat_perm "$ENV_FILE")"
-  if [ -n "$ENV_PERM" ] && [ "$ENV_PERM" != "600" ] && [ "$OS" != "Windows_NT" ]; then
+  if [ -n "$ENV_PERM" ] && [ "$ENV_PERM" != "600" ] && [ "${OS:-}" != "Windows_NT" ]; then
     fail ".env ima dozvole $ENV_PERM umjesto 600." "chmod 600 .env"
   fi
   TOKEN_LINE="$(grep -E '^[[:space:]]*MOJE_RUTE_API_TOKEN=' "$ENV_FILE" | tail -n 1 || true)"
   TOKEN_VAL="${TOKEN_LINE#*=}"
+  TOKEN_VAL="${TOKEN_VAL%$'\r'}"
   TOKEN_VAL="${TOKEN_VAL%\"}"
   TOKEN_VAL="${TOKEN_VAL#\"}"
   TOKEN_VAL="${TOKEN_VAL%\'}"
@@ -68,7 +69,7 @@ if [ ! -d "$DATA_DIR" ]; then
   fail "Mapa data/ ne postoji." "$FIX_DATA_CMD"
 else
   DATA_UID="$(_stat_uid "$DATA_DIR")"
-  if [ -n "$DATA_UID" ] && [ "$OS" != "Windows_NT" ] && [ "$DATA_UID" != "10001" ]; then
+  if [ -n "$DATA_UID" ] && [ "${OS:-}" != "Windows_NT" ] && [ "$DATA_UID" != "10001" ]; then
     fail "Mapa data/ ima uid=$DATA_UID umjesto 10001." "$FIX_DATA_CMD"
   fi
 fi
@@ -78,11 +79,10 @@ if [ ! -d "$WWW_DIR" ]; then
 else
   WWW_UID="$(_stat_uid "$WWW_DIR")"
   WWW_GID="$(_stat_gid "$WWW_DIR")"
-  WWW_PERM="$(_stat_perm "$WWW_DIR")"
-  if [ "$OS" != "Windows_NT" ]; then
+  if [ "${OS:-}" != "Windows_NT" ]; then
     if [ "$WWW_UID" != "10001" ] || [ "$WWW_GID" != "101" ]; then
       fail "Mapa data/www ima vlasništvo ${WWW_UID:-?}:${WWW_GID:-?} umjesto 10001:101." "$FIX_DATA_CMD"
-    elif [ ! -g "$WWW_DIR" ] && [ "${#WWW_PERM}" -lt 4 ]; then
+    elif [ ! -g "$WWW_DIR" ]; then
       fail "Mapa data/www nema setgid bit (2750)." "$FIX_DATA_CMD"
     fi
   fi

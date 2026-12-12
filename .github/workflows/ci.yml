@@ -23,9 +23,26 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Provjera deploy/preflight.sh (sadrzaj, exec bit, sintaksa)
+      - name: Provjera deploy/preflight.sh (sadrzaj, exec bit, sintaksa, shellcheck i Linux E2E)
         run: |
           test -s deploy/preflight.sh && test -x deploy/preflight.sh && bash -n deploy/preflight.sh
+          shellcheck deploy/preflight.sh
+          tmp_bad="$(mktemp -d)"
+          if MOJE_RUTE_PREFLIGHT_DIR="$tmp_bad" ./deploy/preflight.sh; then
+            echo "GREŠKA: preflight je prošao nad praznom mapom!" >&2
+            exit 1
+          fi
+          tmp_ok="$(mktemp -d)"
+          mkdir -p "$tmp_ok/deploy" "$tmp_ok/data/www"
+          printf 'korisnik:$2y$05$examplehashvalueexamplehashvalue0\n' > "$tmp_ok/deploy/.htpasswd"
+          printf 'MOJE_RUTE_API_TOKEN=%s\n' "$(python3 -c 'print("a"*64)')" > "$tmp_ok/.env"
+          chmod 600 "$tmp_ok/.env"
+          sudo chown -R 10001:10001 "$tmp_ok/data"
+          sudo chown 10001:101 "$tmp_ok/data/www"
+          sudo chmod 751 "$tmp_ok/data"
+          sudo chmod 2750 "$tmp_ok/data/www"
+          MOJE_RUTE_PREFLIGHT_DIR="$tmp_ok" ./deploy/preflight.sh
+          sudo rm -rf "$tmp_bad" "$tmp_ok"
 
       - name: Python sintaksa i unit/integracijski testovi
         run: |
