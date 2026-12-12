@@ -9,7 +9,7 @@ const ROOT = path.resolve(import.meta.dirname, "..");
 function extractInlineAppScript() {
   const html = fs.readFileSync(path.join(ROOT, "www", "index.html"), "utf8");
   const appPath = path.join(ROOT, "www", "app.js");
-  if (html.includes('<script src="app.js"></script>') && fs.existsSync(appPath)) {
+  if (/<script src="app\.js(?:\?v=[a-f0-9]+)?"><\/script>/.test(html) && fs.existsSync(appPath)) {
     return { html, script: fs.readFileSync(appPath, "utf8") };
   }
   const scripts = [...html.matchAll(/<script(?:\s+src="([^"]*)")?[^>]*>([\s\S]*?)<\/script>/g)];
@@ -525,6 +525,99 @@ test("setUploadFiles ne popunjava uploadNameInput imenom datoteke kako bi backen
   assert.ok(i0 !== -1 && i1 !== -1, "Nedostaje setUploadFiles");
   assert.ok(!script.slice(i0, i1).includes('uploadNameInput").value ='), "setUploadFiles ne smije prepisivati uploadNameInput.value imenom datoteke");
 });
+
+test("pollSyncStatusUntilDone podnosi 503 HTML, radi backoff i zavrsava s done", async () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("async function pollSyncStatusUntilDone(");
+  const i1 = script.indexOf('document.getElementById("syncGarminBtn").onclick', i0);
+  assert.ok(i0 !== -1 && i1 !== -1, "Nedostaje pollSyncStatusUntilDone");
+
+  const waits = [];
+  const progressCalls = [];
+  const ctx = { Math, Date, Promise, Error, Number, Set };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+
+  let step = 0;
+  const fakeFetch = async () => {
+    step += 1;
+    if (step <= 2) {
+      return {
+        ok: false,
+        status: 503,
+        async json() { throw new SyntaxError("Unexpected token '<'"); },
+      };
+    }
+    if (step === 3) {
+      return {
+        ok: true,
+        status: 200,
+        async json() { return { ok: true, status: "running", progress: { done: 5, total: 10, stage: "Obrada ruta" } }; },
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      async json() { return { ok: true, status: "done", summary: { total: 1348, planned_count: 13 } }; },
+    };
+  };
+  const fakeWait = async (ms) => { waits.push(ms); };
+
+  const out = await ctx.pollSyncStatusUntilDone(fakeFetch, fakeWait, (p) => progressCalls.push(p), 60000);
+  assert.deepEqual(out, { total: 1348, planned_count: 13 });
+  assert.equal(progressCalls.length, 1);
+  assert.ok(waits.length >= 3 && waits[0] >= 3000 && waits[waits.length - 1] <= 10000);
+});
+
+test("Service worker: app.js i index.html su network-first, CACHE_NAME sadrzi sha256 app.js i javlja novu verziju", async () => {
+  const crypto = await import("node:crypto");
+  const { html, script } = extractInlineAppScript();
+  const swCode = fs.readFileSync(path.join(ROOT, "www", "sw.js"), "utf8");
+  const appHash = crypto.createHash("sha256").update(script, "utf8").digest("hex").slice(0, 8);
+
+  const cacheMatch = swCode.match(/const CACHE_NAME = "([^"]+)"/);
+  assert.ok(cacheMatch && cacheMatch[1].includes(appHash), `CACHE_NAME u sw.js (${cacheMatch && cacheMatch[1]}) mora sadrzavati hash app.js (${appHash})`);
+  assert.ok(html.includes(`app.js?v=${appHash}`), `index.html mora verzionirati app.js?v=${appHash}`);
+  assert.ok(swCode.includes('url.pathname.endsWith("/app.js")'), "sw.js mora posebno rukovati /app.js kao network-first");
+  assert.ok(swCode.includes("SW_UPDATED"), "sw.js mora slati SW_UPDATED pri aktivaciji novog SW-a");
+  assert.ok(script.includes("Dostupna je nova verzija, osvježi"), "app.js mora prikazati toast za novu verziju");
+});
+
+test("isGenericRouteName i uploadNameInput placeholder postuju GPX pravila naziva", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("function isGenericRouteName(");
+  const i1 = script.indexOf("function parseGpxText(", i0);
+  assert.ok(i0 !== -1 && i1 !== -1, "Nedostaje isGenericRouteName helper");
+  const ctx = { String };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+
+  assert.equal(ctx.isGenericRouteName("Created with gpxfix.eu", "gpxfix.eu"), true);
+  assert.equal(ctx.isGenericRouteName("Exported from Strava", ""), true);
+  assert.equal(ctx.isGenericRouteName("GPX Track", ""), true);
+  assert.equal(ctx.isGenericRouteName("MojAlat", "MojAlat"), true);
+  assert.equal(ctx.isGenericRouteName("Ucka MTB krug", "gpxfix.eu"), false);
+
+  const s0 = script.indexOf("function setUploadFiles(");
+  const s1 = script.indexOf('document.getElementById("openUploadBtn").onclick', s0);
+  assert.ok(script.slice(s0, s1).includes(".placeholder ="), "setUploadFiles treba postaviti placeholder predloženog naziva");
+});
+
+test("formatSyncDoneToast prikazuje ukupan broj ruta i broj planiranih", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("function formatSyncDoneToast(");
+  const i1 = script.indexOf("async function pollSyncStatusUntilDone(", i0);
+  assert.ok(i0 !== -1 && i1 !== -1, "Nedostaje formatSyncDoneToast");
+  const ctx = { Number };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+  const msg = ctx.formatSyncDoneToast({ total: 1348, planned_count: 13 });
+  assert.ok(msg.includes("Sinkronizirano:") && msg.includes("13") && (msg.includes("1.348") || msg.includes("1348")));
+});
+
+
+
+
 
 
 

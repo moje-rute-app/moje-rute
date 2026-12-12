@@ -1,4 +1,4 @@
-const CACHE_NAME = "moje-rute-v66";
+const CACHE_NAME = "moje-rute-v68-3c637e6f";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
 const MAX_TILE_CACHE_ENTRIES = 1200;
@@ -60,9 +60,11 @@ self.addEventListener("activate", (event) => {
       ),
       caches.open(TILE_CACHE).then((cache) => pruneCache(cache, MAX_TILE_CACHE_ENTRIES)),
       caches.open(CACHE_NAME).then((cache) => pruneCache(cache, MAX_APP_CACHE_ENTRIES))
-    ])
+    ]).then(() => self.clients.claim()).then(async () => {
+      const cls = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const c of cls) c.postMessage({ type: "SW_UPDATED", cache: CACHE_NAME });
+    })
   );
-  self.clients.claim();
 });
 
 self.addEventListener("message", (event) => {
@@ -150,17 +152,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith(".html")) {
+  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith("/app.js")) {
     event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((c) => c.put(req, copy).then(() => pruneCache(c, MAX_APP_CACHE_ENTRIES))).catch(() => {});
-          }
-          return res;
-        })
-        .catch(() => caches.match(req).then((r) => r || caches.match("/index.html")))
+      caches.open(CACHE_NAME).then((cache) =>
+        fetch(new Request(req, { cache: "no-cache" }))
+          .then((res) => {
+            if (res && res.ok) {
+              cache.put(req, res.clone()).then(() => pruneCache(cache, MAX_APP_CACHE_ENTRIES)).catch(() => {});
+            }
+            return res;
+          })
+          .catch(() => cache.match(req, { ignoreSearch: true }).then((r) => r || caches.match("./index.html")))
+      )
     );
     return;
   }

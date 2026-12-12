@@ -273,11 +273,24 @@
       };
     }
 
+    function isGenericRouteName(name, creator = "") {
+      const s = String(name || "").trim();
+      if (!s) return true;
+      const low = s.toLowerCase();
+      if (low.startsWith("created with") || low.startsWith("exported from") || low.startsWith("gpx")) return true;
+      const cr = String(creator || "").trim().toLowerCase();
+      return Boolean(cr && low === cr);
+    }
+
     function parseGpxText(xmlText, fallbackName, sportOverride, targetMode) {
       const doc = new DOMParser().parseFromString(xmlText, "application/xml");
-      const nameNode = doc.querySelector("trk > name, rte > name, metadata > name");
+      const creator = doc.documentElement ? (doc.documentElement.getAttribute("creator") || "") : "";
+      const trkNode = doc.querySelector("trk > name, rte > name");
+      const metaNode = doc.querySelector("metadata > name");
+      const trkName = trkNode ? trkNode.textContent.trim() : "";
+      const metaName = metaNode ? metaNode.textContent.trim() : "";
+      const rawName = trkName || (!isGenericRouteName(metaName, creator) ? metaName : "") || fallbackName;
       const typeNode = doc.querySelector("trk > type");
-      const rawName = (nameNode && nameNode.textContent.trim()) || fallbackName;
       const sport = sportOverride || (typeNode && typeNode.textContent.trim()) || "";
       let nodes = Array.from(doc.querySelectorAll("trkpt"));
       if (!nodes.length) nodes = Array.from(doc.querySelectorAll("rtept"));
@@ -5261,14 +5274,45 @@
 
     function setUploadFiles(fileList) {
       uploadFiles = Array.from(fileList || []);
+      const nameInp = document.getElementById("uploadNameInput");
       if (!uploadFiles.length) {
         document.getElementById("uploadFileName").textContent = "Podržano: .gpx, .tcx, .kml, .kmz, .fit, .zip, .json";
+        if (nameInp) nameInp.placeholder = "Naziv rute (opcionalno)";
         return;
       }
       const totalKb = uploadFiles.reduce((s, f) => s + f.size, 0) / 1024;
       document.getElementById("uploadFileName").textContent = uploadFiles.length === 1
         ? `Odabrano: ${uploadFiles[0].name} (${totalKb.toFixed(1)} KB)`
         : `Odabrano ${uploadFiles.length} datoteka (${totalKb.toFixed(1)} KB)`;
+      if (uploadFiles.length === 1 && nameInp) {
+        const f0 = uploadFiles[0];
+        const stem = f0.name.replace(/\.(gpx|kml|kmz|tcx|fit|zip|json)$/i, "");
+        nameInp.placeholder = `Predloženo: ${stem}`;
+        if (/\.(gpx|tcx|kml)$/i.test(f0.name) && typeof f0.slice === "function") {
+          f0.slice(0, 65536).text().then((txt) => {
+            if (uploadFiles[0] !== f0) return;
+            try {
+              const doc = new DOMParser().parseFromString(txt, "application/xml");
+              let suggested = "";
+              if (/\.gpx$/i.test(f0.name)) {
+                const cr = doc.documentElement ? (doc.documentElement.getAttribute("creator") || "") : "";
+                const tn = doc.querySelector("trk > name, rte > name");
+                const mn = doc.querySelector("metadata > name");
+                suggested = (tn && tn.textContent.trim()) || ((mn && !isGenericRouteName(mn.textContent.trim(), cr)) ? mn.textContent.trim() : "");
+              } else if (/\.tcx$/i.test(f0.name)) {
+                const cn = doc.querySelector("Course > Name, Activity > Notes");
+                suggested = cn ? cn.textContent.trim() : "";
+              } else if (/\.kml$/i.test(f0.name)) {
+                const kn = doc.querySelector("Placemark > name, Document > name");
+                suggested = kn ? kn.textContent.trim() : "";
+              }
+              if (suggested) nameInp.placeholder = `Predloženo: ${suggested}`;
+            } catch (_) {}
+          }).catch(() => {});
+        }
+      } else if (nameInp) {
+        nameInp.placeholder = "Naziv rute (opcionalno)";
+      }
     }
     document.getElementById("openUploadBtn").onclick = () => openUploadModal("server_planned");
     document.getElementById("openUploadQuickBtn").onclick = () => openUploadModal();
@@ -5366,6 +5410,12 @@
           if (!resp.ok) {
             let errTxt = `HTTP ${resp.status}`;
             try { const j = await resp.json(); if (j.error) errTxt = j.error; } catch (_) {}
+            if (resp.status === 409) {
+              uploadStatus.style.color = "var(--amber)";
+              uploadStatus.textContent = errTxt;
+              showSyncToast(errTxt, "err", 6000);
+              return;
+            }
             throw new Error(errTxt);
           }
           const res = await resp.json();
@@ -5461,6 +5511,49 @@
       }
     };
 
+    function formatSyncDoneToast(summary) {
+      const tot = Number((summary && summary.total) || 0);
+      const pl = Number((summary && summary.planned_count) || 0);
+      return `Sinkronizirano: ${tot.toLocaleString("hr-HR")} ruta, ${pl.toLocaleString("hr-HR")} planiranih`;
+    }
+
+    async function pollSyncStatusUntilDone(fetchStatusFn, waitFn, onProgress, maxWaitMs = 960000) {
+      const startedAt = Date.now();
+      let intervalMs = 3000;
+      const transientCodes = new Set([429, 502, 503, 504]);
+      while (true) {
+        if (Date.now() - startedAt > maxWaitMs) {
+          throw new Error("Sinkronizacija još traje na poslužitelju — provjeri uskoro.");
+        }
+        await waitFn(intervalMs);
+        intervalMs = Math.min(10000, Math.round(intervalMs * 1.4));
+        let stResp;
+        try {
+          stResp = await fetchStatusFn();
+        } catch (_) {
+          continue;
+        }
+        if (transientCodes.has(stResp.status)) continue;
+        let st = null;
+        try {
+          st = await stResp.json();
+        } catch (_) {
+          continue;
+        }
+        if (!stResp.ok || !st || !st.ok) {
+          throw new Error((st && st.error) || `HTTP ${stResp.status}`);
+        }
+        if (st.status === "running") {
+          if (onProgress) onProgress(st.progress || {});
+          continue;
+        }
+        if (st.status === "error") {
+          throw new Error(st.error || "Sinkronizacija nije uspjela");
+        }
+        return st.summary || {};
+      }
+    }
+
     document.getElementById("syncGarminBtn").onclick = async () => {
       const btn = document.getElementById("syncGarminBtn");
       const oldHtml = btn.innerHTML;
@@ -5480,26 +5573,20 @@
         let finalSummary = res.summary || null;
         if (resp.status === 202 || res.status === "running") {
           const jobQs = res.job_id ? `?job_id=${encodeURIComponent(res.job_id)}` : "";
-          while (true) {
-            await new Promise((resolve) => setTimeout(resolve, 1200));
-            const stResp = await apiFetch(`/api/sync-status${jobQs}`);
-            const st = await stResp.json();
-            if (!stResp.ok || !st.ok) throw new Error(st.error || `HTTP ${stResp.status}`);
-            if (st.status === "running") {
-              const pr = st.progress || {};
+          finalSummary = await pollSyncStatusUntilDone(
+            () => apiFetch(`/api/sync-status${jobQs}`),
+            (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+            (pr) => {
               const detail = pr.total > 0 ? ` (${Number(pr.done || 0)}/${Number(pr.total)})` : "";
               const stage = pr.stage ? esc(pr.stage) : "Sinkronizacija u tijeku";
               showSyncToastHtml(`${ic("loader", "spin")} ${stage}${detail}…`, "", 0);
-              continue;
-            }
-            if (st.status === "error") throw new Error(st.error || "Sinkronizacija nije uspjela");
-            finalSummary = st.summary || {};
-            break;
-          }
+            },
+            960000
+          );
         }
         await reloadDataScript(null);
         const plannedCnt = Number((finalSummary && finalSummary.planned_count) || 0);
-        showSyncToastHtml(`${ic("check")} Sinkronizirano (${plannedCnt} pl.)`, "ok", 5000);
+        showSyncToastHtml(`${ic("check")} ${esc(formatSyncDoneToast(finalSummary))}`, "ok", 5500);
         btn.innerHTML = `${ic("check")} (${plannedCnt} pl.)`;
         setTimeout(() => { btn.innerHTML = oldHtml; }, 2500);
       } catch (err) {
@@ -8170,4 +8257,23 @@
       deferredPrompt = null;
       installBtn.style.display = "none";
     });
-    if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+    if ("serviceWorker" in navigator) {
+      const hadController = !!navigator.serviceWorker.controller;
+      let updateToastShown = false;
+      const notifySwUpdate = () => {
+        if (!hadController || updateToastShown) return;
+        updateToastShown = true;
+        showSyncToastHtml(
+          `Dostupna je nova verzija, osvježi <button id="swReloadBtn" type="button" class="mini-btn" style="margin-left:8px;padding:2px 8px;">Osvježi</button>`,
+          "ok",
+          15000
+        );
+        const rbtn = document.getElementById("swReloadBtn");
+        if (rbtn) rbtn.addEventListener("click", () => window.location.reload());
+      };
+      navigator.serviceWorker.addEventListener("message", (ev) => {
+        if (ev.data && ev.data.type === "SW_UPDATED") notifySwUpdate();
+      });
+      navigator.serviceWorker.addEventListener("controllerchange", notifySwUpdate);
+      navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+    }

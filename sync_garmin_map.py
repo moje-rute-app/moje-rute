@@ -2248,6 +2248,7 @@ def _run_main(args: argparse.Namespace) -> int:
         )
         if latest_summary is not None:
             print(json.dumps(latest_summary, ensure_ascii=False, indent=2))
+            print(f"@@MOJE_RUTE_SUMMARY@@{json.dumps(latest_summary, ensure_ascii=False)}", flush=True)
             return 0
         args.incremental = True
 
@@ -2398,6 +2399,7 @@ def _run_main(args: argparse.Namespace) -> int:
     ov_applied = apply_activity_overrides(tracks, planned_tracks, base / "activity_overrides.json", summary)
     summary["overrides_applied"] = ov_applied
     if existing_payload is None:
+        print("[stage] Obrada ruta", flush=True)
         if not getattr(args, "no_weather", False) and os.environ.get("MOJE_RUTE_DISABLE_WEATHER", "").strip() != "1":
             enrich_weather_for_tracks(tracks, base)
         gaps_routed = 0
@@ -2409,6 +2411,7 @@ def _run_main(args: argparse.Namespace) -> int:
     else:
         dem_fixed = int(summary.get("dem_ele_fixed") or 0)
         sea_tiles = list(existing_payload.get("sea_tiles") or [])
+    print("[stage] Generiranje karte", flush=True)
     summary["dem_ele_fixed"] = dem_fixed
     summary["sea_tiles_count"] = len(sea_tiles)
     summary["planned_count"] = len(planned_tracks)
@@ -2429,6 +2432,7 @@ def _run_main(args: argparse.Namespace) -> int:
     os.chmod(tmp_js, get_data_file_mode())
     os.replace(tmp_js, out_js)
     print(json.dumps(payload["summary"], ensure_ascii=False, indent=2))
+    print(f"@@MOJE_RUTE_SUMMARY@@{json.dumps(payload['summary'], ensure_ascii=False)}", flush=True)
     return 0
 
 
