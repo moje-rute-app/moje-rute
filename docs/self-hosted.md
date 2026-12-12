@@ -166,6 +166,17 @@ git pull --ff-only
 docker compose up -d --build
 ```
 
+**Zaključavanje na verziju (preporučeno za stabilan rad).** Umjesto praćenja `main` grane možeš koristiti označenu verziju s popisa [Releases](https://github.com/moje-rute-app/moje-rute/releases):
+
+```bash
+git fetch --tags
+git checkout v0.9.0          # ili novija oznaka s popisa Releases
+./deploy/preflight.sh
+docker compose up -d --build
+```
+
+Za nadogradnju na sljedeću verziju ponovi isto s novom oznakom. Povratak na praćenje razvoja: `git switch main && git pull --ff-only`.
+
 Ako nadogradnja mijenja način obrade ili kategorizacije ruta, jednokratno osvježi `tracks_data.js`:
 
 ```bash

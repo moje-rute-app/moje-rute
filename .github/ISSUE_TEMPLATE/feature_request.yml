@@ -1,0 +1,23 @@
+name: Prijedlog / Feature request
+description: Ideja za novu mogućnost ili poboljšanje. / Idea for a new feature or improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Što želiš postići? / What are you trying to do?
+      description: Opiši potrebu, ne nužno rješenje. / Describe the need, not necessarily the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Kako bi to moglo izgledati? / How could it work?
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Način rada / Mode
+      multiple: true
+      options:
+        - GitHub Pages / Google Drive
+        - Self-hosted

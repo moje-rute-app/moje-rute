@@ -11,7 +11,7 @@ Može raditi na tri načina:
 2. **Prijava s Googleom (`Google Drive appDataFolder`):** jedan klik, rute u skrivenoj mapi tvog Google Drivea na svim uređajima. Službena instalacija ima ugrađen Client ID (vidi [docs/odrzavanje-google-oauth.md](docs/odrzavanje-google-oauth.md)); forkovi mogu upisati vlastiti.
 3. **Samohostano (`Docker Compose` / `systemd` + Garmin Connect Sync):** automatsko preuzimanje arhive aktivnosti s Garmin Connecta, dvosmjerno spremanje planiranih ruta i puna GPX telemetrija (brzina i HR zone po točkama).
 
-> **Javni portal i Live Demo:** [moje-rute-app.github.io/moje-rute](https://moje-rute-app.github.io/moje-rute/) · **Dokumentacija:** [moje-rute-app.github.io/moje-rute/docs](https://moje-rute-app.github.io/moje-rute/docs/) · **Izvorni kod:** [github.com/moje-rute-app/moje-rute](https://github.com/moje-rute-app/moje-rute) (`site/index.html`, `docs/`, `mkdocs.yml`).
+> **Javni portal i Live Demo:** [moje-rute-app.github.io/moje-rute](https://moje-rute-app.github.io/moje-rute/) · **Dokumentacija:** [moje-rute-app.github.io/moje-rute/docs](https://moje-rute-app.github.io/moje-rute/docs/) · **Izvorni kod:** [github.com/moje-rute-app/moje-rute](https://github.com/moje-rute-app/moje-rute) (`site/index.html`, `docs/`, `mkdocs.yml`). · **Prijavi grešku / prijedlog:** [Issues](https://github.com/moje-rute-app/moje-rute/issues) · **Verzije:** [Releases](https://github.com/moje-rute-app/moje-rute/releases)
 
 ---
 
@@ -136,6 +136,14 @@ Moje Rute je osobni projekt koji je autor, Igor Mihevc ([LinkedIn](https://www.l
 **Privatnost kao zahtjev, ne dodatak.** Privacy zone režu početak i kraj tragova oko zadanih lokacija, OAuth token postoji samo u memoriji (ništa u `localStorage`), stroga CSP sa SRI za vanjske biblioteke, bez analitike u samoj aplikaciji. Detalji u [PRIVACY.md](PRIVACY.md).
 
 **Rad s AI alatima.** Implementacija je rađena uz Antigravity, a Claude je služio kao sigurnosni i code reviewer, za E2E testove (Playwright, Docker) i pisanje uputa po rundama. Autor je vodio arhitekturu, odluke o privatnosti i prihvaćanje svake izmjene. Testovi: Python `unittest`, `node --test` i CI na svakom pushu.
+
+---
+
+## Prijava grešaka, prijedlozi i verzije
+
+* **Greška ili prijedlog:** otvori [Issue](https://github.com/moje-rute-app/moje-rute/issues) (predlošci na HR/EN). Ne prilaži GPX/FIT datoteke s tragovima oko kuće ili posla: odreži ih privacy zonom ili pošalji isječak bez početka i kraja.
+* **Sigurnosni propust:** ne otvaraj javni Issue. Koristi [privatnu prijavu ranjivosti](https://github.com/moje-rute-app/moje-rute/security/advisories/new) (vidi [`SECURITY.md`](SECURITY.md)).
+* **Verzije:** stabilne točke su označene tagom i opisane u [Releases](https://github.com/moje-rute-app/moje-rute/releases). Self-hosted instalacija može se zaključati na verziju s `git checkout <tag>` (vidi [Ažuriranje](https://moje-rute-app.github.io/moje-rute/docs/self-hosted/#5-azuriranje-postojece-instalacije)).
 
 ---
 

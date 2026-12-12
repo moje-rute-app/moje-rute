@@ -1,0 +1,50 @@
+name: Greška / Bug report
+description: Nešto ne radi kako treba. / Something doesn't work as expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Privatnost:** ne prilaži GPX/FIT/TCX datoteke koje počinju ili završavaju kod kuće ili posla. Odreži ih privacy zonom ili pošalji isječak.
+        **Privacy:** don't attach GPX/FIT/TCX files that start or end at your home or work. Trim them with a privacy zone or share a snippet.
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Način rada / Mode
+      options:
+        - GitHub Pages, lokalno u pregledniku / local in browser
+        - Prijava s Googleom (Google Drive)
+        - Self-hosted (Docker)
+        - Self-hosted (systemd)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Što se dogodilo? / What happened?
+      description: Koraci do greške i što si očekivao. / Steps to reproduce and what you expected.
+      placeholder: |
+        1. Učitaj ... / Upload ...
+        2. Klikni ... / Click ...
+        3. Vidim ... umjesto ... / I see ... instead of ...
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Preglednik i uređaj / Browser and device
+      placeholder: npr. Chrome 131, Android 15 / e.g. Firefox 133, Windows 11
+    validations:
+      required: true
+  - type: input
+    id: file
+    attributes:
+      label: Izvor datoteke / File source
+      description: Ako je problem s uvozom. / If the problem is with an import.
+      placeholder: npr. Garmin Edge 840 .fit, Strava export .zip, Komoot .gpx
+  - type: textarea
+    id: logs
+    attributes:
+      label: Konzola ili log (opcionalno) / Console or log (optional)
+      description: F12 → Console, ili `docker compose logs api`. Provjeri da nema tokena ni lozinki. / Make sure no tokens or passwords are included.
+      render: text

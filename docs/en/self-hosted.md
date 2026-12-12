@@ -44,5 +44,16 @@ git pull --ff-only
 docker compose up -d --build
 ```
 
+**Pin to a release (recommended for a stable setup).** Instead of tracking `main`, check out a tagged version from [Releases](https://github.com/moje-rute-app/moje-rute/releases):
+
+```bash
+git fetch --tags
+git checkout v0.9.0          # or a newer tag from Releases
+./deploy/preflight.sh
+docker compose up -d --build
+```
+
+To upgrade, repeat with the new tag. To go back to tracking development: `git switch main && git pull --ff-only`.
+
 ## Server-Side Privacy Zones (`routes_config.json`)
 Copy `config/routes.example.json` to `config/routes.local.json` and define `privacy_zones` and `commute_places`. Points inside those radii are stripped from `tracks_data.js` while raw GPX files in `archive_gpx/` remain untouched.
