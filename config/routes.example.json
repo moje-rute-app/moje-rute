@@ -9,5 +9,6 @@
   "mtb_planning_course_ids": [],
   "skip_course_substrings": [],
   "start_splice_fixes": {},
-  "keep_segments": {}
+  "keep_segments": {},
+  "privacy_zones": []
 }

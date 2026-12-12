@@ -1,9 +1,9 @@
-const CACHE_NAME = "moje-rute-v62";
+const CACHE_NAME = "moje-rute-v63";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
 const MAX_TILE_CACHE_ENTRIES = 1200;
 const MAX_APP_CACHE_ENTRIES = 80;
-const STATIC_ASSETS = ["./", "./index.html", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const STATIC_ASSETS = ["./", "./index.html", "./app.js", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 const CDN_HOSTS = ["unpkg.com"];
 const TILE_HOSTS = [
   "mt0.google.com", "mt1.google.com", "mt2.google.com", "mt3.google.com",

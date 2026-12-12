@@ -12,12 +12,15 @@ moje-rute.example.com {
         Content-Security-Policy "frame-ancestors 'self';"
     }
 
-    basic_auth /api/* {
+    # Stiti cijeli vhost (ukljucujuci tracks_data.js i /api/*)
+    basic_auth {
         korisnik $2a$14$zamijeni_stvarnim_bcrypt_hashom
     }
 
     handle /api/* {
-        reverse_proxy 127.0.0.1:8089
+        reverse_proxy 127.0.0.1:8089 {
+            header_up -X-Forwarded-Host
+        }
     }
 
     handle {

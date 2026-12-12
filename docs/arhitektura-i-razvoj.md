@@ -8,7 +8,8 @@ Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanill
 ├── site/index.html              # Javna landing stranica (GitHub Pages root)
 ├── docs/                        # MkDocs Material dokumentacija
 ├── www/
-│   ├── index.html               # Glavna PWA aplikacija (UI, Canvas mapa, 3D, IndexedDB, Drive Sync)
+│   ├── index.html               # PWA školjka, stilovi i strogi CSP
+│   ├── app.js                   # Logika aplikacije (Canvas mapa, 3D, IndexedDB, Drive Sync)
 │   ├── sw.js                    # Service Worker (app + tile + data cache)
 │   ├── manifest.webmanifest     # PWA manifest s relativnim putanjama
 │   ├── tracks_data.demo.js      # Sintetičke demo rute (10+2) za Zero-Backend demo
@@ -23,9 +24,9 @@ Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanill
 
 ## Sigurnosne mjere u kodu
 
-* **CSP i SRI:** stroga *Content-Security-Policy* meta oznaka u `www/index.html` i `sha384` Subresource Integrity provjera za sve vanjske CDN skripte/stilove (`unpkg.com`).
+* **CSP i SRI:** stroga *Content-Security-Policy* meta oznaka bez `'unsafe-inline'` u `script-src` (JS je izdvojen u `www/app.js`) i `sha384` Subresource Integrity provjera za vanjske CDN biblioteke (`unpkg.com` sužen na točne putanje).
+* **Fail-closed API, Host allowlist & CSRF:** `api_server.py` zahtijeva `MOJE_RUTE_API_TOKEN` (`>= 32` znaka, osim uz `--insecure-no-auth`), odbija nepoznati `Host` (DNS rebinding zaštita), ignorira `X-Forwarded-Host` bez `MOJE_RUTE_TRUST_PROXY=1` te provjerava `Origin` i `Sec-Fetch-Site`.
 * **XXE i Path Traversal zaštita:** blokiranje XML vanjskih entiteta (`DOCTYPE` / `ENTITY`), sigurno raspakiravanje `.kmz` / `.zip` arhiva s ograničenjem veličine i provjera putanja unutar dopuštenih direktorija.
-* **CSRF i Origin provjera:** POST endpointi odbijaju nepoznate cross-origin zahtjeve te podržavaju `MOJE_RUTE_API_TOKEN`.
 * **Sanitizacija podataka:** uvoz u `IndexedDB` i spajanje kroz `mergeRouteVaults()` filtriraju dopuštena polja i ne koriste neprovjereni HTML u popupovima/tooltipovima.
 
 ## Pokretanje testova

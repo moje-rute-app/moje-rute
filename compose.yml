@@ -8,7 +8,9 @@ services:
       MOJE_RUTE_API_HOST: 0.0.0.0
       MOJE_RUTE_API_PORT: "8089"
       MOJE_RUTE_SYNC_SCRIPT: /app/sync_garmin_map.py
-      MOJE_RUTE_API_TOKEN: ${MOJE_RUTE_API_TOKEN:-promijeni-ovaj-token}
+      MOJE_RUTE_API_TOKEN: ${MOJE_RUTE_API_TOKEN:?Postavi MOJE_RUTE_API_TOKEN (min. 32 znaka)}
+      MOJE_RUTE_ALLOWED_HOSTS: ${MOJE_RUTE_ALLOWED_HOSTS:-localhost,127.0.0.1,::1,api,moje-rute-api}
+      MOJE_RUTE_DATA_FILE_MODE: ${MOJE_RUTE_DATA_FILE_MODE:-0644}
     volumes:
       - ./data:/data
     security_opt:
@@ -17,7 +19,7 @@ services:
       - ALL
 
   web:
-    image: nginx:alpine
+    image: nginx:alpine@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb
     container_name: moje-rute-web
     restart: unless-stopped
     depends_on:
