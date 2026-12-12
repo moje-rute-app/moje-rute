@@ -209,7 +209,7 @@
           </div>
           <div class="kpi-grid">
             <div class="kpi"><strong style="color:var(--accent);">IndexedDB</strong><span>Lokalna baza u pregledniku</span></div>
-            <div class="kpi"><strong style="color:var(--green);">Drive Sync</strong><span>Vlastiti <code>appDataFolder</code></span></div>
+            <div class="kpi"><strong style="color:var(--green);">Drive Sync</strong><span>Privatni <code>drive.file</code></span></div>
             <div class="kpi"><strong style="color:var(--amber);">3D &amp; OSM</strong><span>Kocka terena, Flyover, podloga</span></div>
             <div class="kpi"><strong style="color:var(--hr);">CTL / ATL</strong><span>TRIMP, Forma (TSB), Z1–Z5</span></div>
           </div>
@@ -236,12 +236,12 @@
         </div>
         <div class="card mode-card">
           <span class="mode-tag">2. Osobni Cloud (opcionalno)</span>
-          <h3>Google Drive <code>appDataFolder</code></h3>
+          <h3>Google Drive (<code>drive.file</code>)</h3>
           <p>Sinkronizacija ruta između mobitela i računala bez vlastitog servera.</p>
           <ul class="clean">
-            <li>Koristi skrivenu aplikacijsku mapu tvog Google Drivea</li>
-            <li>Aplikacija vidi samo svoju datoteku (ne vidi ostale Drive dokumente)</li>
-            <li>Unos vlastitog OAuth <code>Client ID</code>-a bez posredničkog backenda</li>
+            <li>Sprema samo svoju datoteku (<code>moje_rute_vault_v1.json</code>)</li>
+            <li>Aplikacija nema uvid u ostale tvoje Drive dokumente</li>
+            <li>Prijava jednim klikom uz javni OAuth <code>Client ID</code> (ili vlastiti na forku)</li>
             <li>Automatsko spajanje ruta bez duplikata</li>
           </ul>
         </div>

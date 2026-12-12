@@ -16,26 +16,26 @@ Kada aplikaciju koristiš u **Demo / GitHub Pages načinu**:
 * **Strava:** *Settings → My Account → Download Archive* (`.zip`), bez API ograničenja.
 * **Komoot:** Otvori turu → *Export GPS File* (`.gpx`) i povuci datoteku u prozor za uvoz.
 
-## 2. Osobni Cloud bez servera (`Google Drive appDataFolder`)
+## 2. Osobni Cloud bez servera (`Google Drive drive.file`)
 
 Želiš li imati iste rute sinkronizirane na mobitelu i računalu bez podizanja vlastitog backend servera, možeš uključiti **Osobni Cloud (Google Drive)** izravno na kartici *Pregled*:
 
-* Koristi se isključivo scope `https://www.googleapis.com/auth/drive.appdata`.
-* Aplikacija pohranjuje jednu datoteku (`moje_rute_vault_v1.json`) u skrivenu aplikacijsku mapu tvog osobnog Google Drivea i **nema pristup** nijednoj drugoj datoteci na tvom Driveu.
+* Koristi se isključivo **non-sensitive** scope `https://www.googleapis.com/auth/drive.file` (ne zahtijeva CASA audit za javnu objavu).
+* Aplikacija pohranjuje jednu datoteku (`moje_rute_vault_v1.json`) na tvom Google Driveu i **nema pristup** nijednoj drugoj datoteci na tvom Driveu — vidi isključivo datoteku koju je sama stvorila.
 * Pri svakoj lokalnoj promjeni ili ručnoj sinkronizaciji najprije se izvršava **pull + merge** (`mergeRouteVaultState()`) s *tombstone* zapisima brisanja (`{id, deleted: true, updated_at}`), a sigurnosna provjera (`canPushRouteVault()`) sprječava prepisivanje postojećeg Drive vaulta praznom ili manjom listom.
 * **Očisti lokalno** uklanja rute samo iz tvog preglednika; za trajno uklanjanje backupa s Drivea koristi poseban gumb **Obriši Drive backup** s vlastitom potvrdom.
 
-### Javni demo vs vlastiti fork (`Google OAuth Client ID`)
+### Prijava jednim klikom (`MOJE_RUTE_GOOGLE_CLIENT_ID`) vs vlastiti `Client ID`
 
-* Možeš koristiti javni demo na `https://moje-rute-app.github.io` ako u svom Google Cloud projektu (u *Testing* modu sa svojom adresom kao *Test user*) pod **Authorized JavaScript origins** upišeš `https://moje-rute-app.github.io`, a svoj `Client ID` spremiš lokalno u preglednik (**Postavi Google Client ID**).
-* Ako želiš potpunu kontrolu nad originom, domenom ili objavu za više korisnika, napravi **vlastiti fork** (ili deploy na vlastitu domenu / Cloudflare Pages) i u njega upiši svoj `Client ID`.
+* Ako je u GitHub Pages varijablama postavljen javni `MOJE_RUTE_GOOGLE_CLIENT_ID` (ili `<meta name="moje-rute-google-client-id">` u HTML-u), aplikacija **ne pita korisnika za Client ID** — gumb **Prijava s Googleom** radi odmah jednim klikom za sve korisnike (uz objavljen i verificiran Google Cloud *OAuth consent screen* u *Production* modu).
+* Ako javni `Client ID` nije ugrađen na instanci (ili koristiš vlastiti fork/domenu bez varijable), svaki korisnik može spremiti svoj besplatni `Client ID` lokalno u preglednik (**Postavi Google Client ID**).
 
-### Kako postaviti vlastiti Google OAuth Client ID
+### Kako postaviti Google OAuth Client ID (za objavu ili osobni fork)
 
 1. U [Google Cloud Console](https://console.cloud.google.com/) otvori novi projekt i omogući **Google Drive API**.
-2. Na ekranu **OAuth consent screen** dodaj scope `.../auth/drive.appdata` i svoju adresu kao *Test user* (dok je aplikacija u *Testing* modu za osobnu upotrebu).
+2. Na ekranu **OAuth consent screen** dodaj scope `.../auth/drive.file`. Za osobno testiranje dovoljan je *Testing* mod (do 100 *Test usera*); za javnu prijavu svih korisnika jednim klikom verificiraj domenu i predaj aplikaciju u *Production* mod.
 3. Pod **Credentials → Create Credentials → OAuth client ID** odaberi **Web application** i dodaj origin na kojem otvaraš aplikaciju (`https://moje-rute-app.github.io` ili svoju domenu) pod *Authorized JavaScript origins*.
-4. Kopiraj dobiveni `Client ID` (`...apps.googleusercontent.com`), klikni **Postavi Google Client ID** u aplikaciji i spremi ga lokalno u preglednik.
+4. Za javni portal bez upisivanja po preglednicima spremi dobiveni `Client ID` (`...apps.googleusercontent.com`) u GitHub Repository Variable `MOJE_RUTE_GOOGLE_CLIENT_ID` (`.github/workflows/pages.yml` automatski ga ugrađuje u `<meta name="moje-rute-google-client-id">`), ili ga spremi lokalno klikom na **Postavi Google Client ID**.
 
 ## 3. Koje se vanjske usluge pozivaju iz preglednika
 
@@ -60,5 +60,5 @@ Kada aplikaciju koristiš u **Demo / GitHub Pages načinu**:
 }
 ```
 
-* **Izolacija korisnika (Demo vs Self-Hosted):** u Demo načinu svaki korisnik u svom pregledniku (`IndexedDB`) i svom Google Drive `appDataFolder`-u vidi **isključivo svoje rute**. Nasuprot tome, Self-Hosted instalacija nema višekorisničku izolaciju baze — svi prijavljeni korisnici na istoj instanci dijele zajednički `tracks_data.js`.
+* **Izolacija korisnika (Demo vs Self-Hosted):** u Demo načinu svaki korisnik u svom pregledniku (`IndexedDB`) i svom Google Driveu (`drive.file`) vidi **isključivo svoje rute**. Nasuprot tome, Self-Hosted instalacija nema višekorisničku izolaciju baze — svi prijavljeni korisnici na istoj instanci dijele zajednički `tracks_data.js`.
 * **Dijeljeni origin na GitHub Pagesu:** ako samostalno hostaš na `<org>.github.io`, zapamti da svi Pages projekti iste organizacije dijele `IndexedDB`/`localStorage` — za produkcijsko samohostanje koristi vlastitu domenu ili jedan Pages repo po organizaciji. Na javnom portalu Cloudflare Web Analytics svjesno ostaje samo na landingu (`/`) i dokumentaciji (`/docs/`), nikad u `/demo/`, uz preporuku izdvajanja `/demo/` na zasebnu poddomenu/origin za potpunu izolaciju origina.
