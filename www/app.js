@@ -676,6 +676,29 @@
       return trimmed.length >= 2 ? trimmed : [];
     }
 
+    function trimPolylineWithZones(poly, zones = null) {
+      const zList = Array.isArray(zones) ? zones : getEffectiveBrowserPrivacyZones();
+      if (!zList.length) return poly;
+      if (Array.isArray(poly)) {
+        const outSegs = [];
+        for (const seg of poly) {
+          if (typeof seg !== "string" || !seg) continue;
+          const pts = decodePolyline(seg);
+          if (!pts.length) continue;
+          const trimmed = trimPointsWithPrivacyZones(pts, zList);
+          if (trimmed.length >= 2) outSegs.push(encodePolyline(trimmed));
+        }
+        return outSegs.length === 0 ? "" : (outSegs.length === 1 ? outSegs[0] : outSegs);
+      }
+      if (typeof poly === "string" && poly) {
+        const pts = decodePolyline(poly);
+        if (!pts.length) return "";
+        const trimmed = trimPointsWithPrivacyZones(pts, zList);
+        return trimmed.length >= 2 ? encodePolyline(trimmed) : "";
+      }
+      return poly;
+    }
+
     async function applyPrivacyZonesToLocalRoutes() {
       const zones = getEffectiveBrowserPrivacyZones();
       if (!zones.length) {
@@ -687,25 +710,7 @@
       const nowIso = new Date().toISOString();
       for (const r of all) {
         if (!r || !r.p) continue;
-        let newPoly = r.p;
-        if (Array.isArray(r.p)) {
-          const outSegs = [];
-          for (const seg of r.p) {
-            if (typeof seg !== "string" || !seg) continue;
-            const pts = decodePolyline(seg);
-            if (!pts.length) continue;
-            const trimmed = trimPointsWithPrivacyZones(pts, zones);
-            if (trimmed.length >= 2) outSegs.push(encodePolyline(trimmed));
-          }
-          newPoly = outSegs.length === 0 ? "" : (outSegs.length === 1 ? outSegs[0] : outSegs);
-        } else if (typeof r.p === "string") {
-          const pts = decodePolyline(r.p);
-          if (!pts.length) continue;
-          const trimmed = trimPointsWithPrivacyZones(pts, zones);
-          newPoly = trimmed.length >= 2 ? encodePolyline(trimmed) : "";
-        } else {
-          continue;
-        }
+        const newPoly = trimPolylineWithZones(r.p, zones);
         if (JSON.stringify(newPoly) !== JSON.stringify(r.p)) {
           changed.push({ ...r, p: newPoly, updated_at: nowIso });
         }
@@ -899,7 +904,16 @@
       if (lower.endsWith(".json")) {
         const obj = JSON.parse(txt);
         const list = Array.isArray(obj) ? obj : [...(obj.tracks || []), ...(obj.planned || [])];
-        return list.map(x => (x && x.p) ? sanitizeImportedTrack(x, targetMode) : null).filter(Boolean);
+        const zones = getEffectiveBrowserPrivacyZones();
+        return list
+          .map(x => {
+            if (!x || x.p === undefined || x.p === null) return null;
+            const san = sanitizeImportedTrack(x, targetMode);
+            if (!san) return null;
+            if (zones.length && san.p) san.p = trimPolylineWithZones(san.p, zones);
+            return san;
+          })
+          .filter(Boolean);
       }
       if (lower.endsWith(".tcx")) return parseTcxText(txt, baseName, sportOverride, targetMode);
       if (lower.endsWith(".kml")) return parseKmlText(txt, baseName, sportOverride, targetMode);

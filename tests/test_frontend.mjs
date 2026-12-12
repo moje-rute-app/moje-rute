@@ -1479,10 +1479,11 @@ test("fix/privacy-drive-ui: sanitizeImportedTrack i Drive merge cuvaju p === '',
   assert.equal(merged.activeRoutes.length, 1);
   assert.equal(merged.activeRoutes[0].p, "", "Novija lokalna verzija s p === '' mora pobijediti stariju Drive verziju");
 
-  const applyStart = script.indexOf("async function applyPrivacyZonesToLocalRoutes(");
+  const applyStart = script.indexOf("function trimPolylineWithZones(");
   const applyEnd = script.indexOf("function computeCommuteFlag(", applyStart);
   assert.ok(applyStart !== -1 && applyEnd > applyStart);
-  assert.ok(script.slice(applyStart, applyEnd).includes("Array.isArray(r.p)"), "applyPrivacyZonesToLocalRoutes mora podrzavati niz segmenata r.p");
+  assert.ok(script.slice(applyStart, applyEnd).includes("Array.isArray(poly)"), "trimPolylineWithZones mora podrzavati niz segmenata");
+  assert.ok(script.includes("trimPolylineWithZones(san.p, zones)"), "JSON uvoz mora primjenjivati privacy zone");
 
   assert.ok(html.includes('id="privacyModal"'), "Nedostaje #privacyModal u www/index.html");
   assert.ok(html.includes('id="openPrivacyModalBtn"'), "Nedostaje #openPrivacyModalBtn u www/index.html");
