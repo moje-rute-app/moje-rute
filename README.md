@@ -4,7 +4,7 @@
 
 Može raditi na tri načina:
 1. **Bez servera i instalacije (*Zero-Backend* / GitHub Pages Demo):** otvori statičku web aplikaciju, pregledaj ugrađenih **10** demo aktivnosti i **2** planirane rute ili učitaj vlastite `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip` (Garmin/Strava) i `.json` datoteke izravno u svoj preglednik (**IndexedDB** — podaci nikad ne napuštaju tvoj uređaj).
-2. **Osobni Cloud bez servera (`Google Drive drive.file`):** sinkronizacija lokalnih ruta između više uređaja pomoću jedne privatne datoteke (`moje_rute_vault_v1.json`) na tvom osobnom Google Driveu (uz ugrađeni javni `MOJE_RUTE_GOOGLE_CLIENT_ID` ili vlastiti OAuth `Client ID`).
+2. **Osobni Cloud bez servera (`Google Drive appDataFolder`):** sinkronizacija lokalnih ruta između više uređaja pomoću skrivene aplikacijske mape tvog osobnog Google Drivea (uz unos vlastitog OAuth `Client ID`-a).
 3. **Samohostano (`Docker Compose` / `systemd` + Garmin Connect Sync):** automatsko preuzimanje arhive aktivnosti s Garmin Connecta, dvosmjerno spremanje planiranih ruta i puna GPX telemetrija (brzina i HR zone po točkama).
 
 > **Javni portal i Live Demo:** [moje-rute-app.github.io/moje-rute](https://moje-rute-app.github.io/moje-rute/) · **Dokumentacija:** [moje-rute-app.github.io/moje-rute/docs](https://moje-rute-app.github.io/moje-rute/docs/) · **Izvorni kod:** [github.com/moje-rute-app/moje-rute](https://github.com/moje-rute-app/moje-rute) (`site/index.html`, `docs/`, `mkdocs.yml`).
@@ -51,7 +51,7 @@ python3 -m http.server 8000 -d www
 # Otvori http://127.0.0.1:8000
 ```
 
-Aplikacija automatski učitava sintetičke demo rute iz `www/tracks_data.demo.js` (10 odrađenih + 2 planirane rute), a putem gumba **+ Učitaj** svaki korisnik može spremiti vlastite GPX/FIT/TCX/KML/ZIP (Garmin/Strava izvoz) datoteke lokalno u preglednik (**IndexedDB `moje_rute_local_db`**, uz izvoz preko **Izvoz JSON**) te ih opcionalno sinkronizirati kroz **Google Drive (`drive.file`)**. Frontend je u `www/index.html` + `www/app.js` bez bundlera.
+Aplikacija automatski učitava sintetičke demo rute iz `www/tracks_data.demo.js` (10 odrađenih + 2 planirane rute), a putem gumba **+ Učitaj** svaki korisnik može spremiti vlastite GPX/FIT/TCX/KML/ZIP (Garmin/Strava izvoz) datoteke lokalno u preglednik (**IndexedDB `moje_rute_local_db`**, uz izvoz preko **Izvoz JSON**) te ih opcionalno sinkronizirati kroz **Google Drive `appDataFolder`**. Frontend je u `www/index.html` + `www/app.js` bez bundlera.
 
 Za objavu vlastitog portala (Landing stranica + Live Demo na `/demo/` + MkDocs dokumentacija na `/docs/`) na **GitHub Pages**, repozitorij uključuje spreman workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — dovoljno je uključiti *Settings → Pages → Source: GitHub Actions*.
 
