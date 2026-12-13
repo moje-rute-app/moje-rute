@@ -2533,7 +2533,7 @@ test("site: mobilni izbornik ima hamburger gumb i ne mijenja desktop", () => {
   assert.ok(siteHtml.includes('id="navMenuBtn"'), "Landing mora imati #navMenuBtn");
   assert.ok(siteHtml.includes('aria-controls="navLinks"'), "#navMenuBtn mora kontrolirati #navLinks");
   assert.ok(siteHtml.includes('aria-expanded="false"'), "#navMenuBtn mora imati početni aria-expanded=false");
-  assert.ok(siteHtml.includes("@media (max-width: 960px)"), "Landing mora imati mobilni breakpoint za izbornik");
+  assert.ok(siteHtml.includes("@media (max-width: 1240px)"), "Landing mora imati mobilni breakpoint 1240px za izbornik");
 });
 
 test("fix/mobile-stats-overview: tabovi statistike se lome u redove, lijevi izbornik pregleda kao Filtri", () => {

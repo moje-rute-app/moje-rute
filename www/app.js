@@ -2279,7 +2279,7 @@
     }
 
     const sidebar = document.getElementById("sidebar");
-    const isMobile = window.innerWidth <= 720;
+    const isMobile = window.matchMedia ? window.matchMedia("(max-width: 768px)").matches : window.innerWidth <= 768;
     if (isMobile) {
       sidebar.classList.add("collapsed");
       document.getElementById("toggleSidebarBtn").classList.remove("active");
