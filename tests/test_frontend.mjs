@@ -2450,6 +2450,7 @@ test("podrška: svi revolut.me linkovi su isti, valjani i otvaraju se s noopener
 
 test("podrška: nema Revolut/payment skripti, iframeova ni drugih servisa za donacije", () => {
   for (const f of ["site/index.html", "www/index.html", "www/app.js"]) {
+    if (!fs.existsSync(path.join(ROOT, f))) continue; // privatni repo nema site/
     const src = fs.readFileSync(path.join(ROOT, f), "utf8");
     assert.doesNotMatch(src, /<(script|iframe|img)[^>]*revolut/i, `${f} ne smije učitavati ništa s Revoluta`);
     assert.doesNotMatch(src, /paypal\.me|buymeacoffee|ko-fi\.com/i, `${f}: nedozvoljen servis za donacije`);
