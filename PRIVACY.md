@@ -3,7 +3,8 @@
 **Moje Rute** je dizajnirana kao *privacy-first* aplikacija bez praćenja korisnika, analitičkih kolačića i centralnog poslužitelja treće strane.
 
 ## Što ostaje lokalno na vašem uređaju / poslužitelju
-- **Uvoz u pregledniku (Demo / GitHub Pages način):** datoteke učitane putem **+ Učitaj** spremaju se lokalno u **IndexedDB (`moje_rute_local_db`)** i nikad se ne šalju na treće poslužitelje; izvoz je moguć preko **Izvoz JSON**.
+- **Demo prikaz (`?demo=1`):** prikazuje samo ugrađene demo rute i ne čita ni ne piše tvoje podatke (`IndexedDB`, Google Drive, privacy zone, mjesta za posao, spremljeni pogled karte, lokacija uređaja).
+- **Uvoz u pregledniku (GitHub Pages, `?app=1`):** datoteke učitane putem **+ Učitaj** spremaju se lokalno u **IndexedDB (`moje_rute_local_db`)** i nikad se ne šalju na treće poslužitelje; izvoz je moguć preko **Izvoz JSON**.
 - **Prijava s Googleom (opcionalno):** vidi odjeljak *Google prijava i Google Drive* niže.
 - **Geolokacija preglednika:** pri otvaranju i na gumb lokacije aplikacija može zatražiti `navigator.geolocation` (samo uz dozvolu preglednika) za centriranje karte i terensku navigaciju; trenutna pozicija koristi se isključivo lokalno u pregledniku i nikad se ne šalje na naš poslužitelj.
 - **Self-hosted arhiva i rute:** `www/tracks_data.js`, `planned_gpx/`, `courses_gpx/`, `archive_gpx/` nalaze se isključivo na vašem vlastitom poslužitelju (`tracks_data.js` se piše s `0640` po defaultu).

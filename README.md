@@ -104,7 +104,7 @@ docker compose run --rm -T api python /app/sync_garmin_map.py --base-dir /data -
 # Kasniji "Sync Connect" i "Sync" (zadnja aktivnost) u UI-ju su brzi. Ako preflight javi grešku nakon krivog starta, očisti s: docker compose down
 ```
 
-Aplikacija se otvara na `http://127.0.0.1:8080/` (ili tvojoj HTTPS domeni iza reverse proxyja) uz obaveznu HTTP Basic autentifikaciju (`deploy/.htpasswd`). Napomena o vidljivosti podataka: **self-hosted instanca je jednokorisnička (*single-tenant*)** — svi prijavljeni korisnici vide zajedničke rute u `tracks_data.js`, dok u Demo / Google Drive načinu svaki korisnik vidi isključivo svoje rute. Za pristup s LAN-a ili domene u `.env` dodaj `MOJE_RUTE_ALLOWED_HOSTS` s tim hostom (npr. `moje-rute.example.com` ili `<LAN-IP>:8080`, npr. `10.0.1.50:8080`), a port po želji promijeni preko `compose.override.yml`.
+Aplikacija se otvara na `http://127.0.0.1:8080/` (ili tvojoj HTTPS domeni iza reverse proxyja) uz obaveznu HTTP Basic autentifikaciju (`deploy/.htpasswd`). Napomena o vidljivosti podataka: **self-hosted instanca je jednokorisnička (*single-tenant*)** — svi prijavljeni korisnici vide zajedničke rute u `tracks_data.js`, dok u App / Google Drive načinu (`?app=1`) svaki korisnik vidi isključivo svoje rute, a demo prikaz (`?demo=1`) samo ugrađene demo rute. Za pristup s LAN-a ili domene u `.env` dodaj `MOJE_RUTE_ALLOWED_HOSTS` s tim hostom (npr. `moje-rute.example.com` ili `<LAN-IP>:8080`, npr. `10.0.1.50:8080`), a port po želji promijeni preko `compose.override.yml`.
 
 ### Redoslijed konfiguracije ruta i varijable okruženja
 Konfiguracija ruta (`routes_config`) učitava se iz prve pronađene datoteke: `MOJE_RUTE_ROUTES_CONFIG` → `<base_dir>/routes_config.json` → `config/routes.local.json`.

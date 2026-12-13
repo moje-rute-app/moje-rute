@@ -921,71 +921,54 @@ test("feat/autor: aplikacija, licenca, landing i docs sadrze diskretan potpis au
   }
 });
 
-test("feat/sakrij-demo: uvoz rute automatski skriva demo ture uz toast Vrati, ?demo=1 zadrzava demo", () => {
+test("demo izolacija: demo i vlastite rute se nikad ne miješaju, ?demo=1 ne čita i ne piše korisnikove podatke", async () => {
   const { html, script } = extractInlineAppScript();
-  assert.ok(html.includes("Ukloni demo ture"), "index.html mora imati tekst gumba 'Ukloni demo ture'");
-  assert.ok(script.includes("function maybeAutoHideDemoRoutes("), "Nedostaje maybeAutoHideDemoRoutes u app.js");
-  assert.ok(script.includes("Demo ture su sakrivene — prikazujemo samo tvoje."), "Nedostaje toast poruka");
-  assert.ok(script.includes("undoHideDemoBtn"), "Nedostaje gumb Vrati u toastu");
+  assert.ok(html.includes('id="toggleDemoHideBtn"') && html.includes("Otvori aplikaciju"), "Gumb u demou vodi na aplikaciju");
+  assert.ok(!html.includes("Ukloni demo ture") && !script.includes("undoHideDemoBtn"), "Nema više ručnog miješanja demo i vlastitih ruta");
+  assert.ok(!script.includes("HIDE_DEMO"), "HIDE_DEMO (miješanje) mora nestati");
+  assert.ok(script.includes("const DEMO_ONLY = WANT_DEMO;"), "Nedostaje DEMO_ONLY");
+  assert.ok(script.includes("if (!DEMO_ONLY) locateDevice(true);"), "Demo ne smije sam centrirati kartu na uređaj");
+  assert.ok(script.includes("if (DEMO_ONLY || restoringViewport || liveNav.active) return;"), "Demo ne smije pisati spremljeni pogled");
+  assert.ok(script.includes("if (!DEMO_ONLY) try {\n      const rawVp"), "Demo ne smije čitati spremljeni pogled");
+  assert.ok(script.includes("if (!session || DEMO_ONLY) return;"), "Demo ne smije sinkronizirati Google Drive");
+  assert.ok(script.includes('box.style.display = (!HAS_LIVE && !DEMO_ONLY) ? "flex" : "none";'), "Google Drive okvir skriven u demou");
 
+  // applyMergedTracks: demo baza samo dok nema vlastitih ruta; u ?demo=1 nikad vlastite.
   const iAm = script.indexOf("function applyMergedTracks()");
   const iAmEnd = script.indexOf("function decodePolyline(", iAm);
-  const iAuto = script.indexOf("function maybeAutoHideDemoRoutes()");
-  const iAutoEnd = script.indexOf("document.getElementById(\"toggleDemoHideBtn\")", iAuto);
-  assert.ok(iAm !== -1 && iAmEnd !== -1 && iAuto !== -1 && iAutoEnd !== -1);
-
-  const ls = new Map();
-  const toasts = [];
-  const undoBtn = { onclick: null };
-  const fakeDoc = { getElementById: (id) => (id === "undoHideDemoBtn" ? undoBtn : null) };
-  const ctx = {
-    HAS_LIVE: false,
-    IS_DEMO_MODE: true,
-    WANT_DEMO: false,
-    HIDE_DEMO: false,
-    BASE_DATA: { summary: {}, gear: [], tracks: [{ id: "demo_1", n: "Demo 1", c: "hike", d: "2026-01-01", t: "10:00", p: "_p~iF~ps|U_ulLnnqC" }], planned: [] },
-    LOCAL_ROUTES: [{ id: "idb_1", n: "Moja ruta", c: "hike", d: "2026-12-12", t: "09:00", p: "_p~iF~ps|U_ulLnnqC", local: true }],
-    TRACKS: [],
-    PLANNED: [],
-    GEAR: [],
-    SEA_TILES: [],
-    DATA: {},
-    COMPLETED_CAT_KEYS: ["bike_road", "bike_gravel", "bike_mtb", "bike_ride", "hike", "walk"],
-    decodedCache: new Map(),
-    lodCache: new Map(),
-    endpointCache: null,
-    explorerStatsCache: null,
-    localStorage: { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)) },
-    document: fakeDoc,
-    Set,
-    normalizeCategory: (c) => ({ c, cm: 0 }),
-    rebuildTrackIndex: () => {},
-    syncDemoBanner: () => {},
-    refreshYearSelects: () => {},
-    renderCatButtons: () => {},
-    applyFilters: () => {},
-    renderHomeView: () => {},
-    showSyncToastHtml: (msg) => toasts.push(msg),
-    showSyncToast: (msg) => toasts.push(msg),
+  const demoTrack = { id: "demo_1", n: "Demo 1", c: "hike", d: "2026-01-01", t: "10:00", p: "_p~iF~ps|U_ulLnnqC" };
+  const myTrack = { id: "idb_1", n: "Moja ruta", c: "hike", d: "2026-12-12", t: "09:00", p: "_p~iF~ps|U_ulLnnqC", local: true };
+  const mkCtx = (o) => {
+    const ctx = {
+      HAS_LIVE: false, IS_DEMO_MODE: true, DEMO_ONLY: false,
+      BASE_DATA: { summary: {}, gear: [], tracks: [demoTrack], planned: [] },
+      LOCAL_ROUTES: [], TRACKS: [], PLANNED: [], GEAR: [], SEA_TILES: [], DATA: {},
+      COMPLETED_CAT_KEYS: ["bike_road", "bike_gravel", "bike_mtb", "bike_ride", "hike", "walk"],
+      Set, normalizeCategory: (c) => ({ c, cm: 0 }), rebuildTrackIndex: () => {}, syncDemoBanner: () => {},
+      ...o,
+    };
+    vm.createContext(ctx);
+    vm.runInContext(script.slice(iAm, iAmEnd), ctx);
+    ctx.applyMergedTracks();
+    return Array.from(ctx.TRACKS, (t) => t.id);
   };
-  vm.createContext(ctx);
-  vm.runInContext(`${script.slice(iAm, iAmEnd)}\n${script.slice(iAuto, iAutoEnd)}`, ctx);
+  assert.deepEqual(mkCtx({}), ["demo_1"], "bez vlastitih ruta: demo");
+  assert.deepEqual(mkCtx({ LOCAL_ROUTES: [myTrack] }), ["idb_1"], "s vlastitim rutama: samo vlastite");
+  assert.deepEqual(mkCtx({ DEMO_ONLY: true }), ["demo_1"], "?demo=1: samo demo");
+  assert.deepEqual(mkCtx({ IS_DEMO_MODE: false, BASE_DATA: { tracks: [{ ...demoTrack, id: "live_1" }], planned: [] }, LOCAL_ROUTES: [myTrack] }).sort(), ["idb_1", "live_1"], "self-hosted: live + lokalne kao prije");
 
-  ctx.applyMergedTracks();
-  assert.equal(ctx.TRACKS.length, 2);
-  const hid = ctx.maybeAutoHideDemoRoutes();
-  assert.equal(hid, true);
-  assert.equal(ctx.HIDE_DEMO, true);
-  assert.equal(ls.get("moje_rute_hide_demo"), "1");
-  assert.equal(ctx.TRACKS.length, 1);
-  assert.equal(ctx.TRACKS[0].id, "idb_1");
-  assert.ok(toasts.some((t) => t.includes("Vrati")));
-
-  // ?demo=1 mora prikazati demo bez brisanja moje_rute_hide_demo
-  ctx.WANT_DEMO = true;
-  ctx.applyMergedTracks();
-  assert.equal(ctx.TRACKS.length, 2);
-  assert.equal(ls.get("moje_rute_hide_demo"), "1");
+  // MojeRuteDB u ?demo=1 ne otvara IndexedDB uopće.
+  const iDb = script.indexOf("const MojeRuteDB = (() => {");
+  const iDbEnd = script.indexOf("function encodePolyline(", iDb);
+  let opened = 0;
+  const dbCtx = { DEMO_ONLY: true, Promise, Error, Array, indexedDB: { open() { opened++; throw new Error("ne smije se otvoriti"); } } };
+  vm.createContext(dbCtx);
+  vm.runInContext(`${script.slice(iDb, iDbEnd)}\nthis.DB = MojeRuteDB;`, dbCtx);
+  assert.deepEqual(Array.from(await dbCtx.DB.getAll()), []);
+  await assert.rejects(dbCtx.DB.putMany([myTrack]));
+  await assert.rejects(dbCtx.DB.remove("idb_1"));
+  await assert.rejects(dbCtx.DB.clearAll());
+  assert.equal(opened, 0, "demo ne smije otvoriti korisnikovu IndexedDB bazu");
 });
 
 test("nova klasifikacija biciklizma: normalizeCategory, vault migracija, commute mjesta i filter", () => {
@@ -1235,6 +1218,7 @@ test("A4: bez poslužitelja openUploadModal('server_planned') bira idb_planned i
   };
   const ctx = {
     serverApiAvailable: false,
+    DEMO_ONLY: false,
     uploadTargetSel: targetSel,
     uploadGarminRow: garminRow,
     uploadStatus: statusEl,
@@ -1338,7 +1322,7 @@ test("backlog: deklinacija ruta, min/max timestamp trajanje, pace bez 0 km/h, Ka
   assert.equal(ctx.fmt(22), "rute");
   assert.equal(ctx.fmt(25), "ruta");
 
-  assert.ok(script.includes("!WANT_APP && !WANT_DEMO && !HIDE_DEMO && IS_DEMO_MODE"), "Gumb Ukloni demo ture mora biti skriven u ?app=1");
+  assert.ok(/if \(DEMO_ONLY\) \{\s*demoToggleBtn\.style\.display = "block";/.test(script), "Gumb Otvori aplikaciju smije biti vidljiv samo u ?demo=1");
   assert.ok(script.includes("moje_rute_sw_cache"), "SW obavijest mora pamtiti zadnji viđeni CACHE_NAME");
   assert.ok(swCode.includes("removedOldAppCache"), "sw.js smije slati SW_UPDATED samo kad je obrisan stari cache");
   assert.ok(!script.includes("Tempo (${t.spd} km/h)"), "Detalji ne smiju prikazivati Tempo (0 km/h) bez trajanja");

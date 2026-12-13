@@ -20,7 +20,7 @@ description: "Documentation for My Routes: a free open-source PWA map of all you
 | **Self-Hosted** | Yes | Own Python API + `tracks_data.js` — **single shared database per instance** | Users with their own Linux server / Docker host |
 
 !!! info "Who sees what data?"
-    * **Demo & Google Drive:** each visitor sees the built-in demo routes + **only their own** local routes from their browser and personal Google Drive. Nobody else can access your routes.
+    * **Demo & Google Drive:** demo view (`?demo=1`) shows only the built-in demo routes and does not read your data. In the app (`?app=1`) each visitor sees **only their own** routes from their browser and personal Google Drive, without demo routes. Nobody else can access your routes.
     * **Self-Hosted (Docker / `systemd`):** the app does not isolate multiple users within one instance — anyone with access to the instance (HTTP Basic Auth / API token) sees the **same shared archive** in `tracks_data.js`. For separate accounts, run a separate instance (separate `data/` volume) or use personal Google Drive sync.
 
 ## Quick Start Without a Server

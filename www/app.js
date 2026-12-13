@@ -35,16 +35,20 @@
     let _savedMode = "";
     try { _savedMode = localStorage.getItem("moje_rute_mode") || ""; } catch (_) {}
     const WANT_APP = !WANT_DEMO && (WANT_APP_PARAM || _savedMode === "app");
-    let HIDE_DEMO = false;
-    try { HIDE_DEMO = localStorage.getItem("moje_rute_hide_demo") === "1"; } catch (_) {}
+    // ?demo=1 je izolirani prikaz za razgledavanje: samo ugrađene demo rute. Ne čita i ne piše
+    // korisnikove podatke (IndexedDB, Google Drive, privacy zone, spremljeni pogled, geolokacija, poslužitelj).
+    const DEMO_ONLY = WANT_DEMO;
+    // Stara postavka miješanja demo i vlastitih ruta više ne postoji.
+    try { localStorage.removeItem("moje_rute_hide_demo"); } catch (_) {}
     const IS_DEMO_MODE = WANT_DEMO || (!WANT_APP && !HAS_LIVE && !HAD_LIVE && !!window.GARMIN_MAP_DEMO_DATA);
     const IS_OFFLINE_MISSING = !HAS_LIVE && HAD_LIVE && !WANT_DEMO;
-    let BASE_DATA = (IS_DEMO_MODE && window.GARMIN_MAP_DEMO_DATA)
-      ? window.GARMIN_MAP_DEMO_DATA
-      : (LIVE_DATA || { summary: {}, gear: [], tracks: [], planned: [] });
+    const EMPTY_DATA = { summary: {}, gear: [], tracks: [], planned: [] };
+    let BASE_DATA = DEMO_ONLY
+      ? (window.GARMIN_MAP_DEMO_DATA || EMPTY_DATA)
+      : ((IS_DEMO_MODE && window.GARMIN_MAP_DEMO_DATA) ? window.GARMIN_MAP_DEMO_DATA : (LIVE_DATA || EMPTY_DATA));
     let DATA = BASE_DATA;
     let LOCAL_ROUTES = [];
-    let serverApiAvailable = HAS_LIVE;
+    let serverApiAvailable = HAS_LIVE && !DEMO_ONLY;
     let serverAuthRequired = false;
     let serverTokenValid = false;
 
@@ -109,7 +113,7 @@
       const dbl = document.getElementById("demoBannerTxt");
       const dbr = document.getElementById("demoReloadBtn");
       const dbc = document.getElementById("demoCloseBtn");
-      const showDemo = !WANT_APP && (WANT_DEMO || !HAS_LIVE) && ((IS_DEMO_MODE && (WANT_DEMO || !HIDE_DEMO || LOCAL_ROUTES.length === 0)) || IS_OFFLINE_MISSING);
+      const showDemo = DEMO_ONLY || (!WANT_APP && ((IS_DEMO_MODE && LOCAL_ROUTES.length === 0) || IS_OFFLINE_MISSING));
       if (!db) return;
       if (!showDemo) { db.style.display = "none"; return; }
       if (dbl) {
@@ -142,6 +146,11 @@
     const MojeRuteDB = (() => {
       const DB_NAME = "moje_rute_local_db";
       const STORE = "routes";
+      // Demo prikaz nikad ne otvara korisnikovu bazu: ne čita je i ne piše u nju.
+      const demoOnly = () => typeof DEMO_ONLY !== "undefined" && DEMO_ONLY;
+      const demoBlocked = () => Promise.reject(new Error(
+        (typeof tr === "function" ? tr("Demo prikaz je samo za razgledavanje. Za svoje rute otvori aplikaciju.", "Demo view is for browsing only. Open the app for your own routes.") : "Demo prikaz je samo za razgledavanje.")
+      ));
       function openDb() {
         return new Promise((resolve, reject) => {
           if (typeof indexedDB === "undefined") { reject(new Error("IndexedDB nije dostupan")); return; }
@@ -171,6 +180,7 @@
       }
       return {
         async getAll() {
+          if (demoOnly()) return [];
           try {
             const out = await withStore("readonly", (st, setRes) => {
               const rq = st.getAll();
@@ -180,17 +190,20 @@
           } catch (_) { return []; }
         },
         async putMany(items) {
+          if (demoOnly()) return demoBlocked();
           if (!items.length) return;
           return withStore("readwrite", (st) => {
             items.forEach(item => st.put(item));
           });
         },
         async remove(id) {
+          if (demoOnly()) return demoBlocked();
           return withStore("readwrite", (st) => {
             st.delete(id);
           });
         },
         async clearAll() {
+          if (demoOnly()) return demoBlocked();
           return withStore("readwrite", (st) => {
             st.clear();
           });
@@ -881,6 +894,7 @@
 
     function getEffectiveBrowserPrivacyZones(explicitZones = null, explicitPlaces = null) {
       const readLs = (key) => {
+        if (typeof DEMO_ONLY !== "undefined" && DEMO_ONLY) return [];
         try {
           const raw = typeof localStorage !== "undefined" ? localStorage.getItem(key) : "";
           const parsed = raw ? JSON.parse(raw) : [];
@@ -1296,7 +1310,8 @@
 
     function applyMergedTracks() {
       const serverIds = new Set([...(BASE_DATA.tracks || []), ...(BASE_DATA.planned || [])].map(x => x.id));
-      const useDemoBase = WANT_DEMO || !(!HAS_LIVE && HIDE_DEMO && LOCAL_ROUTES.length > 0);
+      // Demo i vlastite rute se nikad ne prikazuju zajedno: demo baza vrijedi samo dok nema vlastitih ruta.
+      const useDemoBase = DEMO_ONLY || !IS_DEMO_MODE || LOCAL_ROUTES.length === 0;
       const normalizeLiveTrack = (t) => {
         if (!t || t.c === "planned") return t;
         if (COMPLETED_CAT_KEYS.includes(t.c) && (!t.cm || t.cm_src === "manual" || t.cm_src === "places")) return t;
@@ -1407,7 +1422,7 @@
     let savedViewport = null;
     let restoringViewport = false;
     let viewportRestoreTimer = null;
-    try {
+    if (!DEMO_ONLY) try {
       const rawVp = JSON.parse(localStorage.getItem(VIEWPORT_KEY) || "null");
       if (rawVp && Number.isFinite(rawVp.lat) && Number.isFinite(rawVp.lng) && Number.isFinite(rawVp.z) &&
           Math.abs(rawVp.lat) <= 85 && Math.abs(rawVp.lng) <= 180 && rawVp.z >= 2 && rawVp.z <= 20) {
@@ -1415,7 +1430,7 @@
       }
     } catch (_) {}
     function persistCurrentViewport() {
-      if (restoringViewport || liveNav.active) return;
+      if (DEMO_ONLY || restoringViewport || liveNav.active) return;
       if (typeof appView !== "undefined" && appView === "stats") return;
       const c = map.getCenter();
       const z = map.getZoom();
@@ -6035,6 +6050,7 @@
     if (uploadTypeEl) uploadTypeEl.onchange = () => { uploadTypeUserChanged = true; };
 
     function openUploadModal(defaultTarget = null) {
+      if (DEMO_ONLY) { showDemoOnlyNotice(); return; }
       uploadStatus.textContent = "";
       uploadTypeUserChanged = false;
       const dRow = document.getElementById("uploadDateRow");
@@ -8269,13 +8285,13 @@
       const docsUrl = APP_LANG === "en" ? "../docs/en/" : "../docs/";
       const items = APP_LANG === "en" ? [
         ["1. Where is my data stored?", "Without a server, routes are saved locally in your browser (IndexedDB). Signing in with Google syncs them via your personal hidden Google Drive app folder — we have no server that sees your routes."],
-        ["2. Importing routes (GPX / FIT / TCX / KML / ZIP)", "Click Upload (or drag & drop files). Supports individual files, Strava bulk exports (.zip with activities.csv and .fit.gz/.gpx.gz), and Garmin bulk exports (.zip with nested UploadedFiles_*.zip; if over 4 GB / ZIP64, extract and select UploadedFiles_*_Part*.zip directly). Duplicates and unsupported sports (running, swimming) are skipped automatically. Demo routes are never saved. They hide after your first import; in demo view click Show only my routes."],
+        ["2. Importing routes (GPX / FIT / TCX / KML / ZIP)", "Click Upload (or drag & drop files). Supports individual files, Strava bulk exports (.zip with activities.csv and .fit.gz/.gpx.gz), and Garmin bulk exports (.zip with nested UploadedFiles_*.zip; if over 4 GB / ZIP64, extract and select UploadedFiles_*_Part*.zip directly). Duplicates and unsupported sports (running, swimming) are skipped automatically. Demo routes are never saved and never shown next to yours: they hide after your first import. Demo view (?demo=1) is for browsing only: it does not show your routes, accept uploads or connect to Google Drive."],
         ["3. Privacy zones & Work places", "In the Route database card open 'Privacy zones & Work'. Click 'Use map center' to mark your home or office and set a radius (default 300 m). New imports are trimmed automatically; click 'Apply privacy zones' to trim existing routes. Work places also auto-tag commute rides."],
         ["4. Map, Heatmap, Public GPS, Squares & 3D", "Heatmap shows the density of your own routes; Public GPS shows anonymous OpenStreetMap tracks to discover new trails. Squares highlights your Explorer Tiles Z14 and Max Square. Click any route for ClimbPro climb grading, surface breakdown, 3D Cube and 3D Flyover."],
         ["5. Units & Language", "Use the top-bar toggles (km / mi and HR / EN) at any time. All stored values remain metric; conversion applies on display only."]
       ] : [
         ["1. Gdje su spremljeni moji podaci?", "Bez poslužitelja rute se spremaju lokalno u tvom pregledniku (IndexedDB). Prijava s Googleom sinkronizira ih preko skrivene mape tvog osobnog Google Drivea — nemamo poslužitelj koji vidi tvoje rute."],
-        ["2. Kako uvesti rute (GPX / FIT / TCX / KML / ZIP)", "Klikni Učitaj (ili povuci datoteke). Podržane su pojedinačne datoteke, cijeli Strava export (.zip s activities.csv i .fit.gz/.gpx.gz) te Garmin bulk export (.zip s ugniježđenim UploadedFiles_*.zip; ako je arhiva veća od 4 GB / ZIP64, raspakiraj je i odaberi sve UploadedFiles_*_Part*.zip datoteke odjednom). Duplikati i nepodržani sportovi (trčanje, plivanje) automatski se preskaču. Demo rute se ne spremaju. Nakon prvog uvoza sakriju se same, a u demo prikazu klikni Prikaži samo moje rute."],
+        ["2. Kako uvesti rute (GPX / FIT / TCX / KML / ZIP)", "Klikni Učitaj (ili povuci datoteke). Podržane su pojedinačne datoteke, cijeli Strava export (.zip s activities.csv i .fit.gz/.gpx.gz) te Garmin bulk export (.zip s ugniježđenim UploadedFiles_*.zip; ako je arhiva veća od 4 GB / ZIP64, raspakiraj je i odaberi sve UploadedFiles_*_Part*.zip datoteke odjednom). Duplikati i nepodržani sportovi (trčanje, plivanje) automatski se preskaču. Demo rute se ne spremaju i nikad se ne prikazuju uz tvoje: nakon prvog uvoza sakriju se same. Demo prikaz (?demo=1) je samo za razgledavanje: ne prikazuje tvoje rute, ne prima uvoz i ne spaja se na Google Drive."],
         ["3. Privacy zone & Mjesta za posao", "U kartici Baza ruta otvori 'Privacy zone & Posao'. Klikni 'Uzmi centar karte' da označiš kuću ili posao i postavi radijus (zadano 300 m). Novi uvozi režu se automatski, a za postojeće rute klikni 'Primijeni privacy zone'. Mjesta za posao automatski označavaju i vožnje na posao."],
         ["4. Karta, Heatmapa, Javni GPS, Kvadrati & 3D", "Heatmapa prikazuje gustoću tvojih prolazaka; Javni GPS prikazuje anonimne javne OpenStreetMap tragove za otkrivanje novih staza. Kvadrati ističu osvojene Explorer kvadrate Z14 i Max Kvadrat. Klikom na rutu dobivaš ClimbPro analizu uspona, udio podloge, 3D Kocku i 3D Flyover."],
         ["5. Mjerne jedinice & Jezik", "U gornjoj traci možeš u svakom trenutku prebaciti km / mi i HR / EN. Sve spremljene vrijednosti ostaju metričke; pretvorba se primjenjuje samo na prikazu."]
@@ -8355,6 +8371,12 @@
           `Učitano ${TRACKS.length} aktivnosti i ${PLANNED.length} planiranih ruta.${localCnt ? ` (+${localCnt} lokalno u IndexedDB)` : ""}${tokenNote}`,
           `Loaded ${TRACKS.length} activities and ${PLANNED.length} planned routes.${localCnt ? ` (+${localCnt} locally in IndexedDB)` : ""}${tokenNote}`
         );
+      } else if (DEMO_ONLY) {
+        badge.textContent = tr("Demo način", "Demo mode");
+        meta.textContent = tr(
+          "Prikazane su samo ugrađene demo rute. Ovdje se ne prikazuju i ne spremaju tvoje rute; za njih otvori aplikaciju.",
+          "Showing built-in demo routes only. Your own routes are not shown or saved here; open the app for them."
+        );
       } else if (localCnt > 0) {
         badge.textContent = `IndexedDB (${localCnt})`;
         meta.textContent = tr(
@@ -8379,15 +8401,14 @@
       localTools.style.display = localCnt > 0 ? "flex" : "none";
       const apBtn = document.getElementById("applyPrivacyLocalBtn");
       if (apBtn) apBtn.style.display = (localCnt > 0 && getEffectiveBrowserPrivacyZones().length > 0) ? "inline-flex" : "none";
-      if (!HAS_LIVE && !WANT_APP && WANT_DEMO && localCnt > 0) {
+      if (DEMO_ONLY) {
         demoToggleBtn.style.display = "block";
-        demoToggleBtn.textContent = tr("Prikaži samo moje rute", "Show only my routes");
-      } else if (!HAS_LIVE && !WANT_APP && !WANT_DEMO && !HIDE_DEMO && IS_DEMO_MODE && localCnt > 0 && window.GARMIN_MAP_DEMO_DATA) {
-        demoToggleBtn.style.display = "block";
-        demoToggleBtn.textContent = tr("Ukloni demo ture", "Remove demo routes");
+        demoToggleBtn.textContent = tr("Otvori aplikaciju", "Open app");
       } else {
         demoToggleBtn.style.display = "none";
       }
+      const privBtn = document.getElementById("openPrivacyModalBtn");
+      if (privBtn) privBtn.style.display = DEMO_ONLY ? "none" : "";
       if (typeof GoogleDriveSync !== "undefined") {
         GoogleDriveSync.renderUi();
       }
@@ -8879,7 +8900,7 @@
         seen.add(extra.id);
       }
 
-      const isDemoActive = !HAS_LIVE && IS_DEMO_MODE && (WANT_DEMO || !HIDE_DEMO || !LOCAL_ROUTES.length);
+      const isDemoActive = DEMO_ONLY || (IS_DEMO_MODE && !LOCAL_ROUTES.length);
       const footTxt = LOCAL_ROUTES.length && !serverApiAvailable && !HAS_LIVE
         ? tr("Sve rute na jednoj karti · Lokalna baza", "All routes on one map · Local database")
         : (isDemoActive && !LOCAL_ROUTES.length
@@ -9416,7 +9437,7 @@
         }
       }
       async function pullAndMerge(pushAfter = false) {
-        if (!session) return;
+        if (!session || DEMO_ONLY) return;
         syncing = true; renderUi();
         try {
           if (!(await ensureBoundAccount())) return;
@@ -9543,6 +9564,7 @@
         }
       }
       async function signIn() {
+        if (DEMO_ONLY) { showDemoOnlyNotice(); return; }
         const cid = getClientId();
         if (!cid) {
           const panel = document.getElementById("gdriveCfgPanel");
@@ -9594,6 +9616,7 @@
         if (ob && ob.open) ob.close();
       }
       function maybeShowOnboarding() {
+        if (DEMO_ONLY) return;
         if (!embeddedClientId() || isSignedIn() || owner.get()) return;
         if (HAS_LIVE && !WANT_DEMO && !WANT_APP) return;
         try { if (!WANT_APP && localStorage.getItem(ONBOARD_KEY)) return; } catch (_) { return; }
@@ -9612,7 +9635,8 @@
       function renderUi() {
         const box = document.getElementById("gdriveBox");
         if (!box) return;
-        box.style.display = (!HAS_LIVE || WANT_DEMO) ? "flex" : "none";
+        // Demo prikaz se nikad ne spaja na Google Drive.
+        box.style.display = (!HAS_LIVE && !DEMO_ONLY) ? "flex" : "none";
         const st = document.getElementById("gdriveStatus");
         const who = document.getElementById("gdriveAccount");
         const inBtn = document.getElementById("gdriveSignInBtn");
@@ -9796,63 +9820,29 @@
       try { localStorage.removeItem("moje_rute_commute_places"); } catch (_) {}
       await refreshFromLocalDb(null);
     };
-    function maybeAutoHideDemoRoutes() {
-      const justAddedCount = arguments.length ? Number(arguments[0] || 0) : 0;
-      if (!HAS_LIVE && WANT_DEMO && LOCAL_ROUTES.length > 0 && justAddedCount > 0) {
-        const _tr = typeof tr === "function" ? tr : (h) => h;
-        showSyncToastHtml(
-          `${_tr("Rute su učitane uz demo prikaz.", "Routes imported alongside demo.")} <button id="switchToMyRoutesBtn" type="button" class="mini-btn" style="margin-left:8px;padding:2px 8px;">${_tr("Prikaži samo moje rute", "Show only my routes")}</button>`,
-          "ok",
-          10000
-        );
-        const sbtn = document.getElementById("switchToMyRoutesBtn");
-        if (sbtn) sbtn.onclick = () => { location.href = "?app=1" + (APP_LANG === "en" ? "&lang=en" : ""); };
-        return false;
-      }
-      if (HAS_LIVE || WANT_DEMO || !IS_DEMO_MODE || HIDE_DEMO || LOCAL_ROUTES.length === 0) return false;
-      let savedPref = null;
-      try { savedPref = localStorage.getItem("moje_rute_hide_demo"); } catch (_) {}
-      if (savedPref === "0") return false;
-      HIDE_DEMO = true;
-      try { localStorage.setItem("moje_rute_hide_demo", "1"); } catch (_) {}
-      applyMergedTracks();
-      decodedCache.clear(); lodCache.clear(); endpointCache = null; explorerStatsCache = null;
-      refreshYearSelects(); renderCatButtons(); applyFilters(false);
-      if (typeof renderCatButtons === "function") renderCatButtons();
-      if (typeof renderHomeView === "function") renderHomeView();
+    function showDemoOnlyNotice() {
       const _tr = typeof tr === "function" ? tr : (h) => h;
       showSyncToastHtml(
-        `${_tr("Demo ture su sakrivene — prikazujemo samo tvoje.", "Demo routes hidden — showing only yours.")} <button id="undoHideDemoBtn" type="button" class="mini-btn" style="margin-left:8px;padding:2px 8px;">${_tr("Vrati", "Undo")}</button>`,
+        `${_tr("Demo prikaz je samo za razgledavanje: ne prikazuje i ne sprema tvoje rute.", "Demo view is for browsing only: it does not show or save your routes.")} <button id="demoOpenAppBtn" type="button" class="mini-btn" style="margin-left:8px;padding:2px 8px;">${_tr("Otvori aplikaciju", "Open app")}</button>`,
         "ok",
         10000
       );
-      const ubtn = document.getElementById("undoHideDemoBtn");
-      if (ubtn) {
-        ubtn.onclick = () => {
-          HIDE_DEMO = false;
-          try { localStorage.setItem("moje_rute_hide_demo", "0"); } catch (_) {}
-          applyMergedTracks();
-          decodedCache.clear(); lodCache.clear(); endpointCache = null; explorerStatsCache = null;
-          refreshYearSelects(); renderCatButtons(); applyFilters(false);
-          if (typeof renderCatButtons === "function") renderCatButtons();
-      if (typeof renderHomeView === "function") renderHomeView();
-          showSyncToast("Demo ture su vraćene.", "");
-        };
-      }
+      const b = document.getElementById("demoOpenAppBtn");
+      if (b) b.onclick = openOwnWorkspace;
+    }
+    function openOwnWorkspace() {
+      location.href = "?app=1" + (APP_LANG === "en" ? "&lang=en" : "");
+    }
+    // Bez parametara demo rute vrijede samo dok nema vlastitih (applyMergedTracks); ovdje samo obavijest.
+    let demoHiddenNoticeShown = false;
+    function maybeAutoHideDemoRoutes() {
+      if (DEMO_ONLY || !IS_DEMO_MODE || HAS_LIVE || LOCAL_ROUTES.length === 0 || demoHiddenNoticeShown) return false;
+      demoHiddenNoticeShown = true;
+      showSyncToast(tr("Demo rute su sakrivene, prikazujemo samo tvoje.", "Demo routes hidden, showing only yours."), "ok");
       return true;
     }
 
-    document.getElementById("toggleDemoHideBtn").onclick = () => {
-      if (WANT_DEMO) {
-        location.href = "?app=1" + (APP_LANG === "en" ? "&lang=en" : "");
-        return;
-      }
-      HIDE_DEMO = true;
-      try { localStorage.setItem("moje_rute_hide_demo", "1"); } catch (_) {}
-      applyMergedTracks();
-      decodedCache.clear(); lodCache.clear(); endpointCache = null; explorerStatsCache = null;
-      refreshYearSelects(); renderCatButtons(); applyFilters(false); renderHomeView();
-    };
+    document.getElementById("toggleDemoHideBtn").onclick = openOwnWorkspace;
 
     renderCatButtons();
     applyFilters(false);
@@ -9860,7 +9850,7 @@
     refreshFromLocalDb().then(() => {
       const isStaticHosted = /(?:^|\.)(github\.io|pages\.dev)$/i.test(location.hostname) || location.protocol === "file:" || GoogleDriveSync.hasEmbeddedClientId();
       GoogleDriveSync.maybeShowOnboarding();
-      if (isStaticHosted) {
+      if (isStaticHosted || DEMO_ONLY) {
         serverApiAvailable = false;
         document.getElementById("syncLatestBtn").style.display = "none";
         renderHomeSourceCard();
@@ -9906,7 +9896,8 @@
         };
       }
     });
-    locateDevice(true);
+    // Demo se ne centrira na lokaciju uređaja (screenshot demoa ne smije otkriti kvart).
+    if (!DEMO_ONLY) locateDevice(true);
 
     let deferredPrompt = null;
     const installBtn = document.getElementById("installBtn");

@@ -7,7 +7,7 @@ description: "Korisnički vodič za Moje Rute: uvoz GPX, FIT, TCX, KML i Garmin/
 ## Kako početi
 
 * **Otvori aplikaciju (`?app=1`):** pokreće aplikaciju bez ugrađenih demo ruta — možeš se prijaviti Google računom (tvoje rute se čuvaju u skrivenoj mapi tvog Google Drivea) ili nastaviti lokalno u pregledniku (`IndexedDB`). Izbor načina pamti se u pregledniku (`moje_rute_mode`).
-* **Demo (`?demo=1`):** prikazuje ugrađene ogledne rute za razgledavanje bez prijave.
+* **Demo (`?demo=1`):** prikazuje **samo** ugrađene ogledne rute za razgledavanje bez prijave. Demo prikaz ne čita i ne mijenja tvoje podatke: ne prikazuje tvoje rute, ne vraća zadnji pogled karte ni tvoju lokaciju, ne čita privacy zone, ne prima uvoz i ne spaja se na Google Drive. Gumb *Otvori aplikaciju* vodi u tvoj prostor (`?app=1`).
 * **Jedinice i jezik:** prekidači `km / mi` i `HR / EN` u gornjoj traci rade u svakom trenutku. Svi spremljeni podaci ostaju metrički, a pretvorba se primjenjuje samo na prikazu (`mi`, `ft`, `mph`, `min/mi`, `°F`).
 
 Sučelje aplikacije podijeljeno je na četiri glavna pogleda: **Pregled**, **Karta ruta**, **Planirano** i **Statistika** (uz tamnu i svijetlu temu te mobilnu navigaciju).
@@ -67,5 +67,5 @@ Sve datoteke obrađuju se lokalno u pregledniku (bez slanja na naš poslužitelj
 * **Garmin Connect bulk export (GDPR):** na Garmin Account Managementu zatraži izvoz podataka (*Export Your Data*) i preuzmi ZIP arhivu. Ubaci cijeli ZIP ili pojedinačne `DI_CONNECT/DI-Connect-Uploaded-Files/UploadedFiles_*_Part*.zip` datoteke u **Učitaj**. Ugniježđene ZIP arhive raspakiraju se automatski, a uvoze se biciklističke, planinarske i pješačke aktivnosti. Sport se čita iz FIT datoteke. Ako je export u ZIP64 formatu (veći od 4 GB) ili je datoteka veća od 1,8 GB, raspakiraj ga na računalu i odaberi sve `UploadedFiles_*_Part*.zip` datoteke odjednom.
 * **Pojedinačne rute:** možeš uvesti pojedinačne `.gpx`, `.fit`, `.tcx` ili `.kml`/`.kmz` datoteke s bilo kojeg uređaja ili servisa (Garmin, Komoot, RideWithGPS, Suunto).
 * **Automatska deduplikacija:** ako ponovno uvezeš noviji export ili istu arhivu, već postojeće rute se automatski prepoznaju i preskaču bez stvaranja duplikata.
-* **Demo rute:** nikad se ne spremaju u preglednik ni na Google Drive. Na `/app/` se nakon prvog uvoza automatski sakriju (ili klikni *Ukloni demo ture*). U demo prikazu (`?demo=1`) ostaju uz tvoje rute dok ne klikneš *Prikaži samo moje rute*, koji te prebacuje na tvoj prostor (`?app=1`).
+* **Demo rute:** nikad se ne spremaju u preglednik ni na Google Drive i nikad se ne prikazuju uz tvoje rute. Na `/app/` bez parametara vidljive su samo dok nemaš vlastitih ruta i nakon prvog uvoza automatski se sakriju. Demo prikaz (`?demo=1`) uvijek prikazuje samo demo rute; za uvoz klikni *Otvori aplikaciju*.
 * **Google Drive:** trezor ruta na Driveu može imati najviše ~29 MB (JSON). Za više od 5 MB automatski se koristi *resumable* prijenos.

@@ -8,7 +8,7 @@ description: "Kako Moje Rute čuva privatnost: rute ostaju u pregledniku ili na 
 
 ## 1. Lokalna pohrana u pregledniku (`IndexedDB`)
 
-Kada aplikaciju koristiš u **Demo / GitHub Pages načinu**:
+Kada aplikaciju koristiš na **GitHub Pagesu bez poslužitelja** (*Otvori aplikaciju*, `?app=1`):
 
 * Sve datoteke učitane putem **+ Učitaj** spremaju se lokalno u preglednik u `IndexedDB` (`moje_rute_local_db`).
 * Tvoje rute nikada se ne šalju na tuđi poslužitelj — sve parsiranje (`.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip`, `.json`) odvija se lokalno u JavaScriptu.
@@ -91,5 +91,5 @@ Vlasnici službene instalacije: [Održavanje Google prijave](odrzavanje-google-o
 }
 ```
 
-* **Izolacija korisnika (Demo vs Self-Hosted):** u Demo i App (`?app=1`) načinu svaki korisnik u svom pregledniku (`IndexedDB`) i svom Google Drive `appDataFolder`-u vidi **isključivo svoje rute**. App način uopće ne učitava ugrađene demo podatke, a demo ture se nikad ne spremaju na Google Drive. Nasuprot tome, Self-Hosted instalacija nema višekorisničku izolaciju baze — svi prijavljeni korisnici na istoj instanci dijele zajednički `tracks_data.js`.
+* **Izolacija korisnika (Demo vs Self-Hosted):** u App (`?app=1`) načinu svaki korisnik u svom pregledniku (`IndexedDB`) i svom Google Drive `appDataFolder`-u vidi **isključivo svoje rute**, bez demo ruta. Demo prikaz (`?demo=1`) pokazuje samo ugrađene demo rute i ne čita ni ne piše `IndexedDB`, Google Drive, privacy zone, mjesta za posao ni spremljeni pogled karte, pa ga je sigurno dijeliti ili snimiti zaslon. Demo ture se nikad ne spremaju na Google Drive. Nasuprot tome, Self-Hosted instalacija nema višekorisničku izolaciju baze — svi prijavljeni korisnici na istoj instanci dijele zajednički `tracks_data.js`.
 * **Dijeljeni origin na GitHub Pagesu:** ako samostalno hostaš na `<org>.github.io`, zapamti da svi Pages projekti iste organizacije dijele `IndexedDB`/`localStorage` — za produkcijsko samohostanje koristi vlastitu domenu ili jedan Pages repo po organizaciji. Na javnom portalu Cloudflare Web Analytics svjesno ostaje samo na landingu (`/`) i dokumentaciji (`/docs/`), nikad u `/app/`, uz preporuku izdvajanja `/app/` na zasebnu poddomenu/origin za potpunu izolaciju origina.

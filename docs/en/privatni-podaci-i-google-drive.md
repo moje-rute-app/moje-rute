@@ -8,7 +8,7 @@ description: "How My Routes protects your privacy: routes stay in your browser o
 
 ## 1. Local Storage in the Browser (`IndexedDB`)
 
-When using the app in **Demo / GitHub Pages mode**:
+When using the app on **GitHub Pages without a server** (*Open app*, `?app=1`):
 
 * All files imported via **+ Upload** are stored locally in your browser in `IndexedDB` (`moje_rute_local_db`).
 * Your routes are never sent to a third-party server — all parsing (`.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip`, `.json`) runs locally in JavaScript.
@@ -91,5 +91,5 @@ Owners of the official deployment: see [Google Sign-In Maintenance](odrzavanje-g
 }
 ```
 
-* **User isolation (Demo vs Self-Hosted):** in Demo and App (`?app=1`) modes, each user sees **only their own routes** in their browser (`IndexedDB`) and their Google Drive `appDataFolder`. App mode never loads built-in demo data, and demo routes are never saved to Google Drive. In contrast, a Self-Hosted instance has no multi-user database isolation — all authenticated users on the same instance share `tracks_data.js`.
+* **User isolation (Demo vs Self-Hosted):** in App (`?app=1`) mode, each user sees **only their own routes** in their browser (`IndexedDB`) and their Google Drive `appDataFolder`, without demo routes. Demo view (`?demo=1`) shows only the built-in demo routes and never reads or writes `IndexedDB`, Google Drive, privacy zones, work places or the saved map view, so it is safe to share or screenshot. Demo routes are never saved to Google Drive. In contrast, a Self-Hosted instance has no multi-user database isolation — all authenticated users on the same instance share `tracks_data.js`.
 * **Shared origin on GitHub Pages:** if self-hosting on `<org>.github.io`, remember that all Pages projects under the same organization share `IndexedDB`/`localStorage` — for production self-hosting, use a custom domain or one Pages repository per organization. On the public portal, Cloudflare Web Analytics intentionally stays only on the landing page (`/`) and docs (`/docs/`), never in `/app/`, with the recommendation to separate `/app/` onto its own subdomain/origin for full origin isolation.

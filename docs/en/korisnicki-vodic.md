@@ -7,7 +7,7 @@ description: "My Routes user guide: importing GPX, FIT, TCX, KML and Garmin/Stra
 ## Getting Started
 
 * **Open app (`?app=1`):** starts the app without the built-in demo routes — you can sign in with your Google account (your routes are kept in a hidden folder on your Google Drive) or continue locally in the browser (`IndexedDB`). The chosen mode is remembered in the browser (`moje_rute_mode`).
-* **Demo (`?demo=1`):** shows the built-in sample routes for browsing without signing in.
+* **Demo (`?demo=1`):** shows **only** the built-in sample routes for browsing without signing in. Demo view does not read or change your data: it does not show your routes, restore your last map view or your location, read privacy zones, accept uploads or connect to Google Drive. The *Open app* button takes you to your own workspace (`?app=1`).
 * **Units & language:** the `km / mi` and `HR / EN` toggles in the top bar work at any time. All stored data remains metric; conversion is applied on display only (`mi`, `ft`, `mph`, `min/mi`, `°F`).
 
 The app is split into four main views: **Overview**, **Route Map**, **Planned** and **Stats** (with dark and light themes and mobile navigation).
@@ -67,5 +67,5 @@ All files are processed locally in your browser (without uploading to our server
 - **Garmin Connect bulk export (GDPR):** request your data export (*Export Your Data*) in Garmin Account Management and download the ZIP. Drop the whole ZIP or the individual `DI_CONNECT/DI-Connect-Uploaded-Files/UploadedFiles_*_Part*.zip` files into **Upload**. Nested ZIP archives are extracted automatically, and cycling, hiking and walking activities are imported. The sport is read from the FIT file. If the export is in ZIP64 format (larger than 4 GB) or the file is larger than 1.8 GB, extract it on your computer and select all `UploadedFiles_*_Part*.zip` files at once.
 - **Individual files:** import `.gpx`, `.fit`, `.tcx`, or `.kml`/`.kmz` files from any device or platform (Garmin, Komoot, RideWithGPS, Suunto).
 - **Automatic deduplication:** re-importing a newer export or overlapping archive safely skips routes that are already saved.
-- **Demo routes:** they are never saved to your browser or Google Drive. On `/app/` they hide automatically after your first import (or click *Remove demo routes*). In demo view (`?demo=1`) they stay next to your routes until you click *Show only my routes*, which switches you to your own workspace (`?app=1`).
+- **Demo routes:** they are never saved to your browser or Google Drive and are never shown next to your routes. On `/app/` without parameters they are visible only until you have routes of your own and hide automatically after your first import. Demo view (`?demo=1`) always shows demo routes only; to upload, click *Open app*.
 - **Google Drive:** the route vault on Drive can hold up to ~29 MB (JSON). Above 5 MB, resumable upload is used automatically.
