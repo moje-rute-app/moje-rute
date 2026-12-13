@@ -75,6 +75,7 @@ Vlasnici službene instalacije: [Održavanje Google prijave](odrzavanje-google-o
 * **Geolokacija preglednika (`navigator.geolocation`):** pri otvaranju (ako preglednik dopusti) i pri navigaciji koristi se za centriranje karte i izračun udaljenosti; podaci nikad ne napuštaju tvoj uređaj.
 * **Visinski podaci (3D Kocka / Flyover):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).
 * **Analiza podloge i zanimljivosti (isključivo na klik korisnika):** Overpass API, Nominatim i Wikipedia GeoSearch primaju uzorkovane koordinate odabrane rute tek kad klikneš **Podloga (OSM)** ili **Otkrij mjesta**.
+* **Podrška preko Revoluta (isključivo na klik korisnika):** link „Podrži projekt (Revolut)” samo otvara `revolut.me` u novoj kartici (`rel="noopener noreferrer"`, bez slanja adrese stranice). Nikakva Revolutova skripta, slika ni kolačić ne učitavaju se u landing, aplikaciju ni dokumentaciju; plaćanje i podatke o uplatitelju obrađuje isključivo Revolut prema svojim pravilima privatnosti.
 
 ## 4. Vanjski pozivi kod Self-Hosted sinkronizacije i privatnost origina
 

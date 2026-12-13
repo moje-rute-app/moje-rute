@@ -2414,3 +2414,40 @@ test("fix/d1-wipe-privacy: clearLocalPrivacySettings brise privacy i commute klj
   const posOwner = foreignSlice.indexOf("owner.set(pid)");
   assert.ok(posWipe !== -1 && posOwner !== -1 && posWipe < posOwner, "U foreign toku wipeLocalRoutes mora ići prije owner.set(pid)");
 });
+
+// ---------------------------------------------------------------------------
+// Podrška (Revolut): jedna službena adresa, samo obični linkovi, bez trećih skripti
+// ---------------------------------------------------------------------------
+test("podrška: svi revolut.me linkovi su isti, valjani i otvaraju se s noopener noreferrer", () => {
+  const files = [
+    "site/index.html", "www/index.html", "www/app.js", "README.md",
+    "docs/index.md", "docs/en/index.md",
+  ];
+  const urls = new Set();
+  for (const f of files) {
+    const src = fs.readFileSync(path.join(ROOT, f), "utf8");
+    const found = src.match(/https?:\/\/revolut\.me\/[^\s"')<>]*/g) || [];
+    assert.ok(found.length > 0, `${f} mora imati link za podršku`);
+    found.forEach((u) => urls.add(u));
+    if (f.endsWith(".html") || f.endsWith(".js")) {
+      const anchors = src.match(/<a [^>]*revolut\.me[^>]*>/g) || [];
+      for (const a of anchors) {
+        assert.match(a, /target="_blank"/, `${f}: ${a}`);
+        assert.match(a, /rel="noopener noreferrer"/, `${f}: ${a}`);
+      }
+    }
+  }
+  assert.equal(urls.size, 1, `Smije postojati samo jedna adresa za podršku: ${[...urls].join(", ")}`);
+  const [url] = urls;
+  assert.match(url, /^https:\/\/revolut\.me\/[a-z0-9]{3,32}$/, `Neispravan ili placeholder revtag: ${url}`);
+});
+
+test("podrška: nema Revolut/payment skripti, iframeova ni drugih servisa za donacije", () => {
+  for (const f of ["site/index.html", "www/index.html", "www/app.js"]) {
+    const src = fs.readFileSync(path.join(ROOT, f), "utf8");
+    assert.doesNotMatch(src, /<(script|iframe|img)[^>]*revolut/i, `${f} ne smije učitavati ništa s Revoluta`);
+    assert.doesNotMatch(src, /paypal\.me|buymeacoffee|ko-fi\.com/i, `${f}: nedozvoljen servis za donacije`);
+  }
+  const csp = fs.readFileSync(path.join(ROOT, "www", "index.html"), "utf8").match(/Content-Security-Policy" content="([^"]+)"/)[1];
+  assert.doesNotMatch(csp, /revolut/i, "CSP ne smije dopuštati Revolut");
+});

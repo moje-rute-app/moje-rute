@@ -8288,6 +8288,7 @@
       ).join("") +
       `<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:4px;">
         <a class="pill-btn" href="https://github.com/moje-rute-app/moje-rute/issues" target="_blank" rel="noopener noreferrer">${tr("Prijavi grešku ili prijedlog", "Report a bug or idea")}</a>
+        <a class="pill-btn" href="https://revolut.me/igorzzvc" target="_blank" rel="noopener noreferrer">${tr("Podrži projekt (Revolut)", "Support the project (Revolut)")}</a>
         <a class="pill-btn brand" href="${docsUrl}" target="_blank" rel="noopener">${tr("Otvori punu dokumentaciju", "Open full documentation")}</a>
       </div>`;
     }

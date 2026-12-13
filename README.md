@@ -139,6 +139,8 @@ Moje Rute je osobni projekt koji je autor, Igor Mihevc ([LinkedIn](https://www.l
 
 **Rad s AI alatima.** Implementacija je rađena uz Antigravity, a Claude je služio kao sigurnosni i code reviewer, za E2E testove (Playwright, Docker) i pisanje uputa po rundama. Autor je vodio arhitekturu, odluke o privatnosti i prihvaćanje svake izmjene. Testovi: Python `unittest`, `node --test` i CI na svakom pushu.
 
+**Podrška.** Moje Rute je besplatan i takav ostaje, bez reklama, pretplate i zaključanih funkcija. Ako ti je koristan, autora možeš častiti preko [Revoluta](https://revolut.me/igorzzvc) (Revolut račun, kartica ili Apple/Google Pay). Primatelj na Revolutovoj stranici mora biti **Igor M**; ako piše drugo ime, ne plaćaj i [javi nam](https://github.com/moje-rute-app/moje-rute/security/advisories/new). Jedina službena adresa je ova u repozitoriju.
+
 ---
 
 ## Prijava grešaka, prijedlozi i verzije

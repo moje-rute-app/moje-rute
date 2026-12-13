@@ -44,3 +44,7 @@ Kada je aplikacija poslužena preko **HTTPS-a** (npr. na GitHub Pages ili iza re
 * [Arhitektura i razvoj](arhitektura-i-razvoj.md) — struktura koda, testovi i sigurnosne mjere.
 * [Održavanje Google prijave](odrzavanje-google-oauth.md) — za vlasnika projekta: OAuth klijent, ugradnja u build i incidenti.
 * [Roadmap objave](ROADMAP_PUBLIC_RELEASE.md) — što je dovršeno i što slijedi.
+
+## Podrška projektu
+
+Moje Rute je besplatan i takav ostaje, bez reklama, pretplate i zaključanih funkcija. Ako ti je koristan, autora možeš častiti preko [Revoluta](https://revolut.me/igorzzvc): link otvara Revolutovu stranicu u novoj kartici, a platiti možeš Revolut računom, karticom ili Apple/Google Payom. Aplikacija pritom ne učitava ništa od Revoluta i ne zna je li itko donirao. Primatelj na Revolutovoj stranici mora biti **Igor M**; ako piše drugo ime, ne plaćaj i prijavi to [privatnom prijavom](https://github.com/moje-rute-app/moje-rute/security/advisories/new). Jedina službena adresa je ona u ovom repozitoriju i u aplikaciji.
