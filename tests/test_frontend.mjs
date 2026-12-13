@@ -1633,3 +1633,377 @@ test("fix/i18n-2: guard za prijevode u index.html, fmtNum bez hardkodiranog hr-H
   assert.ok(script.includes('more ${needNext === 1 ? "day" : "days"}'), "Eddington mora razlikovati 1 day vs days");
   assert.ok(script.includes('WebGL 3D view is not supported in this browser:'), "WebGL poruka mora biti prevedena na EN");
 });
+
+test("feat/strava-garmin-bulk-import: gzip, ugnijezdeni ZIP, Strava activities.csv i deduplikacija", async () => {
+  const zlib = await import("node:zlib");
+  const { script } = extractInlineAppScript();
+  const extractBlock = (startMarker, endMarker) => {
+    const i0 = script.indexOf(startMarker);
+    const i1 = script.indexOf(endMarker, i0);
+    assert.ok(i0 !== -1 && i1 !== -1, `Nije pronađen blok: ${startMarker} .. ${endMarker}`);
+    return script.slice(i0, i1);
+  };
+
+  assert.ok(script.includes("function parseStravaActivitiesCsv("), "Nedostaje parseStravaActivitiesCsv u www/app.js");
+  assert.ok(script.includes("function gunzipBuffer("), "Nedostaje gunzipBuffer u www/app.js");
+  assert.ok(script.includes("function buildRouteImportDedupKey("), "Nedostaje buildRouteImportDedupKey u www/app.js");
+  assert.ok(script.includes("function filterDuplicateImportedRoutes("), "Nedostaje filterDuplicateImportedRoutes u www/app.js");
+
+  const parserSlice = extractBlock("async function readStreamBounded(", "function normalizeCategory(");
+  const helpersSlice = extractBlock("function finalizeParsedRoute(", "function parseFitBuffer(");
+  const routesSlice = extractBlock("function mergeRouteVaultState(", "async function parseAnyRouteFile(");
+  const parseSlice = extractBlock("async function parseAnyRouteFile(", "function applyMergedTracks(");
+
+  // Minimal XML DOMParser mock for GPX in Node vm
+  const mockDomParser = class {
+    parseFromString(txt) {
+      const tagText = (tag) => {
+        const m = txt.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"));
+        return m ? { textContent: m[1].trim() } : null;
+      };
+      const trkpts = [...txt.matchAll(/<trkpt\s+lat="([^"]+)"\s+lon="([^"]+)"[^>]*>([\s\S]*?)<\/trkpt>/gi)].map((m) => ({
+        getAttribute: (k) => (k === "lat" ? m[1] : k === "lon" ? m[2] : null),
+        getElementsByTagNameNS: () => [],
+        querySelector: (sel) => {
+          if (sel === "ele") { const e = m[3].match(/<ele>([^<]+)<\/ele>/i); return e ? { textContent: e[1] } : null; }
+          if (sel === "time") { const t = m[3].match(/<time>([^<]+)<\/time>/i); return t ? { textContent: t[1] } : null; }
+          return null;
+        }
+      }));
+      return {
+        documentElement: { getAttribute: () => "" },
+        querySelector: (sel) => {
+          if (sel.includes("trkpt")) return trkpts[0] || null;
+          if (sel === "trk > name, rte > name") return tagText("name");
+          if (sel === "trk > type, rte > type, type, metadata > keywords") return tagText("type");
+          return null;
+        },
+        querySelectorAll: (sel) => (sel.includes("trkpt") ? trkpts : [])
+      };
+    }
+  };
+
+  const ctx = {
+    Math, Number, String, Array, Object, Date, Map, Set, RegExp, Error, JSON, Promise,
+    Uint8Array, Int32Array, DataView, ArrayBuffer, Blob, TextDecoder, TextEncoder,
+    DecompressionStream,
+    DOMParser: mockDomParser,
+    detectUploadTypeFromXml: () => null,
+    tr: (hr) => hr,
+    APP_LANG: "hr",
+    getEffectiveBrowserPrivacyZones: () => [],
+    getEffectiveBrowserCommutePlaces: () => [],
+    computeCommuteFlag: () => 0,
+    trimPointsWithPrivacyZones: (pts) => pts,
+    encodePolyline: () => "abc",
+    decodePolyline: () => [[45.8, 15.9], [45.81, 15.91]],
+    haversineKm: () => 1.5,
+    mapSportToCat: (raw, km, spd, mode) => {
+      if (mode === "planned") return { c: "planned", ty: "planned" };
+      const r = String(raw || "").toLowerCase();
+      if (r.includes("gravel")) return { c: "bike_gravel", ty: "gravel_cycling" };
+      if (r.includes("road")) return { c: "bike_road", ty: "road_biking" };
+      if (r.includes("mountain") || r.includes("mtb")) return { c: "bike_mtb", ty: "mountain_biking" };
+      if (r.includes("hik")) return { c: "hike", ty: "hiking" };
+      if (r.includes("walk")) return { c: "walk", ty: "walking" };
+      return { c: "bike_ride", ty: "cycling" };
+    },
+    isGenericRouteName: () => false
+  };
+  vm.createContext(ctx);
+  vm.runInContext(
+    `${parserSlice}\n${helpersSlice}\n${routesSlice}\n${parseSlice}\n` +
+      `this.parseStravaActivitiesCsv = parseStravaActivitiesCsv;\n` +
+      `this.parseAnyRouteFile = parseAnyRouteFile;\n` +
+      `this.filterDuplicateImportedRoutes = filterDuplicateImportedRoutes;`,
+    ctx
+  );
+
+  // Build minimal uncompressed (STORE) ZIP helper in Node
+  const buildZip = (files) => {
+    const chunks = [];
+    const central = [];
+    let offset = 0;
+    for (const f of files) {
+      const nameBuf = Buffer.from(f.name, "utf8");
+      const dataBuf = Buffer.isBuffer(f.data) ? f.data : Buffer.from(f.data, "utf8");
+      const lfh = Buffer.alloc(30);
+      lfh.writeUInt32LE(0x04034b50, 0);
+      lfh.writeUInt16LE(20, 4);
+      lfh.writeUInt16LE(0, 8); // STORE
+      lfh.writeUInt32LE(dataBuf.length, 18);
+      lfh.writeUInt32LE(dataBuf.length, 22);
+      lfh.writeUInt16LE(nameBuf.length, 26);
+      chunks.push(lfh, nameBuf, dataBuf);
+
+      const cd = Buffer.alloc(46);
+      cd.writeUInt32LE(0x02014b50, 0);
+      cd.writeUInt16LE(20, 4);
+      cd.writeUInt16LE(20, 6);
+      cd.writeUInt16LE(0, 10);
+      cd.writeUInt32LE(dataBuf.length, 20);
+      cd.writeUInt32LE(dataBuf.length, 24);
+      cd.writeUInt16LE(nameBuf.length, 28);
+      cd.writeUInt32LE(offset, 42);
+      central.push(cd, nameBuf);
+      offset += 30 + nameBuf.length + dataBuf.length;
+    }
+    const cdBuf = Buffer.concat(central);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(files.length, 8);
+    eocd.writeUInt16LE(files.length, 10);
+    eocd.writeUInt32LE(cdBuf.length, 12);
+    eocd.writeUInt32LE(offset, 16);
+    const outBuf = Buffer.concat([...chunks, cdBuf, eocd]);
+    return outBuf.buffer.slice(outBuf.byteOffset, outBuf.byteOffset + outBuf.byteLength);
+  };
+
+  const gpxSample = `<?xml version="1.0"?><gpx><trk><name>Raw ID Name</name><trkseg>` +
+    `<trkpt lat="45.8000" lon="15.9000"><ele>120</ele><time>2026-05-01T08:00:00Z</time></trkpt>` +
+    `<trkpt lat="45.8100" lon="15.9100"><ele>130</ele><time>2026-05-01T08:05:00Z</time></trkpt>` +
+    `</trkseg></trk></gpx>`;
+  const gpxGz = zlib.gzipSync(Buffer.from(gpxSample, "utf8"));
+  const stravaCsv = `Activity ID,Activity Date,Activity Name,Activity Type,Activity Description,Elapsed Time,Distance,Commute,Activity Gear,Filename\n` +
+    `12345,"May 1, 2026, 8:00:00 AM","Sljeme, vrh",Gravel Ride,"",300,1.5,true,"Gravel Bike",activities/12345.gpx.gz\n`;
+
+  const stravaZipBuf = buildZip([
+    { name: "activities.csv", data: stravaCsv },
+    { name: "activities/12345.gpx.gz", data: gpxGz }
+  ]);
+  const stravaRoutes = await ctx.parseAnyRouteFile("export_strava.zip", stravaZipBuf, "", "", "completed", { stats: { skipped: 0 } });
+  assert.equal(stravaRoutes.length, 1);
+  assert.equal(stravaRoutes[0].n, "Sljeme, vrh");
+  assert.equal(stravaRoutes[0].c, "bike_gravel");
+  assert.equal(stravaRoutes[0].cm, 1);
+  assert.equal(stravaRoutes[0].cm_src, "manual");
+  assert.equal(stravaRoutes[0].g, "Gravel Bike");
+
+  // Nested Garmin ZIP
+  const innerZip = Buffer.from(buildZip([{ name: "garmin_inner.gpx", data: gpxSample }]));
+  const outerGarminZip = buildZip([{ name: "DI_CONNECT/DI-Connect-Uploaded-Files/UploadedFiles_0-_Part1.zip", data: innerZip }]);
+  const garminRoutes = await ctx.parseAnyRouteFile("garmin_export.zip", outerGarminZip, "", "mountain_biking", "completed", { stats: { skipped: 0 } });
+  assert.equal(garminRoutes.length, 1);
+  assert.equal(garminRoutes[0].n, "Raw ID Name");
+
+  // Deduplication
+  const dedupRes = ctx.filterDuplicateImportedRoutes([stravaRoutes[0], { ...stravaRoutes[0], id: "idb_new_2" }], [stravaRoutes[0]]);
+  assert.equal(dedupRes.unique.length, 0);
+  assert.equal(dedupRes.duplicates, 2);
+});
+
+test("fix(import): P1-P5 (velike nebitne stavke, >25MB nested ZIP, FIT sport/sub_sport, email prefiks, budzet, syncToast)", async () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(html.includes("#syncToast button { pointer-events: auto; }"), "Nedostaje pointer-events: auto za #syncToast button");
+  assert.ok(script.includes("GEAR = useDemoBase ? (BASE_DATA.gear || []) : [];"), "GEAR mora biti prazan kad demo nije aktivan");
+  assert.ok(script.includes("uploadType=resumable"), "pushRoutes treba podrzati uploadType=resumable za velike vaultove");
+
+  const extractBlock = (startMarker, endMarker) => {
+    const i0 = script.indexOf(startMarker);
+    const i1 = script.indexOf(endMarker, i0);
+    assert.ok(i0 !== -1 && i1 !== -1, `Nije pronađen blok: ${startMarker} .. ${endMarker}`);
+    return script.slice(i0, i1);
+  };
+
+  const parserSlice = extractBlock("async function readStreamBounded(", "function normalizeCategory(");
+  const helpersSlice = extractBlock("function finalizeParsedRoute(", "async function readStreamBounded(");
+  const routesSlice = extractBlock("function mergeRouteVaultState(", "async function parseAnyRouteFile(");
+  const parseSlice = extractBlock("async function parseAnyRouteFile(", "function applyMergedTracks(");
+
+  const mockDomParser = class {
+    parseFromString(txt) {
+      const tagText = (tag) => {
+        const m = txt.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"));
+        return m ? { textContent: m[1].trim() } : null;
+      };
+      const trkpts = [...txt.matchAll(/<trkpt\s+lat="([^"]+)"\s+lon="([^"]+)"[^>]*>([\s\S]*?)<\/trkpt>/gi)].map((m) => ({
+        getAttribute: (k) => (k === "lat" ? m[1] : k === "lon" ? m[2] : null),
+        getElementsByTagNameNS: () => [],
+        querySelector: (sel) => {
+          if (sel === "ele") { const e = m[3].match(/<ele>([^<]+)<\/ele>/i); return e ? { textContent: e[1] } : null; }
+          if (sel === "time") { const t = m[3].match(/<time>([^<]+)<\/time>/i); return t ? { textContent: t[1] } : null; }
+          return null;
+        }
+      }));
+      return {
+        documentElement: { getAttribute: () => "" },
+        querySelector: (sel) => {
+          if (sel.includes("trkpt")) return trkpts[0] || null;
+          if (sel === "trk > name, rte > name") return tagText("name");
+          if (sel === "trk > type, rte > type, type, metadata > keywords") return tagText("type");
+          return null;
+        },
+        querySelectorAll: (sel) => (sel.includes("trkpt") ? trkpts : [])
+      };
+    }
+  };
+
+  const ctx = {
+    Math, Number, String, Array, Object, Date, Map, Set, RegExp, Error, JSON, Promise,
+    Uint8Array, Int32Array, DataView, ArrayBuffer, Blob, TextDecoder, TextEncoder,
+    DecompressionStream,
+    DOMParser: mockDomParser,
+    detectUploadTypeFromXml: () => null,
+    tr: (hr) => hr,
+    APP_LANG: "hr",
+    getEffectiveBrowserPrivacyZones: () => [],
+    getEffectiveBrowserCommutePlaces: () => [],
+    computeCommuteFlag: () => 0,
+    trimPointsWithPrivacyZones: (pts) => pts,
+    encodePolyline: () => "abc",
+    decodePolyline: () => [[45.8, 15.9], [45.81, 15.91]],
+    haversineKm: () => 1.5,
+    mapSportToCat: (raw, km, spd, mode) => {
+      if (mode === "planned") return { c: "planned", ty: "planned" };
+      const r = String(raw || "").toLowerCase();
+      if (r.includes("gravel")) return { c: "bike_gravel", ty: "gravel_cycling" };
+      if (r.includes("road")) return { c: "bike_road", ty: "road_biking" };
+      if (r.includes("mountain") || r.includes("mtb")) return { c: "bike_mtb", ty: "mountain_biking" };
+      if (r.includes("hik")) return { c: "hike", ty: "hiking" };
+      if (r.includes("walk")) return { c: "walk", ty: "walking" };
+      return { c: "bike_ride", ty: "cycling" };
+    },
+    isGenericRouteName: () => false
+  };
+  vm.createContext(ctx);
+  vm.runInContext(
+    `${helpersSlice}\n${parserSlice}\n${routesSlice}\n${parseSlice}\n` +
+      `this.parseAnyRouteFile = parseAnyRouteFile;\n` +
+      `this.parseFitBuffer = parseFitBuffer;`,
+    ctx
+  );
+
+  const buildZip = (files) => {
+    const chunks = [];
+    const central = [];
+    let offset = 0;
+    for (const f of files) {
+      const nameBuf = Buffer.from(f.name, "utf8");
+      const dataBuf = Buffer.isBuffer(f.data) ? f.data : Buffer.from(f.data, "utf8");
+      const fakeUncomp = f.fakeUncompSize ?? dataBuf.length;
+      const lfh = Buffer.alloc(30);
+      lfh.writeUInt32LE(0x04034b50, 0);
+      lfh.writeUInt16LE(20, 4);
+      lfh.writeUInt16LE(0, 8);
+      lfh.writeUInt32LE(dataBuf.length, 18);
+      lfh.writeUInt32LE(fakeUncomp, 22);
+      lfh.writeUInt16LE(nameBuf.length, 26);
+      chunks.push(lfh, nameBuf, dataBuf);
+
+      const cd = Buffer.alloc(46);
+      cd.writeUInt32LE(0x02014b50, 0);
+      cd.writeUInt16LE(20, 4);
+      cd.writeUInt16LE(20, 6);
+      cd.writeUInt16LE(0, 10);
+      cd.writeUInt32LE(dataBuf.length, 20);
+      cd.writeUInt32LE(fakeUncomp, 24);
+      cd.writeUInt16LE(nameBuf.length, 28);
+      cd.writeUInt32LE(offset, 42);
+      central.push(cd, nameBuf);
+      offset += 30 + nameBuf.length + dataBuf.length;
+    }
+    const cdBuf = Buffer.concat(central);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(files.length, 8);
+    eocd.writeUInt16LE(files.length, 10);
+    eocd.writeUInt32LE(cdBuf.length, 12);
+    eocd.writeUInt32LE(offset, 16);
+    const outBuf = Buffer.concat([...chunks, cdBuf, eocd]);
+    return outBuf.buffer.slice(outBuf.byteOffset, outBuf.byteOffset + outBuf.byteLength);
+  };
+
+  // Helper to build minimal valid FIT buffer with session(18) sport/sub_sport and 2 record(20) points
+  const buildFit = (sport, subSport = 0) => {
+    const recs = [];
+    // Def local 0 -> global 18 (session): f5=sport(1B), f6=sub_sport(1B)
+    recs.push(Buffer.from([0x40, 0x00, 0x00, 18, 0, 2, 5, 1, 0, 6, 1, 0]));
+    recs.push(Buffer.from([0x00, sport & 0xff, subSport & 0xff]));
+    // Def local 1 -> global 20 (record): f0=lat(4B s32), f1=lon(4B s32), f253=ts(4B u32)
+    recs.push(Buffer.from([0x41, 0x00, 0x00, 20, 0, 3, 0, 4, 5, 1, 4, 5, 253, 4, 6]));
+    const mkPt = (lat, lon, tsSec) => {
+      const b = Buffer.alloc(13);
+      b.writeUInt8(0x01, 0);
+      b.writeInt32LE(Math.round(lat / (180 / 2147483648)), 1);
+      b.writeInt32LE(Math.round(lon / (180 / 2147483648)), 5);
+      b.writeUInt32LE(tsSec, 9);
+      return b;
+    };
+    recs.push(mkPt(45.8, 15.9, 1146470400));
+    recs.push(mkPt(45.81, 15.91, 1146470700));
+    const data = Buffer.concat(recs);
+    const hdr = Buffer.alloc(14);
+    hdr.writeUInt8(14, 0);
+    hdr.writeUInt8(0x20, 1);
+    hdr.writeUInt16LE(2100, 2);
+    hdr.writeUInt32LE(data.length, 4);
+    hdr.write(".FIT", 8, "ascii");
+    return Buffer.concat([hdr, data]);
+  };
+
+  const gpxNoName = (idx) => `<?xml version="1.0"?><gpx><trk><trkseg>` +
+    `<trkpt lat="45.8000" lon="15.9000"><ele>120</ele><time>2026-05-0${idx}T08:00:00Z</time></trkpt>` +
+    `<trkpt lat="45.8100" lon="15.9100"><ele>130</ele><time>2026-05-0${idx}T08:05:00Z</time></trkpt>` +
+    `</trkseg></trk></gpx>`;
+
+  // 1) Irrelevant 30 MB file (fakeUncompSize = 30MB) + 3 GPX files -> 3 routes imported
+  const bigSkipZip = buildZip([
+    { name: "DI_CONNECT/video.mp4", data: "skip", fakeUncompSize: 30 * 1024 * 1024 },
+    { name: "r1.gpx", data: gpxNoName(1) },
+    { name: "r2.gpx", data: gpxNoName(2) },
+    { name: "r3.gpx", data: gpxNoName(3) }
+  ]);
+  const rBig = await ctx.parseAnyRouteFile("big_skip.zip", bigSkipZip, "", "mountain_biking", "completed", { stats: { skipped: 0, unsupported: 0 } });
+  assert.equal(rBig.length, 3);
+
+  // 2) Nested UploadedFiles_0-_Part1.zip > 25 MB (fakeUncompSize = 28MB, STORED) -> imported
+  const innerPart = Buffer.from(buildZip([{ name: "user.name@example.com_1234.fit", data: buildFit(17, 0) }]));
+  const outer28 = buildZip([{ name: "DI_CONNECT/DI-Connect-Uploaded-Files/UploadedFiles_0-_Part1.zip", data: innerPart, fakeUncompSize: 28 * 1024 * 1024 }]);
+  const rNested = await ctx.parseAnyRouteFile("garmin_28.zip", outer28, "", "mountain_biking", "completed", { stats: { skipped: 0, unsupported: 0 } });
+  assert.equal(rNested.length, 1);
+  assert.equal(rNested[0].c, "hike");
+  assert.ok(!rNested[0].n.includes("@"), `Naziv rute ne smije sadržavati @: ${rNested[0].n}`);
+  assert.equal(rNested[0].n, `Garmin aktivnost ${rNested[0].d}`);
+
+  // 3) FIT sports: 17->hike, 2/7->bike_road, 1(running)->unsupported
+  const fitStats = { skipped: 0, unsupported: 0 };
+  const fitZip = buildZip([
+    { name: "a_hike.fit", data: buildFit(17, 0) },
+    { name: "b_road.fit", data: buildFit(2, 7) },
+    { name: "c_run.fit", data: buildFit(1, 0) }
+  ]);
+  const rFit = await ctx.parseAnyRouteFile("fits.zip", fitZip, "", "mountain_biking", "completed", { forceSportOverride: false, stats: fitStats });
+  assert.equal(rFit.length, 2);
+  assert.equal(rFit[0].c, "hike");
+  assert.equal(rFit[1].c, "bike_road");
+  assert.equal(fitStats.unsupported, 1);
+
+  // 4) Strava CSV Run -> skipped as unsupported
+  const stravaRunStats = { skipped: 0, unsupported: 0 };
+  const stravaRunZip = buildZip([
+    { name: "activities.csv", data: `Activity ID,Activity Name,Activity Type,Commute,Activity Gear,Filename\n1,Jutarnje trcanje,Run,false,,activities/1.gpx\n2,Voznja,Ride,false,,activities/2.gpx\n` },
+    { name: "activities/1.gpx", data: gpxNoName(1) },
+    { name: "activities/2.gpx", data: gpxNoName(2) }
+  ]);
+  const rStravaRun = await ctx.parseAnyRouteFile("strava_run.zip", stravaRunZip, "", "mountain_biking", "completed", { forceSportOverride: false, stats: stravaRunStats });
+  assert.equal(rStravaRun.length, 1);
+  assert.equal(rStravaRun[0].n, "Voznja");
+  assert.equal(stravaRunStats.unsupported, 1);
+
+  // 5) Budget limit: throws clear error and preserves partial results
+  const partialResults = [];
+  const budgetZip = buildZip([
+    { name: "r1.gpx", data: gpxNoName(1) },
+    { name: "r2.gpx", data: gpxNoName(2) },
+    { name: "r3.gpx", data: gpxNoName(3) }
+  ]);
+  await assert.rejects(
+    () => ctx.parseAnyRouteFile("budget.zip", budgetZip, "", "mountain_biking", "completed", {
+      stats: { skipped: 0, unsupported: 0 },
+      budget: { inflated: 0, entries: 0, maxInflated: 350, maxEntries: 50000 },
+      partialResults
+    }),
+    /sigurnosni limit/i
+  );
+  assert.ok(partialResults.length >= 1 && partialResults.length < 3, `Očekivane parcijalne rute, dobiveno: ${partialResults.length}`);
+});

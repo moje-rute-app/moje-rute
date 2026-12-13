@@ -51,3 +51,15 @@ Dostupno za sve biciklističke, planinarske i planirane rute:
 5. **Analiza & Trendovi:** dinamika po danima u tjednu, sezonalnost, duljine tura, vremenski ekstremi i Top 10 najzahtjevnijih tura.
 6. **Trening & Puls:** Banister **TRIMP**, **Fitness (CTL)**, **Umor (ATL)**, **Forma (TSB)** i **Z1–Z5** raspodjela uz podesive `HRmax`/`HRrest` vrijednosti.
 7. **Oprema (Gear):** kilometraža i servisni intervali opreme.
+
+## 7. Export i uvoz ruta (Strava, Garmin, datoteke)
+
+Sve datoteke obrađuju se lokalno u pregledniku (bez slanja na naš poslužitelj). Ako si prijavljen Google računom, uvezene rute automatski se spremaju u skrivenu `appDataFolder` mapu tvog Google Drivea.
+
+* **Podržani formati:** `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.json`, komprimirane `.gz` datoteke (`.fit.gz`, `.gpx.gz`, `.tcx.gz`) te `.zip` arhive (do 50.000 stavki i 4 GB raspakirano, pojedinačna GPS datoteka do 25 MB, ugniježđeni `.zip` do 1 GB i 2 razine dubine).
+* **Strava bulk export:** na Stravi otvori *Settings → My Account → Download or Delete Your Account → Get Started* i preuzmi ZIP arhivu (`export_*.zip`). Ubaci cijeli ZIP izravno u **Učitaj** — aplikacija automatski raspakirava `.fit.gz` / `.gpx.gz` / `.tcx.gz` datoteke i čita **`activities.csv`** radi očuvanja izvornih naziva ruta, sporta (`Cesta`, `Gravel`, `MTB`, `Planinarenje`, `Hodanje`), zastavice *Vožnja na posao* (`Commute`) i opreme. Nepodržani sportovi (npr. trčanje, plivanje) automatski se preskaču.
+* **Garmin Connect bulk export (GDPR):** na Garmin Account Managementu zatraži izvoz podataka (*Export Your Data*) i preuzmi ZIP arhivu. Možeš ubaciti cijeli ZIP (ili pojedinačne `DI_CONNECT/DI-Connect-Uploaded-Files/UploadedFiles_*_Part*.zip` datoteke) — aplikacija automatski pronalazi i uvozi biciklističke i pješačke/planinarske aktivnosti iz ugniježđenih ZIP arhiva. Ako je glavni export u ZIP64 formatu (veći od 4 GB ili >1.8 GB datoteka), raspakiraj ga na računalu i odaberi sve `UploadedFiles_*_Part*.zip` datoteke odjednom.
+* **Pojedinačne rute:** možeš uvesti pojedinačne `.gpx`, `.fit`, `.tcx` ili `.kml`/`.kmz` datoteke s bilo kojeg uređaja ili servisa (Garmin, Komoot, RideWithGPS, Suunto).
+* **Automatska deduplikacija:** ako ponovno uvezeš noviji export ili istu arhivu, već postojeće rute se automatski prepoznaju i preskaču bez stvaranja duplikata.
+* **Demo rute:** demo rute nikad se ne miješaju s tvojima — nakon prvog uvoza automatski se sakriju (ili klikni *Ukloni demo ture* / *Prikaži samo moje rute*).
+* **Napomena za Google Drive:** ukupna veličina Drive vaulta ograničena je na ~29 MB (za arhive veće od 5 MB automatski se koristi *resumable* prijenos).

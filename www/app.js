@@ -469,7 +469,21 @@
       return [finalizeParsedRoute({ name: rawName, pts, eles, hrs: [], times: [], sportRaw: sportOverride, srcName: "KML", targetMode })];
     }
 
-    function parseFitBuffer(buf, fallbackName, sportOverride, targetMode) {
+    function mapFitSportToRaw(sp, subSp) {
+      if (sp === 2) {
+        if (subSp === 8 || subSp === 9 || subSp === 47) return "mountain_biking";
+        if (subSp === 7) return "road_biking";
+        if (subSp === 46 || subSp === 11) return "gravel_cycling";
+        if (subSp === 6 || subSp === 58) return "__skip__";
+        return "cycling";
+      }
+      if (sp === 17) return "hiking";
+      if (sp === 11) return "walking";
+      if (sp !== null && sp !== undefined && sp !== 255) return "__unsupported__";
+      return "";
+    }
+
+    function parseFitBuffer(buf, fallbackName, sportOverride, targetMode, opts = {}) {
       const dv = new DataView(buf);
       if (dv.byteLength < 16) throw new Error("FIT datoteka je prekratka");
       const headerSize = dv.getUint8(0);
@@ -478,7 +492,10 @@
       let pos = headerSize;
       const defs = {};
       const pts = [], eles = [], hrs = [], times = [];
-      let fitSport = sportOverride || "";
+      const preferFileSport = Boolean(opts && opts.preferFileSport);
+      let fitSport = preferFileSport ? "" : (sportOverride || "");
+      let sessionSportRaw = null;
+      let sessionSubSportRaw = null;
       const FIT_EPOCH_MS = 631065600000; // 1989-12-31T00:00:00Z
       const SEMICIRCLE = 180 / 2147483648;
       const readFieldVal = (offset, size, baseType, le) => {
@@ -547,23 +564,33 @@
               hrs.push(hr);
               times.push(ts);
             }
-          } else if (def.globalNum === 18 && !fitSport) {
+          } else if (def.globalNum === 18 && (preferFileSport || !fitSport)) {
             let off = pos;
             for (let i = 0; i < def.fields.length; i++) {
               const f = def.fields[i];
-              if (f.fNum === 5) {
-                const sp = readFieldVal(off, f.fSize, f.fType, def.le);
-                if (sp === 2) fitSport = "cycling";
-                else if (sp === 11) fitSport = "walking";
-                else if (sp === 17) fitSport = "hiking";
-              }
+              if (f.fNum === 5) sessionSportRaw = readFieldVal(off, f.fSize, f.fType, def.le);
+              else if (f.fNum === 6) sessionSubSportRaw = readFieldVal(off, f.fSize, f.fType, def.le);
               off += f.fSize;
             }
           }
           pos += def.totalSize;
         }
       }
-      return [finalizeParsedRoute({ name: fallbackName, pts, eles, hrs, times, sportRaw: fitSport, srcName: "FIT", targetMode })];
+      if (sessionSportRaw !== null) {
+        const mapped = mapFitSportToRaw(sessionSportRaw, sessionSubSportRaw);
+        if (mapped === "__skip__" || mapped === "__unsupported__") {
+          if (preferFileSport) {
+            if (opts && typeof opts.onUnsupported === "function") opts.onUnsupported(sessionSportRaw);
+            return [];
+          }
+        } else if (mapped) {
+          fitSport = mapped;
+        }
+      }
+      if (!fitSport) fitSport = sportOverride || "";
+      const out = finalizeParsedRoute({ name: fallbackName, pts, eles, hrs, times, sportRaw: fitSport, srcName: "FIT", targetMode });
+      if (out && out.n && out.n.includes("@")) out.n = cleanGarminEmailRouteName(out.n, out.d || "");
+      return [out];
     }
 
     async function readStreamBounded(stream, maxBytes) {
@@ -586,10 +613,110 @@
       return res.buffer;
     }
 
-    async function extractZipFiles(buf) {
-      const MAX_ZIP_ENTRIES = 200;
+    async function gunzipBuffer(buf, maxBytes = 25 * 1024 * 1024) {
+      if (typeof DecompressionStream === "undefined") {
+        throw new Error(typeof tr === "function" ? tr("Preglednik ne podržava gzip (.gz) dekompresiju", "Browser does not support gzip (.gz) decompression") : "Preglednik ne podržava gzip (.gz) dekompresiju");
+      }
+      const ds = new DecompressionStream("gzip");
+      return await readStreamBounded(new Blob([buf]).stream().pipeThrough(ds), maxBytes);
+    }
+
+    function parseCsvRows(text) {
+      const s = String(text || "").replace(/^\uFEFF/, "");
+      const rows = [];
+      let row = [];
+      let field = "";
+      let inQuotes = false;
+      for (let i = 0; i < s.length; i++) {
+        const ch = s[i];
+        if (inQuotes) {
+          if (ch === '"') {
+            if (s[i + 1] === '"') { field += '"'; i++; }
+            else inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ",") {
+          row.push(field);
+          field = "";
+        } else if (ch === "\r" || ch === "\n") {
+          if (ch === "\r" && s[i + 1] === "\n") i++;
+          row.push(field);
+          if (row.length > 1 || row[0] !== "") rows.push(row);
+          row = [];
+          field = "";
+        } else {
+          field += ch;
+        }
+      }
+      if (field !== "" || row.length > 0) {
+        row.push(field);
+        if (row.length > 1 || row[0] !== "") rows.push(row);
+      }
+      return rows;
+    }
+
+    function mapStravaTypeToSportRaw(rawType) {
+      const t = String(rawType || "").trim().toLowerCase();
+      if (!t) return "";
+      if (t.includes("e-mountain") || t.includes("emountain") || t.includes("mountain bike") || t === "mtb") return "mountain_biking";
+      if (t.includes("gravel") || t.includes("cyclocross")) return "gravel_cycling";
+      if (t.includes("virtual ride") || t.includes("road")) return "road_biking";
+      if (t.includes("ride") || t.includes("cycling") || t.includes("handcycle") || t.includes("velomobile")) return "cycling";
+      if (t.includes("hike") || t.includes("mountaineer")) return "hiking";
+      if (t.includes("walk")) return "walking";
+      return "";
+    }
+
+    function parseStravaActivitiesCsv(text) {
+      const rows = parseCsvRows(text);
+      const map = new Map();
+      if (rows.length < 2) return map;
+      const hdr = rows[0].map(h => String(h || "").trim().toLowerCase());
+      const col = (names) => {
+        for (const n of names) {
+          const idx = hdr.indexOf(n);
+          if (idx >= 0) return idx;
+        }
+        return -1;
+      };
+      const iFile = col(["filename", "file name", "file"]);
+      const iName = col(["activity name", "name"]);
+      const iType = col(["activity type", "type"]);
+      const iCommute = col(["commute"]);
+      const iGear = col(["activity gear", "gear"]);
+      if (iFile < 0) return map;
+      for (let r = 1; r < rows.length; r++) {
+        const row = rows[r];
+        const rawFile = String(row[iFile] || "").trim().replace(/\\/g, "/");
+        if (!rawFile) continue;
+        const normPath = rawFile.replace(/^\.?\//, "").toLowerCase();
+        const baseName = normPath.split("/").pop();
+        const cRaw = iCommute >= 0 ? String(row[iCommute] || "").trim().toLowerCase() : "";
+        const meta = {
+          name: iName >= 0 ? String(row[iName] || "").trim() : "",
+          sport: iType >= 0 ? mapStravaTypeToSportRaw(row[iType]) : "",
+          commute: cRaw === "true" || cRaw === "1" || cRaw === "yes",
+          gear: iGear >= 0 ? String(row[iGear] || "").trim() : ""
+        };
+        map.set(normPath, meta);
+        if (baseName && !map.has(baseName)) map.set(baseName, meta);
+      }
+      return map;
+    }
+
+    async function iterateZipEntries(buf, onEntry, opts = {}) {
+      const MAX_ZIP_ENTRIES = 50000;
       const MAX_ENTRY_BYTES = 25 * 1024 * 1024;
-      const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+      const MAX_NESTED_ZIP_BYTES = 1024 * 1024 * 1024;
+      const zip64Msg = typeof tr === "function"
+        ? tr("Arhiva je u ZIP64 formatu (veća od 4 GB). Raspakiraj je i učitaj datoteke DI_CONNECT/DI-Connect-Uploaded-Files/UploadedFiles_*_Part*.zip (možeš ih označiti sve odjednom).", "Archive uses ZIP64 format (larger than 4 GB). Extract it and upload DI_CONNECT/DI-Connect-Uploaded-Files/UploadedFiles_*_Part*.zip files (you can select all of them at once).")
+        : "Arhiva je u ZIP64 formatu (veća od 4 GB).";
+      const budgetMsg = typeof tr === "function"
+        ? tr("Arhiva prelazi sigurnosni limit (4 GB raspakirano). Učitaj Part datoteke pojedinačno.", "Archive exceeds safety limit (4 GB unpacked). Upload Part files individually.")
+        : "Arhiva prelazi sigurnosni limit (4 GB raspakirano). Učitaj Part datoteke pojedinačno.";
       const dv = new DataView(buf);
       const u8 = new Uint8Array(buf);
       let eocd = -1;
@@ -597,11 +724,14 @@
         if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
       }
       if (eocd < 0) throw new Error(typeof tr === "function" ? tr("Neispravna ZIP/KMZ arhiva", "Invalid ZIP/KMZ archive") : "Neispravna ZIP/KMZ arhiva");
-      const totalEntries = Math.min(MAX_ZIP_ENTRIES, dv.getUint16(eocd + 10, true));
-      let cdOff = dv.getUint32(eocd + 16, true);
+      const rawTotalEntries = dv.getUint16(eocd + 10, true);
+      const rawCdOff = dv.getUint32(eocd + 16, true);
+      if (rawTotalEntries === 0xffff || rawCdOff === 0xffffffff) throw new Error(zip64Msg);
+      const totalEntries = Math.min(MAX_ZIP_ENTRIES, rawTotalEntries);
+      let cdOff = rawCdOff;
       const decoder = new TextDecoder();
-      const out = [];
-      let totalBytes = 0;
+      const descriptors = [];
+      const acceptFn = (opts && typeof opts.accept === "function") ? opts.accept : null;
       for (let idx = 0; idx < totalEntries && cdOff + 46 <= dv.byteLength; idx++) {
         if (dv.getUint32(cdOff, true) !== 0x02014b50) break;
         const compMethod = dv.getUint16(cdOff + 10, true);
@@ -611,31 +741,75 @@
         const extraLen = dv.getUint16(cdOff + 30, true);
         const cmtLen = dv.getUint16(cdOff + 32, true);
         const lfhOff = dv.getUint32(cdOff + 42, true);
-        const fname = decoder.decode(u8.subarray(cdOff + 46, cdOff + 46 + nameLen));
+        const fname = decoder.decode(u8.subarray(cdOff + 46, cdOff + 46 + nameLen)).replace(/\\/g, "/");
         cdOff += 46 + nameLen + extraLen + cmtLen;
         if (fname.endsWith("/") || compSize === 0 || lfhOff + 30 > dv.byteLength) continue;
-        if (uncompSize > MAX_ENTRY_BYTES || compSize > MAX_ENTRY_BYTES) {
-          throw new Error("Datoteka u arhivi prelazi sigurnosni limit veličine");
+        if (acceptFn && !acceptFn(fname)) continue;
+        descriptors.push({ fname, compMethod, compSize, uncompSize, lfhOff });
+      }
+      if (opts && opts.csvFirst) {
+        descriptors.sort((a, b) => {
+          const ac = /(?:^|\/)activities\.csv$/i.test(a.fname) ? 0 : 1;
+          const bc = /(?:^|\/)activities\.csv$/i.test(b.fname) ? 0 : 1;
+          return ac - bc;
+        });
+      }
+      const budget = opts && opts.budget;
+      const maxEntries = (budget && budget.maxEntries) || 50000;
+      const maxInflated = (budget && budget.maxInflated) || (4 * 1024 * 1024 * 1024);
+      for (let i = 0; i < descriptors.length; i++) {
+        const d = descriptors[i];
+        if (budget) {
+          budget.entries = (budget.entries || 0) + 1;
+          if (budget.entries > maxEntries) throw new Error(budgetMsg);
         }
-        const lfhNameLen = dv.getUint16(lfhOff + 26, true);
-        const lfhExtraLen = dv.getUint16(lfhOff + 28, true);
-        const dataStart = lfhOff + 30 + lfhNameLen + lfhExtraLen;
-        if (dataStart + compSize > dv.byteLength) continue;
-        const rawSlice = u8.subarray(dataStart, dataStart + compSize);
+        const isZip = /\.zip$/i.test(d.fname);
+        const entryLimit = isZip ? MAX_NESTED_ZIP_BYTES : MAX_ENTRY_BYTES;
+        if (d.uncompSize > entryLimit || d.compSize > entryLimit) {
+          if (opts && typeof opts.onOversized === "function") opts.onOversized(d.fname);
+          continue;
+        }
+        const lfhNameLen = dv.getUint16(d.lfhOff + 26, true);
+        const lfhExtraLen = dv.getUint16(d.lfhOff + 28, true);
+        const dataStart = d.lfhOff + 30 + lfhNameLen + lfhExtraLen;
+        if (dataStart + d.compSize > dv.byteLength) continue;
+        const rawSlice = u8.subarray(dataStart, dataStart + d.compSize);
         let inflated = null;
-        if (compMethod === 0) {
-          if (rawSlice.byteLength > MAX_ENTRY_BYTES) throw new Error("Datoteka u arhivi je prevelika");
+        if (d.compMethod === 0) {
+          if (rawSlice.byteLength > entryLimit) {
+            if (opts && typeof opts.onOversized === "function") opts.onOversized(d.fname);
+            continue;
+          }
           inflated = rawSlice.slice().buffer;
-        } else if (compMethod === 8 && typeof DecompressionStream !== "undefined") {
+        } else if (d.compMethod === 8 && typeof DecompressionStream !== "undefined") {
+          const rem = budget ? Math.max(0, maxInflated - (budget.inflated || 0)) : entryLimit;
+          if (budget && rem <= 0) throw new Error(budgetMsg);
           const ds = new DecompressionStream("deflate-raw");
-          inflated = await readStreamBounded(new Blob([rawSlice]).stream().pipeThrough(ds), Math.min(MAX_ENTRY_BYTES, MAX_TOTAL_BYTES - totalBytes));
+          try {
+            inflated = await readStreamBounded(new Blob([rawSlice]).stream().pipeThrough(ds), Math.min(entryLimit, rem));
+          } catch (e) {
+            if (budget && (budget.inflated || 0) + Math.min(entryLimit, rem) >= maxInflated) throw new Error(budgetMsg);
+            throw e;
+          }
         }
         if (inflated) {
-          totalBytes += inflated.byteLength;
-          if (totalBytes > MAX_TOTAL_BYTES) throw new Error("Ukupna veličina arhive prelazi 50 MB");
-          out.push({ name: fname.split("/").pop(), buffer: inflated });
+          if (budget) {
+            budget.inflated = (budget.inflated || 0) + inflated.byteLength;
+            if (budget.inflated > maxInflated) throw new Error(budgetMsg);
+          }
+          await onEntry({
+            name: d.fname.split("/").pop(),
+            fullPath: d.fname.replace(/^\.?\//, "").toLowerCase(),
+            buffer: inflated
+          }, i, descriptors.length);
         }
       }
+      return descriptors.length;
+    }
+
+    async function extractZipFiles(buf) {
+      const out = [];
+      await iterateZipEntries(buf, (ent) => { out.push({ name: ent.name, fullPath: ent.fullPath, buffer: ent.buffer }); });
       return out;
     }
 
@@ -829,7 +1003,7 @@
         maxe: Number.isFinite(x.maxe) ? x.maxe : undefined,
         loop: Boolean(x.loop),
         src: String(x.src || "JSON uvoz").slice(0, 80),
-        g: x.g ? String(x.g).slice(0, 80) : undefined,
+        g: (x.g || x.gear) ? String(x.g || x.gear).slice(0, 80) : undefined,
         desc: x.desc ? String(x.desc).slice(0, 400) : "",
         p: pValid,
         ep: Array.isArray(x.ep) ? x.ep.filter(v => typeof v === "number" && Number.isFinite(v)).slice(0, 48) : undefined,
@@ -925,38 +1099,147 @@
       return mergeRouteVaultState(localRoutes, remoteRoutes, localTombstones).activeRoutes;
     }
 
+    function buildRouteImportDedupKey(r) {
+      if (!r || typeof r !== "object") return "";
+      const kind = r.c === "planned" ? "p" : "c";
+      const d = String(r.d || "");
+      const tm = String(r.t || "");
+      const dur = Math.round(Number(r.dur || 0));
+      const km = Number(r.km || 0).toFixed(2);
+      const pts = Number(r.pts || 0);
+      const base = `${kind}|${d}|${tm}|${km}|${dur}|${pts}`;
+      return (!tm && dur === 0) ? `${base}|${String(r.n || "").trim().toLowerCase()}` : base;
+    }
+
+    function filterDuplicateImportedRoutes(newRoutes, existingRoutes = []) {
+      const seen = new Set();
+      for (const r of (existingRoutes || [])) {
+        const k = buildRouteImportDedupKey(r);
+        if (k) seen.add(k);
+      }
+      const unique = [];
+      let duplicates = 0;
+      for (const r of (newRoutes || [])) {
+        const k = buildRouteImportDedupKey(r);
+        if (k && seen.has(k)) {
+          duplicates++;
+          continue;
+        }
+        if (k) seen.add(k);
+        unique.push(r);
+      }
+      return { unique, duplicates };
+    }
+
+    function cleanGarminEmailRouteName(rawName, routeDate = "") {
+      const s = String(rawName || "").trim();
+      if (!s) return s;
+      const stripped = s.replace(/^[^_]*@[^_]*_/, "");
+      if (stripped !== s && /^\d+$/.test(stripped.trim())) {
+        const prefix = typeof tr === "function" ? tr("Garmin aktivnost", "Garmin activity") : "Garmin aktivnost";
+        return routeDate ? `${prefix} ${routeDate}` : prefix;
+      }
+      return stripped;
+    }
+
     async function parseAnyRouteFile(fileName, arrayBuffer, customName, sportOverride, targetMode, opts = {}) {
       const lower = fileName.toLowerCase();
       const baseName = customName || fileName.replace(/\.(gpx|kml|kmz|tcx|fit|zip|json)(\.gz)?$/i, "");
       const forceOverride = Boolean(opts && opts.forceSportOverride);
       const stats = (opts && opts.stats && typeof opts.stats === "object") ? opts.stats : null;
+      const zipDepth = Number((opts && opts.zipDepth) || 0);
+      const partialResults = (opts && Array.isArray(opts.partialResults)) ? opts.partialResults : null;
+      if (lower.endsWith(".gz")) {
+        const plainBuf = await gunzipBuffer(arrayBuffer);
+        return await parseAnyRouteFile(fileName.replace(/\.gz$/i, ""), plainBuf, customName, sportOverride, targetMode, opts);
+      }
       if (lower.endsWith(".zip") || lower.endsWith(".kmz")) {
-        const entries = await extractZipFiles(arrayBuffer);
+        if (zipDepth > 2) return [];
         const res = [];
-        for (const ent of entries) {
-          const el = ent.name.toLowerCase();
-          if (!/\.(gpx|tcx|kml|fit|json)$/.test(el)) continue;
+        let stravaMap = null;
+        const onProgress = (opts && typeof opts.onProgress === "function") ? opts.onProgress : null;
+        const acceptEntry = (fname) => {
+          const fl = String(fname || "").toLowerCase();
+          if (/(?:^|\/)activities\.csv$/.test(fl)) return true;
+          if (fl.endsWith(".zip")) return zipDepth < 2;
+          return /\.(gpx|tcx|kml|fit|json)(\.gz)?$/.test(fl);
+        };
+        const totalEntries = await iterateZipEntries(arrayBuffer, async (ent, idx, total) => {
+          const el = (ent.fullPath || ent.name || "").toLowerCase();
+          if (/(?:^|\/)activities\.csv$/.test(el)) {
+            try {
+              const csvTxt = new TextDecoder().decode(new Uint8Array(ent.buffer));
+              stravaMap = parseStravaActivitiesCsv(csvTxt);
+            } catch (_) {}
+            return;
+          }
+          if (el.endsWith(".zip") && zipDepth < 2) {
+            const nested = await parseAnyRouteFile(ent.name, ent.buffer, "", sportOverride, targetMode, { ...opts, zipDepth: zipDepth + 1 });
+            res.push(...nested);
+            if (onProgress && ((idx + 1) % 10 === 0 || idx + 1 === total)) onProgress(idx + 1, total, res.length);
+            return;
+          }
+          if (!/\.(gpx|tcx|kml|fit|json)(\.gz)?$/.test(el)) return;
           try {
-            let itemSport = sportOverride;
-            const extM = el.match(/\.(gpx|tcx|kml)$/);
-            if (!forceOverride && extM && typeof DOMParser !== "undefined") {
-              try {
-                const xmlTxt = new TextDecoder().decode(new Uint8Array(ent.buffer));
-                const doc = new DOMParser().parseFromString(xmlTxt, "application/xml");
-                const detected = detectUploadTypeFromXml(doc, extM[0]);
-                if (detected) itemSport = detected;
-              } catch (_) {}
+            let itemName = ent.name;
+            let itemBuf = ent.buffer;
+            if (el.endsWith(".gz")) {
+              itemBuf = await gunzipBuffer(itemBuf);
+              itemName = itemName.replace(/\.gz$/i, "");
             }
-            const parsed = await parseAnyRouteFile(ent.name, ent.buffer, entries.length === 1 ? baseName : "", itemSport, targetMode, opts);
+            const il = itemName.toLowerCase();
+            const stravaMeta = stravaMap ? (stravaMap.get(ent.fullPath) || stravaMap.get(ent.name.toLowerCase()) || null) : null;
+            if (stravaMeta && !stravaMeta.sport && !forceOverride) {
+              if (stats) stats.unsupported = (stats.unsupported || 0) + 1;
+              return;
+            }
+            let itemSport = sportOverride;
+            if (stravaMeta && stravaMeta.sport && !forceOverride) {
+              itemSport = stravaMeta.sport;
+            } else {
+              const extM = il.match(/\.(gpx|tcx|kml)$/);
+              if (!forceOverride && extM && typeof DOMParser !== "undefined") {
+                try {
+                  const xmlTxt = new TextDecoder().decode(new Uint8Array(itemBuf));
+                  const doc = new DOMParser().parseFromString(xmlTxt, "application/xml");
+                  const detected = detectUploadTypeFromXml(doc, extM[0]);
+                  if (detected) itemSport = detected;
+                } catch (_) {}
+              }
+            }
+            const singleCustom = (total === 1 && zipDepth === 0) ? baseName : "";
+            const itemOpts = { ...opts, preferFileSport: !forceOverride, onUnsupported: () => { if (stats) stats.unsupported = (stats.unsupported || 0) + 1; } };
+            const parsed = await parseAnyRouteFile(itemName, itemBuf, singleCustom, itemSport, targetMode, itemOpts);
+            for (const r of parsed) {
+              if (stravaMeta) {
+                if (stravaMeta.name && !singleCustom) r.n = stravaMeta.name;
+                if (stravaMeta.commute && r.c !== "planned") {
+                  r.cm = 1;
+                  r.cm_src = "manual";
+                }
+                if (stravaMeta.gear && !r.g) r.g = stravaMeta.gear;
+              } else if (!singleCustom && r.n && r.n.includes("@")) {
+                r.n = cleanGarminEmailRouteName(r.n, r.d || "");
+              }
+            }
             res.push(...parsed);
+            if (partialResults && parsed.length) partialResults.push(...parsed);
           } catch (_) {
             if (stats) stats.skipped = (stats.skipped || 0) + 1;
           }
+          if (onProgress && ((idx + 1) % 25 === 0 || idx + 1 === total)) onProgress(idx + 1, total, res.length);
+        }, {
+          csvFirst: true,
+          accept: acceptEntry,
+          budget: opts && opts.budget,
+          onOversized: () => { if (stats) stats.skipped = (stats.skipped || 0) + 1; }
+        });
+        if (zipDepth === 0 && !res.length && totalEntries >= 0 && !(stats && (stats.unsupported > 0 || stats.skipped > 0))) {
+          throw new Error(typeof tr === "function" ? tr("U arhivi nisu pronađene podržane GPS rute", "No supported GPS routes found in the archive") : "U arhivi nisu pronađene podržane GPS rute");
         }
-        if (!res.length) throw new Error("U arhivi nisu pronađene podržane GPS rute");
         return res;
       }
-      if (lower.endsWith(".fit")) return parseFitBuffer(arrayBuffer, baseName, sportOverride, targetMode);
+      if (lower.endsWith(".fit")) return parseFitBuffer(arrayBuffer, baseName, sportOverride, targetMode, { preferFileSport: Boolean((opts && opts.preferFileSport) ?? !forceOverride), onUnsupported: opts && opts.onUnsupported });
       const txt = new TextDecoder().decode(new Uint8Array(arrayBuffer));
       if (lower.endsWith(".json")) {
         const obj = JSON.parse(txt);
@@ -1000,7 +1283,7 @@
       const localPlan = LOCAL_ROUTES.filter(x => x.c === "planned" && !serverIds.has(x.id));
       TRACKS = [...localDone, ...baseTracks].sort((a, b) => (b.d || "").localeCompare(a.d || "") || (b.t || "").localeCompare(a.t || ""));
       PLANNED = [...localPlan, ...basePlanned];
-      GEAR = BASE_DATA.gear || [];
+      GEAR = useDemoBase ? (BASE_DATA.gear || []) : [];
       SEA_TILES = BASE_DATA.sea_tiles || [];
       DATA = { ...BASE_DATA, tracks: TRACKS, planned: PLANNED };
       rebuildTrackIndex();
@@ -5950,32 +6233,70 @@
           const customDate = document.getElementById("uploadDateInp")?.value || "";
           const nowIso = new Date().toISOString();
           const added = [];
-          const stats = { skipped: 0 };
-          for (const f of uploadFiles) {
-            const buf = await f.arrayBuffer();
-            const items = await parseAnyRouteFile(f.name, buf, customName, sportType, targetMode, { forceSportOverride: uploadTypeUserChanged, stats });
-            for (const it of items) {
-              if (customDate && !it.dur && /^\d{4}-\d{2}-\d{2}$/.test(customDate)) {
-                it.d = customDate;
-                it.y = parseInt(customDate.slice(0, 4), 10);
-                it.m = parseInt(customDate.slice(5, 7), 10);
+          const stats = { skipped: 0, duplicates: 0, unsupported: 0 };
+          const budget = { inflated: 0, entries: 0 };
+          const partialResults = [];
+          const onProgress = (done, total, found) => {
+            uploadStatus.textContent = tr(
+              `Obrađujem datoteke: ${done}/${total} (${found} ${fmtRuteWord(found)})...`,
+              `Processing files: ${done}/${total} (${found} ${fmtRuteWord(found)})...`
+            );
+          };
+          let importErr = null;
+          try {
+            for (const f of uploadFiles) {
+              if (f.size > 1.8 * 1024 * 1024 * 1024) {
+                throw new Error(tr(
+                  "Arhiva je u ZIP64 formatu (veća od 4 GB). Raspakiraj je i učitaj datoteke DI_CONNECT/DI-Connect-Uploaded-Files/UploadedFiles_*_Part*.zip (možeš ih označiti sve odjednom).",
+                  "Archive uses ZIP64 format (larger than 4 GB). Extract it and upload DI_CONNECT/DI-Connect-Uploaded-Files/UploadedFiles_*_Part*.zip files (you can select all of them at once)."
+                ));
               }
-              if (!it.updated_at) it.updated_at = nowIso;
-              added.push(it);
+              const buf = await f.arrayBuffer();
+              const items = await parseAnyRouteFile(f.name, buf, customName, sportType, targetMode, { forceSportOverride: uploadTypeUserChanged, stats, budget, partialResults, onProgress });
+              for (const it of items) {
+                if (customDate && !it.dur && /^\d{4}-\d{2}-\d{2}$/.test(customDate)) {
+                  it.d = customDate;
+                  it.y = parseInt(customDate.slice(0, 4), 10);
+                  it.m = parseInt(customDate.slice(5, 7), 10);
+                }
+                if (!it.updated_at) it.updated_at = nowIso;
+                added.push(it);
+              }
+            }
+          } catch (e) {
+            importErr = e;
+            if (!added.length && partialResults.length) {
+              for (const it of partialResults) {
+                if (!it.updated_at) it.updated_at = nowIso;
+                added.push(it);
+              }
             }
           }
-          clearDriveTombstonesFor(added.map(r => r.id));
-          await MojeRuteDB.putMany(added);
-          await refreshFromLocalDb(added.length === 1 ? added[0].id : null);
-          maybeAutoHideDemoRoutes();
-          await syncCloudIfSignedIn();
+          const dedup = filterDuplicateImportedRoutes(added, LOCAL_ROUTES);
+          stats.duplicates = dedup.duplicates;
+          const uniqueAdded = dedup.unique;
+          if (uniqueAdded.length) {
+            clearDriveTombstonesFor(uniqueAdded.map(r => r.id));
+            await MojeRuteDB.putMany(uniqueAdded);
+            await refreshFromLocalDb(uniqueAdded.length === 1 ? uniqueAdded[0].id : null);
+            maybeAutoHideDemoRoutes(uniqueAdded.length);
+            await syncCloudIfSignedIn();
+          }
+          if (importErr) throw importErr;
           uploadStatus.style.color = "var(--m-dist)";
-          const totalKm = added.reduce((s, r) => s + (r.km || 0), 0);
+          const totalKm = uniqueAdded.reduce((s, r) => s + (r.km || 0), 0);
           const skipNote = stats.skipped > 0 ? ` · ${stats.skipped} ${tr("neispravna preskočena", "invalid skipped")}` : "";
-          uploadStatus.textContent = tr(
-            `Spremljeno u IndexedDB: ${added.length} ${fmtRuteWord(added.length)} (${fmtDist(totalKm, 1)})${skipNote}.`,
-            `Saved to IndexedDB: ${added.length} ${fmtRuteWord(added.length)} (${fmtDist(totalKm, 1)})${skipNote}.`
-          );
+          const unsupNote = stats.unsupported > 0 ? ` · ${stats.unsupported} ${tr("aktivnosti nepodržanog tipa (trčanje, plivanje…) preskočeno", "unsupported activities (running, swimming…) skipped")}` : "";
+          const dupNote = stats.duplicates > 0 ? ` · ${stats.duplicates} ${tr("duplikata preskočeno", "duplicates skipped")}` : "";
+          uploadStatus.textContent = uniqueAdded.length
+            ? tr(
+                `Spremljeno u IndexedDB: ${uniqueAdded.length} ${fmtRuteWord(uniqueAdded.length)} (${fmtDist(totalKm, 1)})${skipNote}${unsupNote}${dupNote}.`,
+                `Saved to IndexedDB: ${uniqueAdded.length} ${fmtRuteWord(uniqueAdded.length)} (${fmtDist(totalKm, 1)})${skipNote}${unsupNote}${dupNote}.`
+              )
+            : tr(
+                `Nema novih ruta za spremanje${unsupNote}${dupNote}${skipNote}.`,
+                `No new routes to save${unsupNote}${dupNote}${skipNote}.`
+              );
         }
         uploadFiles = [];
         document.getElementById("uploadNameInput").value = "";
@@ -7902,13 +8223,13 @@
       const docsUrl = APP_LANG === "en" ? "../docs/en/" : "../docs/";
       const items = APP_LANG === "en" ? [
         ["1. Where is my data stored?", "Without a server, routes are saved locally in your browser (IndexedDB). Signing in with Google syncs them via your personal hidden Google Drive app folder — we never have a server that sees your tracks."],
-        ["2. Importing routes (GPX / FIT / TCX / KML / ZIP)", "Click Upload (or drag & drop files). Garmin/Strava export .zip archives are supported directly. No file on hand? Use the 3-route sample pack button in the upload dialog."],
+        ["2. Importing routes (GPX / FIT / TCX / KML / ZIP)", "Click Upload (or drag & drop files). Supports individual files, Strava bulk exports (.zip with activities.csv and .fit.gz/.gpx.gz), and Garmin bulk exports (.zip with nested UploadedFiles_*.zip; if over 4 GB / ZIP64, extract and select UploadedFiles_*_Part*.zip directly). Duplicates and unsupported sports (running, swimming) are skipped automatically. Demo routes never mix with yours: after your first import they hide automatically (or click Remove demo routes)."],
         ["3. Privacy Zones & Work (Commute)", "Click 'Privacy zones & Work' in the Route Database card. Use 'Use map center' to mark your home or office and set a radius (e.g. 300 m). New imports are trimmed automatically; click 'Apply privacy zones' to trim existing routes. Work places also auto-tag commute rides."],
         ["4. Map Layers, Heatmap, Squares & 3D", "Heatmap shows your own route density; Public GPS shows anonymous OpenStreetMap tracks to discover new trails. Squares highlights Explorer Tiles Z14 & Max Square. Click any route for ClimbPro grading, surface breakdown, 3D Cube and 3D Flyover."],
         ["5. Units & Language", "Use the top-bar toggles (km / mi and HR / EN) at any time. All stored coordinates remain metric; conversion applies on display."]
       ] : [
         ["1. Gdje su spremljeni moji podaci?", "Bez poslužitelja rute se spremaju lokalno u tvom pregledniku (IndexedDB). Prijava s Googleom sinkronizira ih preko skrivene mape tvog osobnog Google Drivea — aplikacija nema naš poslužitelj koji vidi tuđe rute."],
-        ["2. Kako uvesti rute (GPX / FIT / TCX / KML / ZIP)", "Klikni Učitaj (ili povuci datoteke). Podržane su pojedinačne datoteke i cijele Garmin/Strava .zip arhive. Ako nemaš datoteku pri ruci, klikni gumb za ogledni paket (3 rute)."],
+        ["2. Kako uvesti rute (GPX / FIT / TCX / KML / ZIP)", "Klikni Učitaj (ili povuci datoteke). Podržane su pojedinačne datoteke, cijeli Strava export (.zip s activities.csv i .fit.gz/.gpx.gz) te Garmin bulk export (.zip s ugniježđenim UploadedFiles_*.zip; ako je arhiva veća od 4 GB / ZIP64, raspakiraj je i odaberi sve UploadedFiles_*_Part*.zip datoteke odjednom). Duplikati i nepodržani sportovi (trčanje, plivanje) automatski se preskaču. Demo rute nikad se ne miješaju s tvojima: nakon prvog uvoza automatski se sakriju (ili klikni Ukloni demo ture)."],
         ["3. Kako rade Privacy zone & Posao", "U kartici Baza ruta otvori 'Privacy zone & Posao'. Pomakni kartu na kuću/posao i klikni 'Uzmi centar karte' (zadani radijus 300 m). Novi uvozi režu se automatski, a za stare klikni 'Primijeni privacy zone'. Mjesta za posao automatski označavaju i vožnje na posao."],
         ["4. Karta, Heatmapa, Javni GPS, Kvadrati & 3D", "Heatmapa prikazuje gustoću tvojih prolazaka; Javni GPS prikazuje javne OpenStreetMap tragove za otkrivanje novih staza. Kvadrati crtaju osvojene Z14 kvadrate i Max Kvadrat. Klikom na rutu dobivaš 3D Kocku, Flyover, analizu uspona i podloge."],
         ["5. Mjerne jedinice & Jezik", "U gornjoj traci možeš u svakom trenutku prebaciti km / mi (metričke i imperijalne jedinice) te HR / EN jezik."]
@@ -8011,7 +8332,10 @@
       localTools.style.display = localCnt > 0 ? "flex" : "none";
       const apBtn = document.getElementById("applyPrivacyLocalBtn");
       if (apBtn) apBtn.style.display = (localCnt > 0 && getEffectiveBrowserPrivacyZones().length > 0) ? "inline-flex" : "none";
-      if (!HAS_LIVE && !WANT_APP && !WANT_DEMO && !HIDE_DEMO && IS_DEMO_MODE && localCnt > 0 && window.GARMIN_MAP_DEMO_DATA) {
+      if (!HAS_LIVE && !WANT_APP && WANT_DEMO && localCnt > 0) {
+        demoToggleBtn.style.display = "block";
+        demoToggleBtn.textContent = tr("Prikaži samo moje rute", "Show only my routes");
+      } else if (!HAS_LIVE && !WANT_APP && !WANT_DEMO && !HIDE_DEMO && IS_DEMO_MODE && localCnt > 0 && window.GARMIN_MAP_DEMO_DATA) {
         demoToggleBtn.style.display = "block";
         demoToggleBtn.textContent = tr("Ukloni demo ture", "Remove demo routes");
       } else {
@@ -8994,19 +9318,49 @@
         const boundary = "mr_drive_" + Math.random().toString(36).slice(2);
         const meta = fileId ? { name: VAULT_NAME } : { name: VAULT_NAME, parents: ["appDataFolder"] };
         const payload = JSON.stringify({ version: 2, updated_at: new Date().toISOString(), tracks: vaultItems || [] });
-        const body =
-          `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n` +
-          `--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${boundary}--`;
-        const url = fileId
-          ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=multipart`
-          : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
-        const r = await gfetch(url, {
-          method: fileId ? "PATCH" : "POST",
-          headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
-          body
-        });
-        if (!r.ok) throw new Error(`Drive upload HTTP ${r.status}`);
-        const j = await r.json();
+        if (payload.length > 29 * 1024 * 1024) {
+          throw new Error(tr("Google Drive vault prelazi 29 MB. Ukloni dio starih ruta ili koristi self-hosted.", "Google Drive vault exceeds 29 MB. Remove some old routes or use self-hosted."));
+        }
+        let j = null;
+        if (payload.length > 5 * 1024 * 1024) {
+          const payloadBytes = new TextEncoder().encode(payload).byteLength;
+          const initUrl = fileId
+            ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=resumable`
+            : `https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable`;
+          const initResp = await gfetch(initUrl, {
+            method: fileId ? "PATCH" : "POST",
+            headers: {
+              "Content-Type": "application/json; charset=UTF-8",
+              "X-Upload-Content-Type": "application/json",
+              "X-Upload-Content-Length": String(payloadBytes)
+            },
+            body: JSON.stringify(meta)
+          });
+          if (!initResp.ok) throw new Error(`Drive upload init HTTP ${initResp.status}`);
+          const uploadUri = initResp.headers.get("Location");
+          if (!uploadUri) throw new Error("Drive resumable upload bez Location zaglavlja.");
+          const putResp = await gfetch(uploadUri, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: payload
+          });
+          if (!putResp.ok) throw new Error(`Drive upload HTTP ${putResp.status}`);
+          j = await putResp.json();
+        } else {
+          const body =
+            `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n` +
+            `--${boundary}\r\nContent-Type: application/json\r\n\r\n${payload}\r\n--${boundary}--`;
+          const url = fileId
+            ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(fileId)}?uploadType=multipart`
+            : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart`;
+          const r = await gfetch(url, {
+            method: fileId ? "PATCH" : "POST",
+            headers: { "Content-Type": `multipart/related; boundary=${boundary}` },
+            body
+          });
+          if (!r.ok) throw new Error(`Drive upload HTTP ${r.status}`);
+          j = await r.json();
+        }
         if (j && j.id) fileId = j.id;
       }
       // Pravo na brisanje: briše SVE datoteke aplikacije u skrivenoj Drive mapi.
@@ -9296,6 +9650,18 @@
       await refreshFromLocalDb(null);
     };
     function maybeAutoHideDemoRoutes() {
+      const justAddedCount = arguments.length ? Number(arguments[0] || 0) : 0;
+      if (!HAS_LIVE && WANT_DEMO && LOCAL_ROUTES.length > 0 && justAddedCount > 0) {
+        const _tr = typeof tr === "function" ? tr : (h) => h;
+        showSyncToastHtml(
+          `${_tr("Rute su učitane uz demo prikaz.", "Routes imported alongside demo.")} <button id="switchToMyRoutesBtn" type="button" class="mini-btn" style="margin-left:8px;padding:2px 8px;">${_tr("Prikaži samo moje rute", "Show only my routes")}</button>`,
+          "ok",
+          10000
+        );
+        const sbtn = document.getElementById("switchToMyRoutesBtn");
+        if (sbtn) sbtn.onclick = () => { location.href = "?app=1" + (APP_LANG === "en" ? "&lang=en" : ""); };
+        return false;
+      }
       if (HAS_LIVE || WANT_DEMO || !IS_DEMO_MODE || HIDE_DEMO || LOCAL_ROUTES.length === 0) return false;
       let savedPref = null;
       try { savedPref = localStorage.getItem("moje_rute_hide_demo"); } catch (_) {}
@@ -9330,6 +9696,10 @@
     }
 
     document.getElementById("toggleDemoHideBtn").onclick = () => {
+      if (WANT_DEMO) {
+        location.href = "?app=1" + (APP_LANG === "en" ? "&lang=en" : "");
+        return;
+      }
       HIDE_DEMO = true;
       try { localStorage.setItem("moje_rute_hide_demo", "1"); } catch (_) {}
       applyMergedTracks();
