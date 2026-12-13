@@ -1,6 +1,6 @@
 # Moje Rute — Dokumentacija
 
-**Moje Rute** je brza **Progressive Web App (PWA)** aplikacija za prikaz svih biciklističkih i planinarskih ruta na jednoj karti, naprednu sportsku analitiku, 3D vizualizaciju terena i terensku navigaciju.
+**Moje Rute** je brza **Progressive Web App (PWA)** aplikacija za prikaz svih biciklističkih i planinarskih ruta na jednoj karti, detaljnu analizu vožnji, pješačenja i uspona, 3D vizualizaciju terena i terensku navigaciju.
 
 ## Odaberi svoj put
 

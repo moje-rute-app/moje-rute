@@ -1,6 +1,6 @@
 # My Routes — Documentation
 
-**My Routes (Moje Rute)** is a fast **Progressive Web App (PWA)** for displaying all your cycling, walking, and hiking routes on a single map, with advanced sports analytics, 3D terrain visualization, and turn-by-turn navigation.
+**My Routes (Moje Rute)** is a fast **Progressive Web App (PWA)** for displaying all your cycling, walking, and hiking routes on a single map, with detailed route, elevation, and fitness analytics, 3D terrain visualization, and turn-by-turn navigation.
 
 ## Choose Your Path
 

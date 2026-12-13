@@ -1,6 +1,6 @@
 # Moje Rute — GPS Karta, Analitika i 3D Navigacija za Bicikliste i Planinare
 
-**Moje Rute** je brza **Progressive Web App (PWA)** aplikacija za prikaz svih biciklističkih i planinarskih ruta na jednoj karti, naprednu sportsku analitiku, 3D vizualizaciju terena i real-time terensku navigaciju.
+**Moje Rute** je brza **Progressive Web App (PWA)** aplikacija za prikaz svih biciklističkih i planinarskih ruta na jednoj karti, detaljnu analizu vožnji, pješačenja i uspona, 3D vizualizaciju terena i real-time terensku navigaciju.
 
 **Odaberi svoj put:**
 * **Želim samo koristiti aplikaciju:** otvori aplikaciju i klikni **Prijavi se s Googleom**. Rute su na tvom Google Driveu i na svim uređajima, bez postavljanja i bez našeg poslužitelja. Garmin, Strava i Komoot aktivnosti uvoziš kao datoteke.
