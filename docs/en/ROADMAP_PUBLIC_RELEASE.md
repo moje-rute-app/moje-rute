@@ -1,3 +1,7 @@
+---
+description: "Roadmap for the public free release of My Routes: what is done, what comes next and how to follow the project."
+---
+
 # Roadmap for the Public (Free) Release
 
 The goal of **My Routes (Moje Rute)** is to offer a free, fast and private app for cyclists and hikers in two modes: *zero-backend* in the browser (with optional Google sign-in) and *self-hosted* on your own server.

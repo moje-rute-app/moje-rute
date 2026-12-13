@@ -1,3 +1,7 @@
+---
+description: "For the My Routes project owner: setting up the Google OAuth client with the drive.appdata scope, the consent screen and maintaining cloud sign-in."
+---
+
 # Maintenance: Google Sign-In for Cloud Users
 
 This page is for the **project owner**, not end users. End users never see Google Cloud Console or a Client ID: they simply click **Sign in with Google**.

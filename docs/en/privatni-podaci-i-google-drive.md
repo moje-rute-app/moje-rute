@@ -1,3 +1,7 @@
+---
+description: "How My Routes protects your privacy: routes stay in your browser or on your own Google Drive, with no server of ours, plus privacy zones for home and work."
+---
+
 # Privacy & Google Drive Sync
 
 **Moje Rute** is designed as a *privacy-first* application with no user tracking, no analytics cookies, and no central server collecting your routes.

@@ -1,3 +1,7 @@
+---
+description: "Korisnički vodič za Moje Rute: uvoz GPX, FIT, TCX, KML i Garmin/Strava ZIP datoteka, filteri, heatmapa, 3D teren, usponi, statistika i navigacija."
+---
+
 # Korisnički vodič
 
 ## Kako početi

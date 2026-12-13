@@ -1,3 +1,7 @@
+---
+description: "My Routes architecture for developers: PWA frontend, GPS file parsers, Google Drive sync, self-hosted backend, tests and contributing."
+---
+
 # Architecture & Development
 
 The project is deliberately built without heavy frontend build tools (*no-bundler Vanilla JS + Python stdlib HTTP backend*) so that maintenance and self-hosting stay simple and long-lived.

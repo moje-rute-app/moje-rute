@@ -1,3 +1,7 @@
+---
+description: "My Routes user guide: importing GPX, FIT, TCX, KML and Garmin/Strava ZIP files, filters, heatmap, 3D terrain, climbs, statistics and navigation."
+---
+
 # User Guide
 
 ## Getting Started

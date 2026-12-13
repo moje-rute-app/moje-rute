@@ -1,3 +1,7 @@
+---
+description: "Kako Moje Rute čuva privatnost: rute ostaju u pregledniku ili na vašem Google Driveu, bez našeg servera, uz Privacy zone za dom i posao."
+---
+
 # Privatni podaci i Google Drive Sync
 
 **Moje Rute** je projektirana kao *privacy-first* aplikacija bez praćenja korisnika, bez analitičkih kolačića i bez središnjeg servera koji prikuplja tvoje rute.

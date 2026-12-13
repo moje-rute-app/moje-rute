@@ -1,3 +1,7 @@
+---
+description: "Roadmap javne besplatne objave aplikacije Moje Rute: što je gotovo, što slijedi i kako pratiti razvoj projekta."
+---
+
 # Roadmap za javnu (besplatnu) objavu aplikacije
 
 Cilj projekta **Moje Rute** jest ponuditi besplatnu, brzu i privatnu aplikaciju za bicikliste i planinare u dva načina rada: *zero-backend* u pregledniku (uz opcionalnu prijavu s Googleom) i *self-hosted* na vlastitom poslužitelju.

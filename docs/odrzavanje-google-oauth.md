@@ -1,3 +1,7 @@
+---
+description: "Za vlasnika projekta Moje Rute: postavljanje Google OAuth klijenta sa scopeom drive.appdata, consent screen i održavanje prijave za cloud korisnike."
+---
+
 # Održavanje: Google prijava za cloud korisnike
 
 Ova stranica je za **vlasnika projekta**, ne za korisnike. Korisnik nikad ne vidi Google Cloud Console ni Client ID: samo klikne **Prijavi se s Googleom**.

@@ -1,3 +1,7 @@
+---
+description: "Instalacija vlastitog Moje Rute poslužitelja uz Docker ili systemd: Basic Auth, API token i automatska sinkronizacija s Garmin Connectom."
+---
+
 # Self-Hosted instalacija (Docker & systemd)
 
 Self-hosted način omogućuje automatsku sinkronizaciju s **Garmin Connecta**, trajnu lokalnu arhivu sirovih `.gpx` datoteka, povijesno vrijeme i spremanje planiranih ruta — a uz `--planned-only` i upload iz preglednika radi i **bez Garmin računa**.

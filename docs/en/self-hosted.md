@@ -1,3 +1,7 @@
+---
+description: "Installing your own My Routes server with Docker or systemd: Basic Auth, API token and automatic sync with Garmin Connect."
+---
+
 # Self-Hosted Setup (Docker & systemd)
 
 Self-hosted mode enables automatic synchronization from **Garmin Connect**, a permanent local archive of raw `.gpx` files, historical weather, and saving planned routes — and with `--planned-only`, browser upload also works **without a Garmin account**.

@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Moje Rute — Sve vaše rute na jednoj karti, bez pretplate</title>
-  <meta name="description" content="Besplatna i otvorena PWA aplikacija za prikaz svih biciklističkih, pješačkih i planinarskih ruta na jednoj karti, 3D Kocku i Flyover, osobnu heatmapu, osvojene kvadrate i analizu treninga." />
+  <meta name="description" content="Open-source PWA karta za sve vaše biciklističke, pješačke i planinarske rute, 3D teren i Flyover, osobna heatmapa i analiza treninga bez pretplate." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Moje Rute" />
   <meta property="og:url" content="https://moje-rute-app.github.io/moje-rute/" />
@@ -23,6 +23,81 @@
   <link rel="alternate" hreflang="en" href="https://moje-rute-app.github.io/moje-rute/?lang=en" />
   <link rel="alternate" hreflang="x-default" href="https://moje-rute-app.github.io/moje-rute/" />
   <link rel="icon" type="image/svg+xml" href="./demo/icon.svg" />
+  <script type="application/ld+json">
+{
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://moje-rute-app.github.io/#website",
+        "url": "https://moje-rute-app.github.io/",
+        "name": "Moje Rute",
+        "alternateName": [
+          "My Routes",
+          "Moje Rute — My Routes"
+        ],
+        "inLanguage": [
+          "hr",
+          "en"
+        ]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://moje-rute-app.github.io/moje-rute/#app",
+        "name": "Moje Rute",
+        "alternateName": "My Routes",
+        "description": "Open-source PWA karta za sve biciklističke, pješačke i planinarske rute: 3D teren i Flyover, osobna heatmapa, osvojeni kvadrati i analiza treninga, bez pretplate. / Open-source PWA map for all your cycling, walking and hiking routes: 3D terrain & Flyover, personal heatmap, explorer tiles and training analytics, without subscriptions.",
+        "url": "https://moje-rute-app.github.io/moje-rute/",
+        "applicationCategory": "SportsApplication",
+        "applicationSubCategory": "GPS route map & training analytics",
+        "operatingSystem": "Web browser (PWA): Android, iOS, Windows, macOS, Linux",
+        "inLanguage": [
+          "hr",
+          "en"
+        ],
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "EUR"
+        },
+        "image": "https://moje-rute-app.github.io/moje-rute/img/og-landing-2.jpg",
+        "screenshot": [
+          "https://moje-rute-app.github.io/moje-rute/img/demo-sve-rute.jpg",
+          "https://moje-rute-app.github.io/moje-rute/img/demo-heatmapa.jpg",
+          "https://moje-rute-app.github.io/moje-rute/img/demo-3d-kocka.jpg"
+        ],
+        "featureList": [
+          "All GPS routes on one map with filters",
+          "Personal heatmap",
+          "3D terrain and Flyover",
+          "Climb grading and surface",
+          "Explorer tiles and Max Square",
+          "Training load and heart rate zones",
+          "GPX, FIT, TCX, KML and Garmin/Strava ZIP import",
+          "Privacy zones",
+          "Google Drive sync or local storage",
+          "Self-hosted server with Garmin sync"
+        ],
+        "license": "https://opensource.org/licenses/MIT",
+        "author": {
+          "@type": "Person",
+          "name": "Igor Mihevc",
+          "sameAs": [
+            "https://github.com/igormihevc",
+            "https://www.linkedin.com/in/igor-m-233625a/"
+          ]
+        },
+        "sameAs": [
+          "https://github.com/moje-rute-app/moje-rute"
+        ],
+        "isPartOf": {
+          "@id": "https://moje-rute-app.github.io/#website"
+        }
+      }
+    ]
+  }
+  </script>
   <style>
     :root {
       --bg: #10141a;

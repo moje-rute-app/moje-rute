@@ -1,3 +1,7 @@
+---
+description: "Arhitektura aplikacije Moje Rute za developere: PWA frontend, parseri GPS datoteka, Google Drive sync, self-hosted backend, testovi i doprinos projektu."
+---
+
 # Arhitektura i razvoj
 
 Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanilla JS + Python stdlib HTTP backend*) kako bi održavanje i samohostanje bilo jednostavno i dugotrajno.
