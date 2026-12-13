@@ -25,3 +25,9 @@ data/
 *.log
 *.bak
 www/cloud-config.js
+
+# Garmin most (Drive inbox): token, OAuth klijent i stanje slanja
+.google/
+drive_token.json
+client_secret_*.json
+drive_inbox_state.json
