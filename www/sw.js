@@ -1,4 +1,4 @@
-const CACHE_NAME = "moje-rute-v68-575aadee";
+const CACHE_NAME = "moje-rute-v68-9ac043ec";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
 const MAX_TILE_CACHE_ENTRIES = 1200;

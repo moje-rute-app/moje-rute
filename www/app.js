@@ -494,6 +494,7 @@
       const pts = [], eles = [], hrs = [], times = [];
       const preferFileSport = Boolean(opts && opts.preferFileSport);
       let fitSport = preferFileSport ? "" : (sportOverride || "");
+      let fitFileType = null;
       let sessionSportRaw = null;
       let sessionSubSportRaw = null;
       const FIT_EPOCH_MS = 631065600000; // 1989-12-31T00:00:00Z
@@ -564,6 +565,13 @@
               hrs.push(hr);
               times.push(ts);
             }
+          } else if (def.globalNum === 0) {
+            let off = pos;
+            for (let i = 0; i < def.fields.length; i++) {
+              const f = def.fields[i];
+              if (f.fNum === 0) fitFileType = readFieldVal(off, f.fSize, f.fType, def.le);
+              off += f.fSize;
+            }
           } else if (def.globalNum === 18 && (preferFileSport || !fitSport)) {
             let off = pos;
             for (let i = 0; i < def.fields.length; i++) {
@@ -576,6 +584,9 @@
           pos += def.totalSize;
         }
       }
+      if (fitFileType !== null && fitFileType !== 4 && fitFileType !== 31 && fitFileType !== 255) {
+        return [];
+      }
       if (sessionSportRaw !== null) {
         const mapped = mapFitSportToRaw(sessionSportRaw, sessionSubSportRaw);
         if (mapped === "__skip__" || mapped === "__unsupported__") {
@@ -587,9 +598,15 @@
           fitSport = mapped;
         }
       }
+      if (pts.length < 2 && opts && typeof opts.onNoGps === "function") {
+        opts.onNoGps();
+        return [];
+      }
       if (!fitSport) fitSport = sportOverride || "";
       const out = finalizeParsedRoute({ name: fallbackName, pts, eles, hrs, times, sportRaw: fitSport, srcName: "FIT", targetMode });
-      if (out && out.n && out.n.includes("@")) out.n = cleanGarminEmailRouteName(out.n, out.d || "");
+      if (out && out.n && (out.n.includes("@") || /^\d+_tap-sync-/i.test(out.n))) {
+        out.n = cleanGarminEmailRouteName(out.n, out.d || "");
+      }
       return [out];
     }
 
@@ -1134,9 +1151,12 @@
     function cleanGarminEmailRouteName(rawName, routeDate = "") {
       const s = String(rawName || "").trim();
       if (!s) return s;
+      const prefix = typeof tr === "function" ? tr("Garmin aktivnost", "Garmin activity") : "Garmin aktivnost";
+      if (/^\d+_tap-sync-/i.test(s)) {
+        return routeDate ? `${prefix} ${routeDate}` : prefix;
+      }
       const stripped = s.replace(/^[^_]*@[^_]*_/, "");
-      if (stripped !== s && /^\d+$/.test(stripped.trim())) {
-        const prefix = typeof tr === "function" ? tr("Garmin aktivnost", "Garmin activity") : "Garmin aktivnost";
+      if (stripped !== s && (/^\d+$/.test(stripped.trim()) || /^tap-sync-/i.test(stripped.trim()))) {
         return routeDate ? `${prefix} ${routeDate}` : prefix;
       }
       return stripped;
@@ -1208,7 +1228,7 @@
               }
             }
             const singleCustom = (total === 1 && zipDepth === 0) ? baseName : "";
-            const itemOpts = { ...opts, preferFileSport: !forceOverride, onUnsupported: () => { if (stats) stats.unsupported = (stats.unsupported || 0) + 1; } };
+            const itemOpts = { ...opts, preferFileSport: !forceOverride, onUnsupported: () => { if (stats) stats.unsupported = (stats.unsupported || 0) + 1; }, onNoGps: () => { if (stats) stats.noGps = (stats.noGps || 0) + 1; } };
             const parsed = await parseAnyRouteFile(itemName, itemBuf, singleCustom, itemSport, targetMode, itemOpts);
             for (const r of parsed) {
               if (stravaMeta) {
@@ -1218,7 +1238,7 @@
                   r.cm_src = "manual";
                 }
                 if (stravaMeta.gear && !r.g) r.g = stravaMeta.gear;
-              } else if (!singleCustom && r.n && r.n.includes("@")) {
+              } else if (!singleCustom && r.n && (r.n.includes("@") || /^\d+_tap-sync-/i.test(r.n))) {
                 r.n = cleanGarminEmailRouteName(r.n, r.d || "");
               }
             }
@@ -1234,12 +1254,12 @@
           budget: opts && opts.budget,
           onOversized: () => { if (stats) stats.skipped = (stats.skipped || 0) + 1; }
         });
-        if (zipDepth === 0 && !res.length && totalEntries >= 0 && !(stats && (stats.unsupported > 0 || stats.skipped > 0))) {
+        if (zipDepth === 0 && !res.length && totalEntries >= 0 && !(stats && (stats.unsupported > 0 || stats.skipped > 0 || stats.noGps > 0))) {
           throw new Error(typeof tr === "function" ? tr("U arhivi nisu pronađene podržane GPS rute", "No supported GPS routes found in the archive") : "U arhivi nisu pronađene podržane GPS rute");
         }
         return res;
       }
-      if (lower.endsWith(".fit")) return parseFitBuffer(arrayBuffer, baseName, sportOverride, targetMode, { preferFileSport: Boolean((opts && opts.preferFileSport) ?? !forceOverride), onUnsupported: opts && opts.onUnsupported });
+      if (lower.endsWith(".fit")) return parseFitBuffer(arrayBuffer, baseName, sportOverride, targetMode, { preferFileSport: Boolean((opts && opts.preferFileSport) ?? !forceOverride), onUnsupported: opts && opts.onUnsupported, onNoGps: opts && opts.onNoGps });
       const txt = new TextDecoder().decode(new Uint8Array(arrayBuffer));
       if (lower.endsWith(".json")) {
         const obj = JSON.parse(txt);
@@ -6233,7 +6253,7 @@
           const customDate = document.getElementById("uploadDateInp")?.value || "";
           const nowIso = new Date().toISOString();
           const added = [];
-          const stats = { skipped: 0, duplicates: 0, unsupported: 0 };
+          const stats = { skipped: 0, duplicates: 0, unsupported: 0, noGps: 0 };
           const budget = { inflated: 0, entries: 0 };
           const partialResults = [];
           const onProgress = (done, total, found) => {
@@ -6286,16 +6306,17 @@
           uploadStatus.style.color = "var(--m-dist)";
           const totalKm = uniqueAdded.reduce((s, r) => s + (r.km || 0), 0);
           const skipNote = stats.skipped > 0 ? ` · ${stats.skipped} ${tr("neispravna preskočena", "invalid skipped")}` : "";
+          const noGpsNote = stats.noGps > 0 ? ` · ${stats.noGps} ${tr("bez GPS-a", "without GPS")}` : "";
           const unsupNote = stats.unsupported > 0 ? ` · ${stats.unsupported} ${tr("aktivnosti nepodržanog tipa (trčanje, plivanje…) preskočeno", "unsupported activities (running, swimming…) skipped")}` : "";
           const dupNote = stats.duplicates > 0 ? ` · ${stats.duplicates} ${tr("duplikata preskočeno", "duplicates skipped")}` : "";
           uploadStatus.textContent = uniqueAdded.length
             ? tr(
-                `Spremljeno u IndexedDB: ${uniqueAdded.length} ${fmtRuteWord(uniqueAdded.length)} (${fmtDist(totalKm, 1)})${skipNote}${unsupNote}${dupNote}.`,
-                `Saved to IndexedDB: ${uniqueAdded.length} ${fmtRuteWord(uniqueAdded.length)} (${fmtDist(totalKm, 1)})${skipNote}${unsupNote}${dupNote}.`
+                `Spremljeno u IndexedDB: ${uniqueAdded.length} ${fmtRuteWord(uniqueAdded.length)} (${fmtDist(totalKm, 1)})${skipNote}${noGpsNote}${unsupNote}${dupNote}.`,
+                `Saved to IndexedDB: ${uniqueAdded.length} ${fmtRuteWord(uniqueAdded.length)} (${fmtDist(totalKm, 1)})${skipNote}${noGpsNote}${unsupNote}${dupNote}.`
               )
             : tr(
-                `Nema novih ruta za spremanje${unsupNote}${dupNote}${skipNote}.`,
-                `No new routes to save${unsupNote}${dupNote}${skipNote}.`
+                `Nema novih ruta za spremanje${noGpsNote}${unsupNote}${dupNote}${skipNote}.`,
+                `No new routes to save${noGpsNote}${unsupNote}${dupNote}${skipNote}.`
               );
         }
         uploadFiles = [];
@@ -8223,13 +8244,13 @@
       const docsUrl = APP_LANG === "en" ? "../docs/en/" : "../docs/";
       const items = APP_LANG === "en" ? [
         ["1. Where is my data stored?", "Without a server, routes are saved locally in your browser (IndexedDB). Signing in with Google syncs them via your personal hidden Google Drive app folder — we never have a server that sees your tracks."],
-        ["2. Importing routes (GPX / FIT / TCX / KML / ZIP)", "Click Upload (or drag & drop files). Supports individual files, Strava bulk exports (.zip with activities.csv and .fit.gz/.gpx.gz), and Garmin bulk exports (.zip with nested UploadedFiles_*.zip; if over 4 GB / ZIP64, extract and select UploadedFiles_*_Part*.zip directly). Duplicates and unsupported sports (running, swimming) are skipped automatically. Demo routes never mix with yours: after your first import they hide automatically (or click Remove demo routes)."],
+        ["2. Importing routes (GPX / FIT / TCX / KML / ZIP)", "Click Upload (or drag & drop files). Supports individual files, Strava bulk exports (.zip with activities.csv and .fit.gz/.gpx.gz), and Garmin bulk exports (.zip with nested UploadedFiles_*.zip; if over 4 GB / ZIP64, extract and select UploadedFiles_*_Part*.zip directly). Duplicates and unsupported sports (running, swimming) are skipped automatically. Demo routes are never saved. They hide after your first import; in demo view click Show only my routes."],
         ["3. Privacy Zones & Work (Commute)", "Click 'Privacy zones & Work' in the Route Database card. Use 'Use map center' to mark your home or office and set a radius (e.g. 300 m). New imports are trimmed automatically; click 'Apply privacy zones' to trim existing routes. Work places also auto-tag commute rides."],
         ["4. Map Layers, Heatmap, Squares & 3D", "Heatmap shows your own route density; Public GPS shows anonymous OpenStreetMap tracks to discover new trails. Squares highlights Explorer Tiles Z14 & Max Square. Click any route for ClimbPro grading, surface breakdown, 3D Cube and 3D Flyover."],
         ["5. Units & Language", "Use the top-bar toggles (km / mi and HR / EN) at any time. All stored coordinates remain metric; conversion applies on display."]
       ] : [
         ["1. Gdje su spremljeni moji podaci?", "Bez poslužitelja rute se spremaju lokalno u tvom pregledniku (IndexedDB). Prijava s Googleom sinkronizira ih preko skrivene mape tvog osobnog Google Drivea — aplikacija nema naš poslužitelj koji vidi tuđe rute."],
-        ["2. Kako uvesti rute (GPX / FIT / TCX / KML / ZIP)", "Klikni Učitaj (ili povuci datoteke). Podržane su pojedinačne datoteke, cijeli Strava export (.zip s activities.csv i .fit.gz/.gpx.gz) te Garmin bulk export (.zip s ugniježđenim UploadedFiles_*.zip; ako je arhiva veća od 4 GB / ZIP64, raspakiraj je i odaberi sve UploadedFiles_*_Part*.zip datoteke odjednom). Duplikati i nepodržani sportovi (trčanje, plivanje) automatski se preskaču. Demo rute nikad se ne miješaju s tvojima: nakon prvog uvoza automatski se sakriju (ili klikni Ukloni demo ture)."],
+        ["2. Kako uvesti rute (GPX / FIT / TCX / KML / ZIP)", "Klikni Učitaj (ili povuci datoteke). Podržane su pojedinačne datoteke, cijeli Strava export (.zip s activities.csv i .fit.gz/.gpx.gz) te Garmin bulk export (.zip s ugniježđenim UploadedFiles_*.zip; ako je arhiva veća od 4 GB / ZIP64, raspakiraj je i odaberi sve UploadedFiles_*_Part*.zip datoteke odjednom). Duplikati i nepodržani sportovi (trčanje, plivanje) automatski se preskaču. Demo rute se ne spremaju. Nakon prvog uvoza sakriju se same, a u demo prikazu klikni Prikaži samo moje rute."],
         ["3. Kako rade Privacy zone & Posao", "U kartici Baza ruta otvori 'Privacy zone & Posao'. Pomakni kartu na kuću/posao i klikni 'Uzmi centar karte' (zadani radijus 300 m). Novi uvozi režu se automatski, a za stare klikni 'Primijeni privacy zone'. Mjesta za posao automatski označavaju i vožnje na posao."],
         ["4. Karta, Heatmapa, Javni GPS, Kvadrati & 3D", "Heatmapa prikazuje gustoću tvojih prolazaka; Javni GPS prikazuje javne OpenStreetMap tragove za otkrivanje novih staza. Kvadrati crtaju osvojene Z14 kvadrate i Max Kvadrat. Klikom na rutu dobivaš 3D Kocku, Flyover, analizu uspona i podloge."],
         ["5. Mjerne jedinice & Jezik", "U gornjoj traci možeš u svakom trenutku prebaciti km / mi (metričke i imperijalne jedinice) te HR / EN jezik."]
@@ -8411,7 +8432,7 @@
 
       box.innerHTML = `
         <div class="goal-item">
-          <div class="goal-top"><span>${tr("Godišnji cilj", "Annual goal")} (${curYear}.)</span><span style="color:var(--m-dist);">${pct}%</span></div>
+          <div class="goal-top"><span>${tr("Godišnji cilj", "Annual goal")} (${APP_LANG === "en" ? curYear : `${curYear}.`})</span><span style="color:var(--m-dist);">${pct}%</span></div>
           <div class="goal-track"><div class="goal-fill" style="width:${pct}%"></div></div>
           <div style="font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;">
             <span>${Math.round(distVal(ytdKm)).toLocaleString(APP_LANG === "en" ? "en-US" : "hr-HR")} / ${fmtDist(goalKm, 0)}</span>

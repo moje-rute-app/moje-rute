@@ -1,5 +1,5 @@
 {#- Izbornik jezika: vodi na ISTU stranicu u drugom jeziku (ne na početnu docsa). -#}
-{%- set only_hr = ["odrzavanje-google-oauth/", "ROADMAP_PUBLIC_RELEASE/"] -%}
+{%- set only_hr = [] -%}
 {%- set cur = page.url if (page and page.url and not page.url.startswith("404")) else "" -%}
 {%- set tgt = "" if cur in only_hr else cur -%}
 <div class="md-header__option">

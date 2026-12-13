@@ -2007,3 +2007,124 @@ test("fix(import): P1-P5 (velike nebitne stavke, >25MB nested ZIP, FIT sport/sub
   );
   assert.ok(partialResults.length >= 1 && partialResults.length < 3, `Očekivane parcijalne rute, dobiveno: ${partialResults.length}`);
 });
+
+test("fix(import+i18n): FIT monitoring/no-GPS, tap-sync naziv i Annual goal bez tocke na EN", async () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(!script.includes('tr("Godišnji cilj", "Annual goal")} (${curYear}.)'), "EN Annual goal ne smije imati točku iza godine");
+  assert.ok(script.includes('APP_LANG === "en" ? curYear : `${curYear}.`'), "Annual goal mora formatirati godinu bez točke na EN");
+
+  const extractBlock = (startMarker, endMarker) => {
+    const i0 = script.indexOf(startMarker);
+    const i1 = script.indexOf(endMarker, i0);
+    assert.ok(i0 !== -1 && i1 !== -1, `Nije pronađen blok: ${startMarker} .. ${endMarker}`);
+    return script.slice(i0, i1);
+  };
+  const helpersSlice = extractBlock("function finalizeParsedRoute(", "async function readStreamBounded(");
+  const parserSlice = extractBlock("async function readStreamBounded(", "function normalizeCategory(");
+  const routesSlice = extractBlock("function mergeRouteVaultState(", "async function parseAnyRouteFile(");
+  const parseSlice = extractBlock("async function parseAnyRouteFile(", "function applyMergedTracks(");
+
+  const ctx = {
+    Math, Number, String, Array, Object, Date, Map, Set, RegExp, Error, JSON, Promise,
+    Uint8Array, Int32Array, DataView, ArrayBuffer, Blob, TextDecoder, TextEncoder,
+    DecompressionStream,
+    detectUploadTypeFromXml: () => null,
+    tr: (hr) => hr,
+    APP_LANG: "hr",
+    getEffectiveBrowserPrivacyZones: () => [],
+    getEffectiveBrowserCommutePlaces: () => [],
+    computeCommuteFlag: () => 0,
+    trimPointsWithPrivacyZones: (pts) => pts,
+    encodePolyline: () => "abc",
+    decodePolyline: () => [[45.8, 15.9], [45.81, 15.91]],
+    haversineKm: () => 1.5,
+    mapSportToCat: (raw) => String(raw || "").includes("hik") ? { c: "hike", ty: "hiking" } : { c: "bike_ride", ty: "cycling" },
+    isGenericRouteName: () => false
+  };
+  vm.createContext(ctx);
+  vm.runInContext(
+    `${helpersSlice}\n${parserSlice}\n${routesSlice}\n${parseSlice}\nthis.parseAnyRouteFile = parseAnyRouteFile;`,
+    ctx
+  );
+
+  const buildZip = (files) => {
+    const chunks = [];
+    const central = [];
+    let offset = 0;
+    for (const f of files) {
+      const nameBuf = Buffer.from(f.name, "utf8");
+      const dataBuf = Buffer.isBuffer(f.data) ? f.data : Buffer.from(f.data, "utf8");
+      const lfh = Buffer.alloc(30);
+      lfh.writeUInt32LE(0x04034b50, 0);
+      lfh.writeUInt16LE(20, 4);
+      lfh.writeUInt16LE(0, 8);
+      lfh.writeUInt32LE(dataBuf.length, 18);
+      lfh.writeUInt32LE(dataBuf.length, 22);
+      lfh.writeUInt16LE(nameBuf.length, 26);
+      chunks.push(lfh, nameBuf, dataBuf);
+      const cd = Buffer.alloc(46);
+      cd.writeUInt32LE(0x02014b50, 0);
+      cd.writeUInt16LE(20, 4);
+      cd.writeUInt16LE(20, 6);
+      cd.writeUInt16LE(0, 10);
+      cd.writeUInt32LE(dataBuf.length, 20);
+      cd.writeUInt32LE(dataBuf.length, 24);
+      cd.writeUInt16LE(nameBuf.length, 28);
+      cd.writeUInt32LE(offset, 42);
+      central.push(cd, nameBuf);
+      offset += 30 + nameBuf.length + dataBuf.length;
+    }
+    const cdBuf = Buffer.concat(central);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(files.length, 8);
+    eocd.writeUInt16LE(files.length, 10);
+    eocd.writeUInt32LE(cdBuf.length, 12);
+    eocd.writeUInt32LE(offset, 16);
+    const outBuf = Buffer.concat([...chunks, cdBuf, eocd]);
+    return outBuf.buffer.slice(outBuf.byteOffset, outBuf.byteOffset + outBuf.byteLength);
+  };
+
+  const buildFit = (fileType, sport, withPts = true) => {
+    const recs = [];
+    // global 0 (file_id): f0=type(1B enum)
+    recs.push(Buffer.from([0x40, 0x00, 0x00, 0, 0, 1, 0, 1, 0]));
+    recs.push(Buffer.from([0x00, fileType & 0xff]));
+    // global 18 (session): f5=sport(1B)
+    recs.push(Buffer.from([0x41, 0x00, 0x00, 18, 0, 1, 5, 1, 0]));
+    recs.push(Buffer.from([0x01, sport & 0xff]));
+    if (withPts) {
+      recs.push(Buffer.from([0x42, 0x00, 0x00, 20, 0, 3, 0, 4, 5, 1, 4, 5, 253, 4, 6]));
+      const mkPt = (lat, lon, tsSec) => {
+        const b = Buffer.alloc(13);
+        b.writeUInt8(0x02, 0);
+        b.writeInt32LE(Math.round(lat / (180 / 2147483648)), 1);
+        b.writeInt32LE(Math.round(lon / (180 / 2147483648)), 5);
+        b.writeUInt32LE(tsSec, 9);
+        return b;
+      };
+      recs.push(mkPt(45.8, 15.9, 1146470400));
+      recs.push(mkPt(45.81, 15.91, 1146470700));
+    }
+    const data = Buffer.concat(recs);
+    const hdr = Buffer.alloc(14);
+    hdr.writeUInt8(14, 0);
+    hdr.writeUInt8(0x20, 1);
+    hdr.writeUInt16LE(2100, 2);
+    hdr.writeUInt32LE(data.length, 4);
+    hdr.write(".FIT", 8, "ascii");
+    return Buffer.concat([hdr, data]);
+  };
+
+  const stats = { skipped: 0, unsupported: 0, noGps: 0 };
+  const zip = buildZip([
+    { name: "monitoring_1.fit", data: buildFit(32, 2, false) },
+    { name: "indoor_no_gps.fit", data: buildFit(4, 2, false) },
+    { name: "1234567890_tap-sync-abc123.fit", data: buildFit(4, 17, true) }
+  ]);
+  const res = await ctx.parseAnyRouteFile("garmin_mixed.zip", zip, "", "mountain_biking", "completed", { forceSportOverride: false, stats });
+  assert.equal(res.length, 1);
+  assert.equal(stats.skipped, 0);
+  assert.equal(stats.noGps, 1);
+  assert.equal(res[0].n, `Garmin aktivnost ${res[0].d}`);
+});

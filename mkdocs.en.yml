@@ -51,3 +51,5 @@ nav:
   - Privacy & Google Drive: privatni-podaci-i-google-drive.md
   - Self-Hosted Setup: self-hosted.md
   - Architecture & Development: arhitektura-i-razvoj.md
+  - Google Sign-In Maintenance: odrzavanje-google-oauth.md
+  - Release Roadmap: ROADMAP_PUBLIC_RELEASE.md
