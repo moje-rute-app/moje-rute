@@ -2525,3 +2525,13 @@ test("app.js: Garmin inbox se spaja kao nepovjerljiv ulaz i briše tek nakon spr
   assert.ok(/if \(inbox\.fileIds\.length && \(pushed \|\| inboxSplit\.fresh\.length === 0\)\)/.test(block), "inbox se briše tek nakon uspješnog pusha");
   assert.ok(!/pushRoutes\([^)]*inbox/.test(block), "inbox nikad ne zamjenjuje vault");
 });
+
+test("site: mobilni izbornik ima hamburger gumb i ne mijenja desktop", () => {
+  const sitePath = path.join(ROOT, "site", "index.html");
+  if (!fs.existsSync(sitePath)) return;
+  const siteHtml = fs.readFileSync(sitePath, "utf8");
+  assert.ok(siteHtml.includes('id="navMenuBtn"'), "Landing mora imati #navMenuBtn");
+  assert.ok(siteHtml.includes('aria-controls="navLinks"'), "#navMenuBtn mora kontrolirati #navLinks");
+  assert.ok(siteHtml.includes('aria-expanded="false"'), "#navMenuBtn mora imati početni aria-expanded=false");
+  assert.ok(siteHtml.includes("@media (max-width: 960px)"), "Landing mora imati mobilni breakpoint za izbornik");
+});

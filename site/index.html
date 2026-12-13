@@ -136,6 +136,8 @@
       max-width: 1320px; margin: 0 auto; padding: 12px 22px;
       display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
     }
+    .nav-start { display: flex; align-items: center; gap: 10px; margin-right: auto; }
+    .btn.nav-menu-btn { display: none; width: 40px; height: 40px; padding: 0; border-radius: 10px; flex-shrink: 0; }
     .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; letter-spacing: -0.01em; }
     .brand-badge {
       width: 34px; height: 34px; border-radius: 10px;
@@ -144,6 +146,18 @@
       box-shadow: 0 4px 14px rgba(0, 124, 195, 0.45);
     }
     .nav-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    @media (max-width: 960px) {
+      .nav-in { padding: 10px 16px; gap: 10px; }
+      .btn.nav-menu-btn { display: inline-flex; }
+      .nav-links {
+        display: none; width: 100%; order: 3; flex-direction: column; align-items: stretch;
+        gap: 4px; padding-top: 10px; border-top: 1px solid var(--border);
+      }
+      .nav-links.open { display: flex; }
+      .nav-links .nav-link { padding: 10px 12px; font-size: 15px; }
+      .nav-links .btn { width: 100%; justify-content: center; padding: 10px 14px !important; font-size: 14px !important; }
+      .nav-links .btn-support { margin-top: 4px; }
+    }
     .nav-link {
       padding: 7px 12px; border-radius: 8px; font-size: 13.5px; font-weight: 600; color: var(--muted);
       transition: background .15s, color .15s;
@@ -275,15 +289,25 @@
     <symbol id="i-play" viewBox="0 0 24 24">
       <polygon points="5 3 19 12 5 21 5 3"/>
     </symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24">
+      <line x1="3" y1="6" x2="21" y2="6"/>
+      <line x1="3" y1="12" x2="21" y2="12"/>
+      <line x1="3" y1="18" x2="21" y2="18"/>
+    </symbol>
   </svg>
 
   <header class="nav">
     <div class="nav-in">
-      <a class="brand" href="./">
-        <span class="brand-badge"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg></span>
-        <span>Moje Rute</span>
-      </a>
-      <nav class="nav-links" aria-label="Glavna navigacija">
+      <div class="nav-start">
+        <button id="navMenuBtn" class="btn btn-sec nav-menu-btn" type="button" aria-label="Izbornik" aria-expanded="false" aria-controls="navLinks">
+          <svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg>
+        </button>
+        <a class="brand" href="./">
+          <span class="brand-badge"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg></span>
+          <span>Moje Rute</span>
+        </a>
+      </div>
+      <nav id="navLinks" class="nav-links" aria-label="Glavna navigacija">
         <a class="nav-link" href="#bez-pretplate">Bez pretplate</a>
         <a class="nav-link" href="#nacini-rada">Načini rada</a>
         <a class="nav-link" href="#mogucnosti">Mogućnosti</a>
@@ -291,12 +315,12 @@
         <a class="nav-link" href="./docs/privatni-podaci-i-google-drive/">Privatnost</a>
         <a class="nav-link" href="https://github.com/moje-rute-app/moje-rute" target="_blank" rel="noopener">GitHub</a>
         <a id="navSupportLink" class="btn btn-support" href="https://revolut.me/igorzzvc" target="_blank" rel="noopener noreferrer" title="Podrži autora preko Revoluta (primatelj: Igor M)"><span aria-hidden="true">🍺</span> <span class="support-label">Podrži autora</span></a>
-        <button id="siteLangBtn" class="btn btn-sec" style="padding:7px 11px;font-size:12.5px;min-width:44px;" type="button" title="Jezik / Language">HR</button>
         <a id="navDemoBtn" class="btn btn-sec" style="padding:7px 14px;font-size:13px;" href="./app/?demo=1">Demo</a>
         <a id="navAppBtn" class="btn btn-primary" style="padding:7px 14px;font-size:13px;" href="./app/?app=1">
           <svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Otvori aplikaciju
         </a>
       </nav>
+      <button id="siteLangBtn" class="btn btn-sec" style="padding:7px 11px;font-size:12.5px;min-width:44px;" type="button" title="Jezik / Language">HR</button>
     </div>
   </header>
 
@@ -583,6 +607,8 @@
         navLinks.slice(0, 5).forEach((el, i) => setHtml(el, EN.nav[i], isEn));
         if (navLinks[3]) navLinks[3].href = isEn ? "./docs/en/" : "./docs/";
         if (navLinks[4]) navLinks[4].href = isEn ? "./docs/en/privatni-podaci-i-google-drive/" : "./docs/privatni-podaci-i-google-drive/";
+        const navMenuBtn = document.getElementById("navMenuBtn");
+        if (navMenuBtn) navMenuBtn.setAttribute("aria-label", isEn ? "Menu" : "Izbornik");
         const navSupport = document.getElementById("navSupportLink");
         if (navSupport) {
           const label = navSupport.querySelector(".support-label");
@@ -715,6 +741,26 @@
         }
       };
       applySiteLang(lang, false);
+      const navMenuBtn = document.getElementById("navMenuBtn");
+      const navLinksEl = document.getElementById("navLinks");
+      const closeNavMenu = () => {
+        if (!navMenuBtn || !navLinksEl) return;
+        navLinksEl.classList.remove("open");
+        navMenuBtn.setAttribute("aria-expanded", "false");
+      };
+      if (navMenuBtn && navLinksEl) {
+        navMenuBtn.onclick = () => {
+          const open = navLinksEl.classList.toggle("open");
+          navMenuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+        };
+        navLinksEl.querySelectorAll("a").forEach((a) => a.addEventListener("click", closeNavMenu));
+        document.addEventListener("click", (ev) => {
+          if (navLinksEl.classList.contains("open") && !ev.target.closest("header.nav")) closeNavMenu();
+        });
+        document.addEventListener("keydown", (ev) => {
+          if (ev.key === "Escape") closeNavMenu();
+        });
+      }
     })();
   </script>
 </body>
