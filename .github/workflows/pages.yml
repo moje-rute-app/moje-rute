@@ -89,6 +89,27 @@ jobs:
           fi
           echo "OK: _pages/demo/ bez cloudflareinsights."
 
+      - name: Provjeri adresu za podršku (Revolut) prema repo varijabli
+        env:
+          SUPPORT_URL: ${{ vars.SUPPORT_URL }}
+        run: |
+          # SUPPORT_URL postavlja samo vlasnik u Settings > Variables; commit ili PR je ne može promijeniti.
+          if [ -z "$SUPPORT_URL" ]; then
+            echo "GREŠKA: repo varijabla SUPPORT_URL nije postavljena." >&2
+            exit 1
+          fi
+          found=$(grep -rhoE 'https?://revolut\.me/[A-Za-z0-9._-]*' _pages | sort -u)
+          if [ -z "$found" ]; then
+            echo "GREŠKA: na stranicama nema linka za podršku." >&2
+            exit 1
+          fi
+          if [ "$found" != "$SUPPORT_URL" ]; then
+            echo "GREŠKA: link za podršku na stranicama ne odgovara SUPPORT_URL:" >&2
+            echo "$found" >&2
+            exit 1
+          fi
+          echo "OK: sve adrese za podršku = $SUPPORT_URL"
+
       - name: Setup Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 
