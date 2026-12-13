@@ -2425,6 +2425,7 @@ test("podrška: svi revolut.me linkovi su isti, valjani i otvaraju se s noopener
   ];
   const urls = new Set();
   for (const f of files) {
+    if (!fs.existsSync(path.join(ROOT, f))) continue; // privatni repo nema docs/
     const src = fs.readFileSync(path.join(ROOT, f), "utf8");
     const found = src.match(/https?:\/\/revolut\.me\/[^\s"')<>]*/g) || [];
     assert.ok(found.length > 0, `${f} mora imati link za podršku`);
@@ -2435,6 +2436,11 @@ test("podrška: svi revolut.me linkovi su isti, valjani i otvaraju se s noopener
         assert.match(a, /target="_blank"/, `${f}: ${a}`);
         assert.match(a, /rel="noopener noreferrer"/, `${f}: ${a}`);
       }
+    }
+    if (f.startsWith("docs/")) {
+      // mkdocs (attr_list): link u dokumentaciji također u novoj kartici i bez referrera
+      const mdLinks = src.match(/\]\(https:\/\/revolut\.me\/[^)]*\)(\{[^}]*\})?/g) || [];
+      for (const l of mdLinks) assert.match(l, /\{target="_blank" rel="noopener noreferrer"\}$/, `${f}: ${l}`);
     }
   }
   assert.equal(urls.size, 1, `Smije postojati samo jedna adresa za podršku: ${[...urls].join(", ")}`);
