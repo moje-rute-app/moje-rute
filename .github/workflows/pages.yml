@@ -56,6 +56,19 @@ jobs:
           </body>
           </html>
           HTML
+          # Stari service worker sa /demo/ bi inače i dalje posluživao keširanu aplikaciju.
+          # Ovaj sw.js se pri provjeri nadogradnje instalira, odjavi i osvježi otvorene kartice
+          # (one tada dobiju redirect na /app/). Cache se ne briše jer ga dijeli /app/.
+          cat > _pages/demo/sw.js <<'JS'
+          self.addEventListener("install", () => self.skipWaiting());
+          self.addEventListener("activate", (event) => {
+            event.waitUntil((async () => {
+              await self.registration.unregister();
+              const wins = await self.clients.matchAll({ type: "window" });
+              for (const c of wins) { try { await c.navigate(c.url); } catch (_) {} }
+            })());
+          });
+          JS
           mkdocs build --strict -d _pages/docs
           mkdocs build --strict -f mkdocs.en.yml -d _pages/docs/en
           python3 tools/gen_sitemap.py _pages

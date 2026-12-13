@@ -887,6 +887,7 @@ test("pages.yml: cloud-config.js se generira iz repo varijable, bez secreta i be
   assert.ok(/GOOGLE_CLIENT_ID[^\n]*\n[\s\S]*apps\\\.googleusercontent\\\.com/.test(wf), "format Client ID-a se validira u buildu");
   assert.ok(wf.includes("_pages/app/cloud-config.js"), "cloud-config.js ide samo uz aplikaciju");
   assert.ok(wf.includes("_pages/demo/index.html"), "Stari /demo/ mora ostati kao redirect na /app/");
+  assert.ok(wf.includes("_pages/demo/sw.js") && wf.includes("self.registration.unregister()"), "Stari /demo/ service worker se mora sam odjaviti");
 });
 
 test("feat/autor: aplikacija, licenca, landing i docs sadrze diskretan potpis autora", () => {
