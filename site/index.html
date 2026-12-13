@@ -133,7 +133,7 @@
       border-bottom: 1px solid var(--border);
     }
     .nav-in {
-      max-width: 1120px; margin: 0 auto; padding: 12px 22px;
+      max-width: 1320px; margin: 0 auto; padding: 12px 22px;
       display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
     }
     .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; letter-spacing: -0.01em; }
@@ -160,6 +160,13 @@
       box-shadow: 0 8px 24px rgba(0, 124, 195, 0.35);
     }
     .btn-sec { background: var(--panel); border-color: var(--border); color: var(--text); }
+    .btn-support {
+      padding: 7px 14px; font-size: 13px; border-radius: 999px; white-space: nowrap;
+      background: linear-gradient(135deg, #f59e0b, #fbbf24); color: #1a1203;
+      box-shadow: 0 6px 18px rgba(245, 158, 11, 0.35);
+    }
+    .btn-support:hover { box-shadow: 0 8px 22px rgba(245, 158, 11, 0.5); }
+    .btn-support:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
     .btn-sec:hover { border-color: rgba(41, 169, 248, 0.45); }
     .wrap { max-width: 1120px; margin: 0 auto; padding: 0 22px; }
     .hero { text-align: center; padding: 52px 0 32px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
@@ -283,7 +290,7 @@
         <a class="nav-link" href="./docs/">Dokumentacija</a>
         <a class="nav-link" href="./docs/privatni-podaci-i-google-drive/">Privatnost</a>
         <a class="nav-link" href="https://github.com/moje-rute-app/moje-rute" target="_blank" rel="noopener">GitHub</a>
-        <a id="navSupportLink" class="nav-link" href="https://revolut.me/igorzzvc" target="_blank" rel="noopener noreferrer" title="Podrži projekt preko Revoluta">Podrži</a>
+        <a id="navSupportLink" class="btn btn-support" href="https://revolut.me/igorzzvc" target="_blank" rel="noopener noreferrer" title="Podrži autora preko Revoluta"><span aria-hidden="true">🍺</span> <span class="support-label">Podrži autora</span></a>
         <button id="siteLangBtn" class="btn btn-sec" style="padding:7px 11px;font-size:12.5px;min-width:44px;" type="button" title="Jezik / Language">HR</button>
         <a id="navDemoBtn" class="btn btn-sec" style="padding:7px 14px;font-size:13px;" href="./demo/?demo=1">Demo</a>
         <a id="navAppBtn" class="btn btn-primary" style="padding:7px 14px;font-size:13px;" href="./demo/?app=1">
@@ -578,8 +585,9 @@
         if (navLinks[4]) navLinks[4].href = isEn ? "./docs/en/privatni-podaci-i-google-drive/" : "./docs/privatni-podaci-i-google-drive/";
         const navSupport = document.getElementById("navSupportLink");
         if (navSupport) {
-          setHtml(navSupport, "Support", isEn);
-          navSupport.title = isEn ? "Support the project via Revolut" : "Podrži projekt preko Revoluta";
+          const label = navSupport.querySelector(".support-label");
+          if (label) label.textContent = isEn ? "Support the author" : "Podrži autora";
+          navSupport.title = isEn ? "Support the author via Revolut" : "Podrži autora preko Revoluta";
         }
 
         const navApp = document.getElementById("navAppBtn");
