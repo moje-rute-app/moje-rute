@@ -2535,3 +2535,14 @@ test("site: mobilni izbornik ima hamburger gumb i ne mijenja desktop", () => {
   assert.ok(siteHtml.includes('aria-expanded="false"'), "#navMenuBtn mora imati početni aria-expanded=false");
   assert.ok(siteHtml.includes("@media (max-width: 960px)"), "Landing mora imati mobilni breakpoint za izbornik");
 });
+
+test("fix/mobile-stats-overview: tabovi statistike se lome u redove, lijevi izbornik pregleda kao Filtri", () => {
+  const html = fs.readFileSync(path.join(ROOT, "www", "index.html"), "utf8");
+  const { script } = extractInlineAppScript();
+  assert.match(html, /\.stats-tabs-bar\s*\{\s*flex-wrap:\s*wrap;\s*overflow-x:\s*visible;/, "Mobilni tabovi statistike moraju se lomiti u redove");
+  assert.ok(html.includes('id="homeMenuBtn"') && html.includes('id="mHomeDrawer"'), "Aplikacija mora imati mobilni lijevi gumb i drawer izbornik");
+  assert.ok(html.includes(".sidebar.home-drawer") && html.includes("#homeOverviewCard { order: 2; }"), "Lijevi drawer koristi stil Filtara, a Moja statistika je odmah ispod karte");
+  assert.ok(html.includes(".feed-metrics { grid-template-columns: repeat(3, 1fr);"), "Kartice aktivnosti na mobitelu zadržavaju 3 stupca");
+  assert.ok(html.includes("body.view-map #langToggleBtn, body.view-map #themeToggleBtn, body.view-map #helpBtn { display: none; }"), "U prikazu Karta na mobitelu skrivaju se sekundarni gumbi");
+  assert.ok(script.includes("syncHomeDrawerPlacement") && script.includes("mHomeDrawerBody"), "app.js premješta Bazu ruta, Sažetak i Ciljeve u lijevi drawer na mobitelu");
+});

@@ -224,6 +224,9 @@
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px;
     }
     .e-card-title { font-size: 15px; font-weight: 600; color: var(--text); display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .m-chev { display: none; font-size: 12px; color: var(--muted); transition: transform .15s; flex-shrink: 0; }
+    .src-pill.m-chip { display: none; }
+    #homeMenuBtn { display: none; }
     .e-cap { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
     .home-map-card { padding: 0; overflow: hidden; }
     .home-map-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 11px 14px; border-bottom: 1px solid var(--border); }
@@ -887,7 +890,9 @@
       body.view-stats #basemapSel, body.view-stats #heatBtn, body.view-stats #explorerBtn, body.view-stats #locateBtn {
         display: none;
       }
-      body.view-map #navBrandBtn, body.view-map #syncLatestBtn { display: none; }
+      body.view-home #homeMenuBtn, body.view-stats #homeMenuBtn { display: inline-flex; }
+      body.view-map #navBrandBtn, body.view-map #syncLatestBtn,
+      body.view-map #langToggleBtn, body.view-map #themeToggleBtn, body.view-map #helpBtn { display: none; }
       .bm-select { flex: 0 1 112px; width: auto; min-width: 0; max-width: 112px; height: 34px; padding: 4px 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       #homeView, #statsView, #map, .detail-card { overscroll-behavior-y: contain; }
       .home-grid { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
@@ -895,11 +900,15 @@
       .home-col-right { grid-column: auto; }
       #homeMapCard, #homeStatsCard, #homeFeedSection, #homeOverviewCard, #homeGoalsCard, #homeSourceCard { width: 100%; }
       #homeMapCard { order: 1; }
-      #homeStatsCard { order: 2; }
+      #homeOverviewCard { order: 2; }
       #homeFeedSection { order: 3; }
-      #homeOverviewCard { order: 4; }
-      #homeGoalsCard { order: 5; }
-      #homeSourceCard { order: 6; }
+      #homeView #homeSourceCard, #homeView #homeStatsCard, #homeView #homeGoalsCard { display: none; }
+      .sidebar.home-drawer { display: flex; width: min(310px, calc(100vw - 24px)); z-index: 950; }
+      .home-drawer-head {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 10px 12px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+      }
+      .home-drawer-head strong { font-size: 12.5px; letter-spacing: 0.05em; color: var(--muted); text-transform: uppercase; }
       .feed-top-row { flex-wrap: nowrap; gap: 8px; }
       .feed-pills {
         flex-wrap: nowrap; overflow-x: auto; flex: 1 1 auto; min-width: 0;
@@ -909,13 +918,13 @@
       .top10-pill { white-space: nowrap; flex-shrink: 0; }
       #homeFeedCount { white-space: nowrap; flex-shrink: 0; }
       .feed-search-inp { flex: 1 1 100%; width: 100%; min-width: 0; max-width: none; }
-      .feed-metrics { grid-template-columns: repeat(2, 1fr); gap: 10px 12px; }
-      .fm-val { font-size: 18px; }
+      .feed-metrics { grid-template-columns: repeat(3, 1fr); gap: 8px 6px; }
+      .fm-val { font-size: 15px; }
       .feed-media-wrap { height: 190px; }
       .feed-icon-btn, .feed-slide-btn { width: 38px; height: 38px; }
       .feed-date-grp { width: 100%; }
       .feed-date-inp { flex: 1; min-width: 0; }
-      #homeMapSlot { height: 260px; }
+      #homeMapSlot { height: 200px; }
       #demoBanner {
         position: fixed; top: calc(var(--nav-h) + 6px); left: 50%; transform: translateX(-50%);
         padding: 4px 9px; font-size: 11px !important; white-space: nowrap; z-index: 905;
@@ -929,8 +938,7 @@
       #explorerHud { left: 10px; right: 54px; bottom: calc(var(--bnav-h) + 10px); padding: 7px 9px; gap: 6px; font-size: 11.5px; }
       .cat-stat-grid { grid-template-columns: repeat(2, 1fr); }
       .sp-map { height: 175px; }
-      .stats-tabs-bar { scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 0; }
-      .stats-tabs-bar::-webkit-scrollbar { display: none; }
+      .stats-tabs-bar { flex-wrap: wrap; overflow-x: visible; padding-bottom: 0; }
       .stats-tabs-bar .tab-btn { white-space: nowrap; flex-shrink: 0; padding: 6px 10px; font-size: 12px; }
       #modalCubeBg { padding: 0; }
       #modalCubeBox { width: 100vw; height: 100dvh; max-height: 100vh; border-radius: 0; border: none; }
@@ -1077,6 +1085,7 @@
 
   <header class="app-navbar">
     <div class="nav-left">
+      <button id="homeMenuBtn" class="pill-btn" title="Izbornik (Baza ruta, Sažetak, Ciljevi)" data-en-title="Menu (Route database, Summary, Goals)" aria-label="Izbornik" data-en-aria="Menu" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
       <button id="toggleSidebarBtn" class="pill-btn active" style="display:none;" title="Filtri i rute" data-en-title="Filters and routes"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg> <span class="hide-sm" data-en="Filters">Filtri</span></button>
       <button id="navBrandBtn" class="nav-brand" type="button" title="Moje Rute — Pregled" data-en-title="Moje Rute — Overview">
         <span class="brand-logo-box"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg></span>
@@ -1121,11 +1130,11 @@
 
   <main id="homeView" aria-label="Početni pregled" data-en-aria="Home overview">
     <div class="home-grid">
-      <aside class="home-col">
+      <aside class="home-col" id="homeColLeft">
         <div class="e-card" id="homeSourceCard">
           <div class="e-card-title">
             <span><svg class="ico" aria-hidden="true"><use href="#i-database"/></svg> <span data-en="Route database">Baza ruta</span></span>
-            <span id="homeDbBadge" class="src-pill" data-en="Ready">Spremno</span>
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span id="homeDbBadge" class="src-pill" data-en="Ready">Spremno</span></span>
           </div>
           <div id="homeDbMeta" style="font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:10px;"></div>
           <div style="display:flex;flex-direction:column;gap:7px;">
@@ -1165,7 +1174,7 @@
         <div class="e-card" id="homeStatsCard">
           <div class="e-card-title">
             <span data-en="Activity summary">Sažetak aktivnosti</span>
-            <button id="homeStatsMoreBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:3px 9px;color:var(--accent);border-color:rgba(93,202,165,0.35);"><span data-en="Details">Detaljnije</span> <svg class="ico" aria-hidden="true"><use href="#i-chev-r"/></svg></button>
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span id="homeStatsChip" class="src-pill m-chip"></span><button id="homeStatsMoreBtn" type="button" class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:3px 9px;color:var(--accent);border-color:rgba(93,202,165,0.35);"><span data-en="Details">Detaljnije</span> <svg class="ico" aria-hidden="true"><use href="#i-chev-r"/></svg></button></span>
           </div>
           <div class="seg-tabs" id="homeStatTabs">
             <button class="seg-btn active" data-metric="dist" data-en="Distance">Udaljenost</button>
@@ -1226,7 +1235,7 @@
         </div>
       </section>
 
-      <aside class="home-col home-col-right">
+      <aside class="home-col home-col-right" id="homeColRight">
         <div class="e-card" id="homeOverviewCard">
           <div class="e-card-title">
             <span><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg> <span data-en="My stats">Moja statistika</span></span>
@@ -1237,7 +1246,7 @@
         <div class="e-card" id="homeGoalsCard">
           <div class="e-card-title">
             <span><svg class="ico" aria-hidden="true"><use href="#i-award"/></svg> <span data-en="Goals & Gear">Ciljevi &amp; Oprema</span></span>
-            <button id="editGoalBtn" class="mini-btn" style="flex:0;padding:3px 7px;" title="Promijeni godišnji km cilj" data-en-title="Change yearly distance goal"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+            <span style="display:inline-flex;align-items:center;gap:6px;"><span id="homeGoalsChip" class="src-pill m-chip"></span><button id="editGoalBtn" class="mini-btn" style="flex:0;padding:3px 7px;" title="Promijeni godišnji km cilj" data-en-title="Change yearly distance goal"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg></button></span>
           </div>
           <div id="homeGoalsBody"></div>
         </div>
@@ -1245,6 +1254,14 @@
     </div>
     <p class="home-about">Moje Rute v0.9.1 · <a href="https://github.com/moje-rute-app/moje-rute" target="_blank" rel="noopener noreferrer" data-en="source code">izvorni kod</a> · <a href="https://github.com/moje-rute-app/moje-rute/issues" target="_blank" rel="noopener noreferrer" data-en="report a bug">prijavi grešku</a> · <a href="https://revolut.me/igorzzvc" target="_blank" rel="noopener noreferrer" data-en="support (Revolut)">podrži (Revolut)</a> · <span data-en="author">autor</span> <a href="https://www.linkedin.com/in/igor-m-233625a/" target="_blank" rel="noopener noreferrer">Igor Mihevc</a></p>
   </main>
+
+  <aside id="mHomeDrawer" class="sidebar home-drawer collapsed" aria-label="Izbornik pregleda" data-en-aria="Overview menu">
+    <div class="home-drawer-head">
+      <strong data-en="Menu">Izbornik</strong>
+      <button id="closeHomeDrawerBtn" type="button" class="close-btn" aria-label="Zatvori" data-en-aria="Close">✕</button>
+    </div>
+    <div id="mHomeDrawerBody" class="sb-scroll"></div>
+  </aside>
 
   <div id="mapFullHost">
     <div id="map"></div>
@@ -1747,6 +1764,6 @@
   <script src="tracks_data.demo.js"></script>
   <script src="cloud-config.js"></script>
   <script src="cloud-account.js?v=6e7640d3"></script>
-  <script src="app.js?v=27815788"></script>
+  <script src="app.js?v=d09ee365"></script>
 </body>
 </html>

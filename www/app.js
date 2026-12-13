@@ -8430,7 +8430,11 @@
             <span class="stat-row-r">${fmtVal(rows[k])}</span>
           </div>`).join("")}</div></div>`;
       };
-      box.innerHTML = renderBlock(tr("Ovaj tjedan", "This week"), calcBucket(weekStart)) + renderBlock(tr("Ovaj mjesec", "This month"), calcBucket(monthStart)) + renderBlock(`${tr("Godina", "Year")} ${now.getFullYear()}.`, calcBucket(yearStart));
+      const weekRows = calcBucket(weekStart);
+      const weekKm = Object.values(weekRows).reduce((s, r) => s + (r.dist || 0), 0);
+      const statsChip = document.getElementById("homeStatsChip");
+      if (statsChip) statsChip.textContent = fmtDist(weekKm, 1);
+      box.innerHTML = renderBlock(tr("Ovaj tjedan", "This week"), weekRows) + renderBlock(tr("Ovaj mjesec", "This month"), calcBucket(monthStart)) + renderBlock(`${tr("Godina", "Year")} ${now.getFullYear()}${APP_LANG === "en" ? "" : "."}`, calcBucket(yearStart));
     }
 
     function renderHomeGoals() {
@@ -8443,6 +8447,8 @@
       const ytdKm = ytdTracks.reduce((s, t) => s + (t.km || 0), 0);
       const ytdEle = ytdTracks.reduce((s, t) => s + (t.ele || 0), 0);
       const pct = Math.min(100, Math.round((ytdKm / goalKm) * 100));
+      const goalsChip = document.getElementById("homeGoalsChip");
+      if (goalsChip) goalsChip.textContent = `${pct}%`;
       const edd = computeEddingtonNum();
 
       const activeGear = (GEAR && GEAR.length)
@@ -9037,6 +9043,46 @@
       document.querySelectorAll("#tabBar .tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === "summary"));
       document.getElementById("statsBtn").click();
     };
+    const homeMenuBtn = document.getElementById("homeMenuBtn");
+    const homeDrawer = document.getElementById("mHomeDrawer");
+    const homeDrawerBody = document.getElementById("mHomeDrawerBody");
+    const closeHomeDrawerBtn = document.getElementById("closeHomeDrawerBtn");
+    const homeColLeft = document.getElementById("homeColLeft");
+    const homeColRight = document.getElementById("homeColRight");
+    const mobileMq = window.matchMedia ? window.matchMedia("(max-width: 768px)") : null;
+    function setHomeDrawerOpen(open) {
+      if (!homeDrawer || !homeMenuBtn) return;
+      homeDrawer.classList.toggle("collapsed", !open);
+      homeMenuBtn.classList.toggle("active", open);
+      homeMenuBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+    function syncHomeDrawerPlacement() {
+      if (!homeDrawerBody || !homeColLeft || !homeColRight) return;
+      const srcCard = document.getElementById("homeSourceCard");
+      const statsCard = document.getElementById("homeStatsCard");
+      const goalsCard = document.getElementById("homeGoalsCard");
+      const isMob = mobileMq ? mobileMq.matches : window.innerWidth <= 768;
+      if (isMob) {
+        [srcCard, statsCard, goalsCard].forEach(c => { if (c && c.parentElement !== homeDrawerBody) homeDrawerBody.appendChild(c); });
+      } else {
+        if (srcCard && srcCard.parentElement !== homeColLeft) homeColLeft.insertBefore(srcCard, homeColLeft.firstChild);
+        if (statsCard && statsCard.parentElement !== homeColLeft) homeColLeft.appendChild(statsCard);
+        if (goalsCard && goalsCard.parentElement !== homeColRight) homeColRight.appendChild(goalsCard);
+        setHomeDrawerOpen(false);
+      }
+    }
+    syncHomeDrawerPlacement();
+    if (mobileMq && mobileMq.addEventListener) mobileMq.addEventListener("change", syncHomeDrawerPlacement);
+    if (homeMenuBtn) homeMenuBtn.onclick = () => setHomeDrawerOpen(homeDrawer && homeDrawer.classList.contains("collapsed"));
+    if (closeHomeDrawerBtn) closeHomeDrawerBtn.onclick = () => setHomeDrawerOpen(false);
+    document.addEventListener("click", (ev) => {
+      if (!homeDrawer || homeDrawer.classList.contains("collapsed")) return;
+      if (ev.target && (ev.target.closest("#mHomeDrawer") || ev.target.closest("#homeMenuBtn"))) return;
+      setHomeDrawerOpen(false);
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") setHomeDrawerOpen(false);
+    });
     document.getElementById("homeSyncBtn").onclick = () => document.getElementById("syncLatestBtn").click();
 
     document.getElementById("homeMapAllBtn").onclick = () => {
