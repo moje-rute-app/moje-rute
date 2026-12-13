@@ -4,7 +4,7 @@ Self-hosted mode enables automatic synchronization from **Garmin Connect**, a pe
 
 !!! warning "Security first (entire vhost and shared database)"
     * `tracks_data.js` contains the full GPS history (including start/finish, heart rate, and gear). HTTP Basic Auth or forward-auth **must protect the entire vhost (`/` and `/tracks_data.js`)**, not only `/api/*`!
-    * **Single-tenant architecture:** all users who sign in to the same self-hosted instance see **the same routes** in `tracks_data.js` (for isolated personal collections without separate containers, use Browser / Google Drive mode).
+    * **Single-tenant architecture (one person = one instance):** all users who sign in to the same self-hosted instance see **the same routes** in `tracks_data.js`. Do not share your Basic Auth password with others — spin up a separate instance for another person (or use Browser / personal Google Drive mode).
 
 ## 1. Running with Docker Compose
 

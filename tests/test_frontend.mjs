@@ -2374,3 +2374,43 @@ test("fix/backlog-uvoz: cleanGarminFileRouteName, stats.oversized i fmtCount dek
   assert.equal(stats.oversized, 1);
   assert.equal(stats.skipped, 0);
 });
+
+test("fix/d1-wipe-privacy: clearLocalPrivacySettings brise privacy i commute kljuceve, wipeLocalRoutes ih zove", () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("function clearLocalPrivacySettings("), "Nedostaje clearLocalPrivacySettings u www/app.js");
+
+  const fnStart = script.indexOf("function clearLocalPrivacySettings(");
+  const fnEnd = script.indexOf("function getEffectiveBrowserPrivacyZones(");
+  assert.ok(fnStart !== -1 && fnEnd !== -1, "Nije pronađen blok clearLocalPrivacySettings");
+  const fnCode = script.slice(fnStart, fnEnd);
+
+  const store = new Map([
+    ["moje_rute_privacy_zones", "[{\"lat\":45.8,\"lon\":15.9}]"],
+    ["moje_rute_commute_places", "[{\"lat\":45.81,\"lon\":15.91}]"],
+    ["moje_rute_theme", "dark"]
+  ]);
+  const fakeStorage = {
+    removeItem: (k) => store.delete(k),
+    getItem: (k) => (store.has(k) ? store.get(k) : null)
+  };
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(`${fnCode}\nthis.clearLocalPrivacySettings = clearLocalPrivacySettings;`, ctx);
+  ctx.clearLocalPrivacySettings(fakeStorage);
+
+  assert.equal(store.has("moje_rute_privacy_zones"), false);
+  assert.equal(store.has("moje_rute_commute_places"), false);
+  assert.equal(store.get("moje_rute_theme"), "dark");
+
+  const wipeIdx = script.indexOf("async function wipeLocalRoutes()");
+  const wipeSlice = script.slice(wipeIdx, wipeIdx + 350);
+  assert.ok(wipeSlice.includes("clearLocalPrivacySettings()"), "wipeLocalRoutes mora pozvati clearLocalPrivacySettings()");
+  assert.ok(wipeSlice.includes("renderPrivacyModal()"), "wipeLocalRoutes mora osvježiti liste u privacy modalu");
+
+  const foreignIdx = script.indexOf('if (decision === "foreign")');
+  const foreignEnd = script.indexOf('if (decision === "claim")', foreignIdx);
+  const foreignSlice = script.slice(foreignIdx, foreignEnd);
+  const posWipe = foreignSlice.indexOf("await wipeLocalRoutes()");
+  const posOwner = foreignSlice.indexOf("owner.set(pid)");
+  assert.ok(posWipe !== -1 && posOwner !== -1 && posWipe < posOwner, "U foreign toku wipeLocalRoutes mora ići prije owner.set(pid)");
+});

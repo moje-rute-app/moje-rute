@@ -871,6 +871,14 @@
       return { c: mapTy() || "bike_ride", cm: cmVal, ...srcObj };
     }
 
+    function clearLocalPrivacySettings(storage = (typeof localStorage !== "undefined" ? localStorage : null)) {
+      if (!storage || typeof storage.removeItem !== "function") return;
+      try {
+        storage.removeItem("moje_rute_privacy_zones");
+        storage.removeItem("moje_rute_commute_places");
+      } catch (_) {}
+    }
+
     function getEffectiveBrowserPrivacyZones(explicitZones = null, explicitPlaces = null) {
       const readLs = (key) => {
         try {
@@ -9269,7 +9277,9 @@
       async function wipeLocalRoutes() {
         await MojeRuteDB.clearAll();
         saveDriveTombstones([]);
+        clearLocalPrivacySettings();
         await refreshFromLocalDb(null);
+        if (typeof renderPrivacyModal === "function") renderPrivacyModal();
       }
 
       // Lokalne rute se nikad ne spajaju s Driveom drugog računa bez izričite potvrde.

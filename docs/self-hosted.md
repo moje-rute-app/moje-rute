@@ -4,7 +4,7 @@ Self-hosted način omogućuje automatsku sinkronizaciju s **Garmin Connecta**, t
 
 !!! warning "Sigurnost na prvom mjestu (čitavi vhost i jedinstvena baza)"
     * `tracks_data.js` sadrži cjelovitu GPS povijest (uključujući start/cilj, puls i opremu). HTTP Basic Auth ili forward-auth **mora štititi cijeli vhost (`/` i `/tracks_data.js`)**, ne samo `/api/*`!
-    * **Jednokorisnička (*single-tenant*) arhitektura:** svi korisnici koji se prijave na istu self-hosted instancu vide **zajedničke rute** u `tracks_data.js` (za odvojene osobne kolekcije bez posebnih kontejnera koristi Demo način uz `IndexedDB` + osobni Google Drive).
+    * **Jednokorisnička (*single-tenant*) arhitektura (jedna osoba = jedna instanca):** svi korisnici koji se prijave na istu self-hosted instancu vide **zajedničke rute** u `tracks_data.js`. Ne dijeli Basic Auth lozinku s drugima — za drugu osobu podigni zasebnu instancu (ili koristi preglednik + osobni Google Drive).
 
 ## 1. Pokretanje putem Docker Composea
 
