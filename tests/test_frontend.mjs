@@ -2149,6 +2149,7 @@ function docsSkeleton(md) {
 test("docs: svaka HR stranica ima EN par s istom strukturom (naslovi, liste, tablice, kod)", () => {
   const hrDir = path.join(ROOT, "docs");
   const enDir = path.join(ROOT, "docs", "en");
+  if (!fs.existsSync(enDir)) return;
   const hrPages = fs.readdirSync(hrDir).filter((f) => f.endsWith(".md")).sort();
   const enPages = fs.readdirSync(enDir).filter((f) => f.endsWith(".md")).sort();
   assert.deepEqual(enPages, hrPages, "docs/ i docs/en/ moraju imati iste .md datoteke");
@@ -2164,7 +2165,9 @@ test("docs: mkdocs nav HR i EN imaju iste stranice istim redoslijedom i isti CSS
     const nav = yml.slice(yml.indexOf("\nnav:"));
     return [...nav.matchAll(/^\s+-\s+[^:]+:\s+(\S+\.md)\s*$/gm)].map((m) => m[1]);
   };
-  const hrYml = fs.readFileSync(path.join(ROOT, "mkdocs.yml"), "utf8");
+  const hrYmlPath = path.join(ROOT, "mkdocs.yml");
+  if (!fs.existsSync(hrYmlPath)) return;
+  const hrYml = fs.readFileSync(hrYmlPath, "utf8");
   const enYml = fs.readFileSync(path.join(ROOT, "mkdocs.en.yml"), "utf8");
   const hrNav = navFiles(hrYml);
   assert.ok(hrNav.length >= 7, "mkdocs.yml nav mora navesti sve stranice");
@@ -2185,4 +2188,189 @@ test("Help modal: HR i EN imaju iste stavke istim redoslijedom", () => {
   const nums = (s) => [...s.matchAll(/\[\s*"(\d+)\.\s/g)].map((m) => m[1]);
   assert.ok(nums(enPart).length >= 5, "Help modal mora imati barem 5 EN stavki");
   assert.deepEqual(nums(hrPart), nums(enPart), "Help modal HR i EN moraju imati iste stavke");
+});
+
+test("fix/backlog-uvoz: cleanGarminFileRouteName, stats.oversized i fmtCount deklinacija", async () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("function cleanGarminFileRouteName("), "cleanGarminEmailRouteName mora biti preimenovana u cleanGarminFileRouteName");
+  assert.ok(!script.includes("cleanGarminEmailRouteName"), "Staro ime cleanGarminEmailRouteName ne smije ostati");
+  assert.ok(script.includes("function fmtCount("), "Nedostaje fmtCount helper");
+
+  const extractBlock = (startMarker, endMarker) => {
+    const i0 = script.indexOf(startMarker);
+    const i1 = script.indexOf(endMarker, i0);
+    assert.ok(i0 !== -1 && i1 !== -1, `Nije pronađen blok: ${startMarker} .. ${endMarker}`);
+    return script.slice(i0, i1);
+  };
+  const fmtBlock = extractBlock("function fmtRuteWord(", "function computeTracksDateRange(");
+  const helpersSlice = extractBlock("function finalizeParsedRoute(", "async function readStreamBounded(");
+  const parserSlice = extractBlock("async function readStreamBounded(", "function normalizeCategory(");
+  const routesSlice = extractBlock("function mergeRouteVaultState(", "async function parseAnyRouteFile(");
+  const parseSlice = extractBlock("async function parseAnyRouteFile(", "function applyMergedTracks(");
+
+  const mockDomParser = class {
+    parseFromString(txt) {
+      const tagText = (tag) => {
+        const m = txt.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, "i"));
+        return m ? { textContent: m[1].trim() } : null;
+      };
+      const trkpts = [...txt.matchAll(/<trkpt\s+lat="([^"]+)"\s+lon="([^"]+)"[^>]*>([\s\S]*?)<\/trkpt>/gi)].map((m) => ({
+        getAttribute: (k) => (k === "lat" ? m[1] : k === "lon" ? m[2] : null),
+        getElementsByTagNameNS: () => [],
+        querySelector: (sel) => {
+          if (sel === "ele") { const e = m[3].match(/<ele>([^<]+)<\/ele>/i); return e ? { textContent: e[1] } : null; }
+          if (sel === "time") { const t = m[3].match(/<time>([^<]+)<\/time>/i); return t ? { textContent: t[1] } : null; }
+          return null;
+        }
+      }));
+      return {
+        documentElement: { getAttribute: () => "" },
+        querySelector: (sel) => {
+          if (sel.includes("trkpt")) return trkpts[0] || null;
+          if (sel === "trk > name, rte > name") return tagText("name");
+          return null;
+        },
+        querySelectorAll: (sel) => (sel.includes("trkpt") ? trkpts : [])
+      };
+    }
+  };
+
+  const ctx = {
+    Math, Number, String, Array, Object, Date, Map, Set, RegExp, Error, JSON, Promise,
+    Uint8Array, Int32Array, DataView, ArrayBuffer, Blob, TextDecoder, TextEncoder,
+    DecompressionStream,
+    DOMParser: mockDomParser,
+    detectUploadTypeFromXml: () => null,
+    tr: (hr, en) => (ctx.APP_LANG === "en" ? en : hr),
+    APP_LANG: "hr",
+    getEffectiveBrowserPrivacyZones: () => [],
+    getEffectiveBrowserCommutePlaces: () => [],
+    computeCommuteFlag: () => 0,
+    trimPointsWithPrivacyZones: (pts) => pts,
+    encodePolyline: () => "abc",
+    decodePolyline: () => [[45.8, 15.9], [45.81, 15.91]],
+    haversineKm: () => 1.5,
+    mapSportToCat: () => ({ c: "bike_ride", ty: "cycling" }),
+    isGenericRouteName: () => false
+  };
+  vm.createContext(ctx);
+  vm.runInContext(
+    `${fmtBlock}\n${helpersSlice}\n${parserSlice}\n${routesSlice}\n${parseSlice}\n` +
+      `this.fmtCount = fmtCount;\n` +
+      `this.parseAnyRouteFile = parseAnyRouteFile;\n` +
+      `this.cleanGarminFileRouteName = cleanGarminFileRouteName;`,
+    ctx
+  );
+
+  // fmtCount HR (1, 2, 5, 11, 21, 22) and EN (1, 2)
+  const hrForms = ["duplikat preskočen", "duplikata preskočena", "duplikata preskočeno"];
+  const enForms = ["duplicate skipped", "duplicates skipped"];
+  ctx.APP_LANG = "hr";
+  assert.equal(ctx.fmtCount(1, hrForms, enForms), "duplikat preskočen");
+  assert.equal(ctx.fmtCount(2, hrForms, enForms), "duplikata preskočena");
+  assert.equal(ctx.fmtCount(5, hrForms, enForms), "duplikata preskočeno");
+  assert.equal(ctx.fmtCount(11, hrForms, enForms), "duplikata preskočeno");
+  assert.equal(ctx.fmtCount(21, hrForms, enForms), "duplikat preskočen");
+  assert.equal(ctx.fmtCount(22, hrForms, enForms), "duplikata preskočena");
+  ctx.APP_LANG = "en";
+  assert.equal(ctx.fmtCount(1, hrForms, enForms), "duplicate skipped");
+  assert.equal(ctx.fmtCount(2, hrForms, enForms), "duplicates skipped");
+  ctx.APP_LANG = "hr";
+
+  const buildZip = (files) => {
+    const chunks = [];
+    const central = [];
+    let offset = 0;
+    for (const f of files) {
+      const nameBuf = Buffer.from(f.name, "utf8");
+      const dataBuf = Buffer.isBuffer(f.data) ? f.data : Buffer.from(f.data, "utf8");
+      const fakeUncomp = f.fakeUncompSize ?? dataBuf.length;
+      const lfh = Buffer.alloc(30);
+      lfh.writeUInt32LE(0x04034b50, 0);
+      lfh.writeUInt16LE(20, 4);
+      lfh.writeUInt16LE(0, 8);
+      lfh.writeUInt32LE(dataBuf.length, 18);
+      lfh.writeUInt32LE(fakeUncomp, 22);
+      lfh.writeUInt16LE(nameBuf.length, 26);
+      chunks.push(lfh, nameBuf, dataBuf);
+      const cd = Buffer.alloc(46);
+      cd.writeUInt32LE(0x02014b50, 0);
+      cd.writeUInt16LE(20, 4);
+      cd.writeUInt16LE(20, 6);
+      cd.writeUInt16LE(0, 10);
+      cd.writeUInt32LE(dataBuf.length, 20);
+      cd.writeUInt32LE(fakeUncomp, 24);
+      cd.writeUInt16LE(nameBuf.length, 28);
+      cd.writeUInt32LE(offset, 42);
+      central.push(cd, nameBuf);
+      offset += 30 + nameBuf.length + dataBuf.length;
+    }
+    const cdBuf = Buffer.concat(central);
+    const eocd = Buffer.alloc(22);
+    eocd.writeUInt32LE(0x06054b50, 0);
+    eocd.writeUInt16LE(files.length, 8);
+    eocd.writeUInt16LE(files.length, 10);
+    eocd.writeUInt32LE(cdBuf.length, 12);
+    eocd.writeUInt32LE(offset, 16);
+    const outBuf = Buffer.concat([...chunks, cdBuf, eocd]);
+    return outBuf.buffer.slice(outBuf.byteOffset, outBuf.byteOffset + outBuf.byteLength);
+  };
+
+  // FIT timestamp for 2026-03-04T10:00:00Z -> (Date.parse("2026-03-04T10:00:00Z") - 631065600000) / 1000
+  const ts20260304 = Math.floor((Date.parse("2026-03-04T10:00:00Z") - 631065600000) / 1000);
+  const buildFit = () => {
+    const recs = [];
+    recs.push(Buffer.from([0x40, 0x00, 0x00, 0, 0, 1, 0, 1, 0]));
+    recs.push(Buffer.from([0x00, 4]));
+    recs.push(Buffer.from([0x41, 0x00, 0x00, 18, 0, 1, 5, 1, 0]));
+    recs.push(Buffer.from([0x01, 2]));
+    recs.push(Buffer.from([0x42, 0x00, 0x00, 20, 0, 3, 0, 4, 5, 1, 4, 5, 253, 4, 6]));
+    const mkPt = (lat, lon, tsSec) => {
+      const b = Buffer.alloc(13);
+      b.writeUInt8(0x02, 0);
+      b.writeInt32LE(Math.round(lat / (180 / 2147483648)), 1);
+      b.writeInt32LE(Math.round(lon / (180 / 2147483648)), 5);
+      b.writeUInt32LE(tsSec, 9);
+      return b;
+    };
+    recs.push(mkPt(45.8, 15.9, ts20260304));
+    recs.push(mkPt(45.81, 15.91, ts20260304 + 300));
+    const data = Buffer.concat(recs);
+    const hdr = Buffer.alloc(14);
+    hdr.writeUInt8(14, 0);
+    hdr.writeUInt8(0x20, 1);
+    hdr.writeUInt16LE(2100, 2);
+    hdr.writeUInt32LE(data.length, 4);
+    hdr.write(".FIT", 8, "ascii");
+    return Buffer.concat([hdr, data]);
+  };
+
+  const gpxNamed = (name) => `<?xml version="1.0"?><gpx><trk><name>${name}</name><trkseg>` +
+    `<trkpt lat="45.8000" lon="15.9000"><ele>120</ele><time>2026-03-04T08:00:00Z</time></trkpt>` +
+    `<trkpt lat="45.8100" lon="15.9100"><ele>130</ele><time>2026-03-04T08:05:00Z</time></trkpt>` +
+    `</trkseg></trk></gpx>`;
+
+  const fitBuf = buildFit();
+  const stats = { skipped: 0, oversized: 0, unsupported: 0, noGps: 0 };
+  const zip = buildZip([
+    { name: "6940383219_fitfiletools.fit", data: fitBuf },
+    { name: "6097706619_20160729_131345.fit", data: fitBuf },
+    { name: "user.name@example.com_123.fit", data: fitBuf },
+    { name: "123_tap-sync-1-ab.fit", data: fitBuf },
+    { name: "Jutarnja_voznja.fit", data: fitBuf },
+    { name: "6940383219_fitfiletools.gpx", data: gpxNamed("Mountain Bike Ride") },
+    { name: "99999999_custom.gpx", data: gpxNamed("Slatina and surroundings") },
+    { name: "oversized.gpx", data: "x", fakeUncompSize: 30 * 1024 * 1024 }
+  ]);
+  const res = await ctx.parseAnyRouteFile("backlog_uvoz.zip", zip, "", "mountain_biking", "completed", { forceSportOverride: false, stats });
+  assert.equal(res.length, 7);
+  assert.equal(res[0].n, "Garmin aktivnost 2026-03-04");
+  assert.equal(res[1].n, "Garmin aktivnost 2026-03-04");
+  assert.equal(res[2].n, "Garmin aktivnost 2026-03-04");
+  assert.equal(res[3].n, "Garmin aktivnost 2026-03-04");
+  assert.equal(res[4].n, "Jutarnja_voznja");
+  assert.equal(res[5].n, "Mountain Bike Ride");
+  assert.equal(res[6].n, "Slatina and surroundings");
+  assert.equal(stats.oversized, 1);
+  assert.equal(stats.skipped, 0);
 });

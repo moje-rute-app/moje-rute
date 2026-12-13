@@ -82,6 +82,15 @@
       return "ruta";
     }
 
+    function fmtCount(n, hrForms, enForms) {
+      const absN = Math.abs(Number(n) || 0);
+      if (APP_LANG === "en") return absN === 1 ? enForms[0] : enForms[1];
+      const mod100 = absN % 100, mod10 = absN % 10;
+      if (mod10 === 1 && mod100 !== 11) return hrForms[0];
+      if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return hrForms[1];
+      return hrForms[2];
+    }
+
     function computeTracksDateRange(list) {
       let minD = "", maxD = "";
       for (const t of (list || [])) {
@@ -604,8 +613,8 @@
       }
       if (!fitSport) fitSport = sportOverride || "";
       const out = finalizeParsedRoute({ name: fallbackName, pts, eles, hrs, times, sportRaw: fitSport, srcName: "FIT", targetMode });
-      if (out && out.n && (out.n.includes("@") || /^\d+_tap-sync-/i.test(out.n))) {
-        out.n = cleanGarminEmailRouteName(out.n, out.d || "");
+      if (out && out.n && /@|^\d+_tap-sync-|^\d{6,}(_|$)/i.test(out.n)) {
+        out.n = cleanGarminFileRouteName(out.n, out.d || "");
       }
       return [out];
     }
@@ -1148,15 +1157,12 @@
       return { unique, duplicates };
     }
 
-    function cleanGarminEmailRouteName(rawName, routeDate = "") {
+    function cleanGarminFileRouteName(rawName, routeDate = "") {
       const s = String(rawName || "").trim();
       if (!s) return s;
       const prefix = typeof tr === "function" ? tr("Garmin aktivnost", "Garmin activity") : "Garmin aktivnost";
-      if (/^\d+_tap-sync-/i.test(s)) {
-        return routeDate ? `${prefix} ${routeDate}` : prefix;
-      }
       const stripped = s.replace(/^[^_]*@[^_]*_/, "");
-      if (stripped !== s && (/^\d+$/.test(stripped.trim()) || /^tap-sync-/i.test(stripped.trim()))) {
+      if (/^\d+_tap-sync-/i.test(stripped) || /^\d{6,}(_|$)/.test(stripped.trim()) || (stripped !== s && /^\d+(_|$)/.test(stripped.trim()))) {
         return routeDate ? `${prefix} ${routeDate}` : prefix;
       }
       return stripped;
@@ -1238,8 +1244,8 @@
                   r.cm_src = "manual";
                 }
                 if (stravaMeta.gear && !r.g) r.g = stravaMeta.gear;
-              } else if (!singleCustom && r.n && (r.n.includes("@") || /^\d+_tap-sync-/i.test(r.n))) {
-                r.n = cleanGarminEmailRouteName(r.n, r.d || "");
+              } else if (!singleCustom && r.n && /@|^\d+_tap-sync-|^\d{6,}(_|$)/i.test(r.n)) {
+                r.n = cleanGarminFileRouteName(r.n, r.d || "");
               }
             }
             res.push(...parsed);
@@ -1252,9 +1258,9 @@
           csvFirst: true,
           accept: acceptEntry,
           budget: opts && opts.budget,
-          onOversized: () => { if (stats) stats.skipped = (stats.skipped || 0) + 1; }
+          onOversized: () => { if (stats) stats.oversized = (stats.oversized || 0) + 1; }
         });
-        if (zipDepth === 0 && !res.length && totalEntries >= 0 && !(stats && (stats.unsupported > 0 || stats.skipped > 0 || stats.noGps > 0))) {
+        if (zipDepth === 0 && !res.length && totalEntries >= 0 && !(stats && (stats.unsupported > 0 || stats.skipped > 0 || stats.noGps > 0 || stats.oversized > 0))) {
           throw new Error(typeof tr === "function" ? tr("U arhivi nisu pronađene podržane GPS rute", "No supported GPS routes found in the archive") : "U arhivi nisu pronađene podržane GPS rute");
         }
         return res;
@@ -6253,7 +6259,7 @@
           const customDate = document.getElementById("uploadDateInp")?.value || "";
           const nowIso = new Date().toISOString();
           const added = [];
-          const stats = { skipped: 0, duplicates: 0, unsupported: 0, noGps: 0 };
+          const stats = { skipped: 0, oversized: 0, duplicates: 0, unsupported: 0, noGps: 0 };
           const budget = { inflated: 0, entries: 0 };
           const partialResults = [];
           const onProgress = (done, total, found) => {
@@ -6305,18 +6311,29 @@
           if (importErr) throw importErr;
           uploadStatus.style.color = "var(--m-dist)";
           const totalKm = uniqueAdded.reduce((s, r) => s + (r.km || 0), 0);
-          const skipNote = stats.skipped > 0 ? ` · ${stats.skipped} ${tr("neispravna preskočena", "invalid skipped")}` : "";
-          const noGpsNote = stats.noGps > 0 ? ` · ${stats.noGps} ${tr("bez GPS-a", "without GPS")}` : "";
-          const unsupNote = stats.unsupported > 0 ? ` · ${stats.unsupported} ${tr("aktivnosti nepodržanog tipa (trčanje, plivanje…) preskočeno", "unsupported activities (running, swimming…) skipped")}` : "";
-          const dupNote = stats.duplicates > 0 ? ` · ${stats.duplicates} ${tr("duplikata preskočeno", "duplicates skipped")}` : "";
+          const skipNote = stats.skipped > 0
+            ? ` · ${stats.skipped} ${fmtCount(stats.skipped, ["neispravna datoteka preskočena", "neispravne datoteke preskočene", "neispravnih datoteka preskočeno"], ["invalid file skipped", "invalid files skipped"])}`
+            : "";
+          const overNote = stats.oversized > 0
+            ? ` · ${stats.oversized} ${fmtCount(stats.oversized, ["prevelika datoteka preskočena", "prevelike datoteke preskočene", "prevelikih datoteka preskočeno"], ["oversized file skipped", "oversized files skipped"])} (${tr("više od 25 MB", "over 25 MB")})`
+            : "";
+          const noGpsNote = stats.noGps > 0
+            ? ` · ${stats.noGps} ${fmtCount(stats.noGps, ["aktivnost bez GPS-a", "aktivnosti bez GPS-a", "aktivnosti bez GPS-a"], ["activity without GPS", "activities without GPS"])}`
+            : "";
+          const unsupNote = stats.unsupported > 0
+            ? ` · ${stats.unsupported} ${fmtCount(stats.unsupported, ["aktivnost nepodržanog tipa preskočena", "aktivnosti nepodržanog tipa preskočene", "aktivnosti nepodržanog tipa preskočeno"], ["unsupported activity skipped", "unsupported activities skipped"])} (${tr("trčanje, plivanje…", "running, swimming…")})`
+            : "";
+          const dupNote = stats.duplicates > 0
+            ? ` · ${stats.duplicates} ${fmtCount(stats.duplicates, ["duplikat preskočen", "duplikata preskočena", "duplikata preskočeno"], ["duplicate skipped", "duplicates skipped"])}`
+            : "";
           uploadStatus.textContent = uniqueAdded.length
             ? tr(
-                `Spremljeno u IndexedDB: ${uniqueAdded.length} ${fmtRuteWord(uniqueAdded.length)} (${fmtDist(totalKm, 1)})${skipNote}${noGpsNote}${unsupNote}${dupNote}.`,
-                `Saved to IndexedDB: ${uniqueAdded.length} ${fmtRuteWord(uniqueAdded.length)} (${fmtDist(totalKm, 1)})${skipNote}${noGpsNote}${unsupNote}${dupNote}.`
+                `Spremljeno u IndexedDB: ${uniqueAdded.length} ${fmtRuteWord(uniqueAdded.length)} (${fmtDist(totalKm, 1)})${skipNote}${overNote}${noGpsNote}${unsupNote}${dupNote}.`,
+                `Saved to IndexedDB: ${uniqueAdded.length} ${fmtRuteWord(uniqueAdded.length)} (${fmtDist(totalKm, 1)})${skipNote}${overNote}${noGpsNote}${unsupNote}${dupNote}.`
               )
             : tr(
-                `Nema novih ruta za spremanje${noGpsNote}${unsupNote}${dupNote}${skipNote}.`,
-                `No new routes to save${noGpsNote}${unsupNote}${dupNote}${skipNote}.`
+                `Nema novih ruta za spremanje${overNote}${noGpsNote}${unsupNote}${dupNote}${skipNote}.`,
+                `No new routes to save${overNote}${noGpsNote}${unsupNote}${dupNote}${skipNote}.`
               );
         }
         uploadFiles = [];
