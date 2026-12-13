@@ -9332,13 +9332,54 @@
         if (!r.ok) throw new Error(`Drive čitanje HTTP ${r.status}`);
         return Cloud.parseVaultPayload(await r.text());
       }
+      // Garmin most: vlastiti poslužitelj ostavlja nove aktivnosti u moje_rute_inbox_*.json.
+      // Inbox je nepovjerljiv ulaz (ista sanitizacija i privacy zone kao JSON uvoz).
+      async function pullGarminInbox() {
+        const q = encodeURIComponent(`name contains '${Cloud.INBOX_PREFIX}' and trashed=false`);
+        const r = await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&orderBy=createdTime&fields=files(id,name,size)&pageSize=${Cloud.MAX_INBOX_FILES}`);
+        if (!r.ok) throw new Error(`Drive inbox HTTP ${r.status}`);
+        const j = await r.json();
+        const files = (Array.isArray(j.files) ? j.files : []).filter(f => f && typeof f.id === "string" && Cloud.isInboxName(f.name));
+        const done = [];
+        const items = [];
+        for (const f of files) {
+          if (Number(f.size) > 5 * 1024 * 1024) continue;
+          const fr = await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`);
+          if (!fr.ok) continue;
+          try {
+            items.push(...Cloud.parseInboxPayload(await fr.text()));
+            done.push(f.id);
+          } catch (_) { /* neispravan inbox ostaje na Driveu, ne briše se */ }
+        }
+        const zones = getEffectiveBrowserPrivacyZones();
+        const nowIso = new Date().toISOString();
+        const clean = [];
+        for (const raw of items) {
+          if (raw.p === undefined || raw.p === null) continue;
+          const san = sanitizeImportedTrack({ ...raw, src: raw.src || "Garmin Connect" }, "completed");
+          if (!san) continue;
+          if (zones.length && san.p) san.p = trimPolylineWithZones(san.p, zones);
+          san.updated_at = nowIso;
+          clean.push(san);
+        }
+        return { fileIds: done, items: clean };
+      }
+      async function deleteGarminInbox(fileIds) {
+        for (const id of fileIds) {
+          try { await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`, { method: "DELETE" }); } catch (_) {}
+        }
+      }
       async function pullAndMerge(pushAfter = false) {
         if (!session) return;
         syncing = true; renderUi();
         try {
           if (!(await ensureBoundAccount())) return;
           const remoteItems = await pullRemoteVault();
-          const state = mergeRouteVaultState(LOCAL_ROUTES, remoteItems, loadDriveTombstones());
+          let inbox = { fileIds: [], items: [] };
+          try { inbox = await pullGarminInbox(); } catch (e) { console.warn("Garmin inbox:", e && e.message); }
+          const tombsBefore = loadDriveTombstones();
+          const inboxSplit = Cloud.splitInboxItems(inbox.items, [...remoteItems, ...LOCAL_ROUTES, ...tombsBefore]);
+          const state = mergeRouteVaultState([...LOCAL_ROUTES, ...inboxSplit.fresh], remoteItems, tombsBefore);
           saveDriveTombstones(state.tombstones);
           for (const tb of state.tombstones) {
             await MojeRuteDB.remove(tb.id);
@@ -9349,11 +9390,22 @@
           await refreshFromLocalDb(null);
           if (state.activeRoutes.length > 0) maybeAutoHideDemoRoutes();
           const needsPush = (pushAfter || state.vaultItems.length > remoteItems.length || (!fileId && state.vaultItems.length > 0));
+          let pushed = false;
           if (needsPush && canPushRouteVault(state.vaultItems, remoteItems) && state.vaultItems.length > 0) {
             await pushRoutes(state.vaultItems, remoteItems);
+            pushed = true;
+          }
+          // Inbox se briše tek kad su nove aktivnosti sigurno u vaultu (ili ih nije ni bilo).
+          if (inbox.fileIds.length && (pushed || inboxSplit.fresh.length === 0)) {
+            await deleteGarminInbox(inbox.fileIds);
           }
           lastSyncAt = Date.now();
-          showSyncToast(tr(`Rute su spremljene na tvoj Google Drive (${state.activeRoutes.length}).`, `Routes saved to your Google Drive (${state.activeRoutes.length}).`), "ok");
+          if (pushed && inboxSplit.fresh.length) {
+            const n = inboxSplit.fresh.length;
+            showSyncToast(tr(`Nove aktivnosti iz Garmina: ${n}. Rute su spremljene na tvoj Google Drive (${state.activeRoutes.length}).`, `New Garmin activities: ${n}. Routes saved to your Google Drive (${state.activeRoutes.length}).`), "ok");
+          } else {
+            showSyncToast(tr(`Rute su spremljene na tvoj Google Drive (${state.activeRoutes.length}).`, `Routes saved to your Google Drive (${state.activeRoutes.length}).`), "ok");
+          }
         } finally {
           syncing = false; renderUi();
         }

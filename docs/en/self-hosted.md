@@ -208,3 +208,27 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 
 If needed, trigger a one-time sync (`sudo systemctl start garmin-map-sync.service`). Data in `/var/lib/garmin-map` remains untouched.
+
+## 6. Garmin Bridge to the Cloud App (Google Drive)
+
+If you use the cloud app on GitHub Pages with Google sign-in every day, your own server can stay the source of automatic Garmin sync. After every sync, `tools/drive_inbox_push.py` sends **only new** completed activities to the hidden app folder on your Google Drive, as separate `moje_rute_inbox_<time>.json` files. The app merges them into your routes when you sign in or click **Sync**, then deletes them.
+
+* The server **never reads or changes** your existing routes on Drive; it only writes new inbox files.
+* The permission is only `drive.appdata` (hidden app folder), same as in the browser. The server cannot see the rest of your Drive.
+* Tracks are sent already trimmed by the privacy zones from `routes_config.json`, and the app also applies your browser privacy zones. Raw GPX, the Garmin login and gear never leave the server.
+* The same activity from a Garmin bulk import and from the server is recognised by start time, distance and duration, so it is not duplicated. Routes you deleted in the app do not come back.
+* The first run covers the last 30 days (`--since YYYY-MM-DD` for another range); later runs send only new activities.
+
+One-time setup:
+
+1. In the Google Cloud project that holds the cloud app's Client ID, create an OAuth client of type **Desktop app** and download its JSON. It must be the same project because the hidden folder belongs to the project.
+2. On a computer with a browser, run `python tools/drive_login.py client_secret_....json drive_token.json`, sign in with the same Google account as in the app and confirm. The script checks that it can see the app's existing routes.
+3. Copy `drive_token.json` to the server as `/opt/garmin-map/.google/drive_token.json` (owner `garmin-map`, mode `0600`) and delete both local copies.
+4. Update `deploy/garmin-map-sync.service` (it contains `ExecStartPost` for `drive_inbox_push.py`) and run `sudo systemctl daemon-reload`.
+
+```bash
+sudo -u garmin-map /opt/garmin-map/.venv/bin/python /opt/garmin-map/tools/drive_inbox_push.py --base-dir /var/lib/garmin-map --dry-run
+sudo systemctl start garmin-map-sync.service && journalctl -u garmin-map-sync.service -n 20 | grep drive-inbox
+```
+
+Revocation: delete `/opt/garmin-map/.google/drive_token.json` and remove access at [myaccount.google.com/permissions](https://myaccount.google.com/permissions). Without a token the script does nothing.

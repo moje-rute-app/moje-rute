@@ -2458,3 +2458,68 @@ test("podrška: nema Revolut/payment skripti, iframeova ni drugih servisa za don
   const csp = fs.readFileSync(path.join(ROOT, "www", "index.html"), "utf8").match(/Content-Security-Policy" content="([^"]+)"/)[1];
   assert.doesNotMatch(csp, /revolut/i, "CSP ne smije dopuštati Revolut");
 });
+
+// ---------------------------------------------------------------------------
+// Garmin most: inbox s vlastitog poslužitelja (moje_rute_inbox_*.json)
+// ---------------------------------------------------------------------------
+
+test("Garmin inbox: naziv i shema su strogi, planirane rute i tombstoneovi se ignoriraju", () => {
+  const C = loadCloudAccount();
+  assert.equal(C.isInboxName("moje_rute_inbox_20261213T040100Z_00.json"), true);
+  assert.equal(C.isInboxName("moje_rute_vault_v1.json"), false);
+  assert.equal(C.isInboxName("moje_rute_inbox_../x.json"), false);
+  assert.equal(C.isInboxName("moje_rute_inbox_a.json.exe"), false);
+  assert.throws(() => C.parseInboxPayload("{"), /JSON/);
+  assert.throws(() => C.parseInboxPayload(JSON.stringify({ tracks: {} })), /shemi/);
+  assert.throws(() => C.parseInboxPayload("x".repeat(5 * 1024 * 1024 + 1)), /prevelik/);
+  const items = C.parseInboxPayload(JSON.stringify({ tracks: [
+    { id: "1", c: "cycling" }, { id: "2", c: "planned" }, { id: "3", deleted: true }, null, [1]
+  ] }));
+  assert.deepEqual(Array.from(items, (x) => x.id), ["1"]);
+});
+
+test("Garmin inbox: ista aktivnost iz FIT bulk uvoza i Garmin API-ja se prepoznaje", () => {
+  const C = loadCloudAccount();
+  const fit = { id: "fit_abc", d: "2026-12-12", t: "07:31", km: 20.4, dur: 3590, c: "cycling" };
+  // isti početak, malo drukčija udaljenost i trajanje
+  assert.equal(C.isSameActivity({ id: "1", d: "2026-12-12", t: "07:30", km: 20.5, dur: 3600, c: "cycling" }, fit), true);
+  // FIT u UTC-u, server u lokalnom vremenu (+1 h)
+  assert.equal(C.isSameActivity({ id: "1", d: "2026-12-12", t: "08:31", km: 20.5, dur: 3600 }, fit), true);
+  // druga vožnja istog dana
+  assert.equal(C.isSameActivity({ id: "2", d: "2026-12-12", t: "17:05", km: 20.4, dur: 3590 }, fit), false);
+  assert.equal(C.isSameActivity({ id: "3", d: "2026-12-12", t: "07:31", km: 35, dur: 3590 }, fit), false);
+  assert.equal(C.isSameActivity({ id: "4", d: "2026-12-12", t: "07:31", km: 20.4, dur: 7200 }, fit), false);
+  assert.equal(C.isSameActivity({ id: "5", d: "2026-12-12", t: "07:31", km: 20.4, c: "planned" }, fit), false);
+});
+
+test("Garmin inbox: splitInboxItems propušta samo nove aktivnosti i poštuje obrisane", () => {
+  const C = loadCloudAccount();
+  const existing = [
+    { id: "fit_1", d: "2026-12-10", t: "07:30", km: 10, dur: 1800, c: "cycling" },
+    { id: "999", deleted: true, updated_at: "2026-12-11T10:00:00Z" }
+  ];
+  const inbox = [
+    { id: "111", d: "2026-12-10", t: "08:30", km: 10.1, dur: 1810, c: "cycling" }, // ista kao fit_1 (TZ)
+    { id: "999", d: "2026-12-11", t: "07:00", km: 5, dur: 900, c: "cycling" },     // korisnik ju je obrisao
+    { id: "222", d: "2026-12-12", t: "07:00", km: 30, dur: 4000, c: "cycling" },
+    { id: "222", d: "2026-12-12", t: "07:00", km: 30, dur: 4000, c: "cycling" }    // dvaput u inboxu
+  ];
+  const r = C.splitInboxItems(inbox, existing);
+  assert.deepEqual(Array.from(r.fresh, (x) => x.id), ["222"]);
+  assert.equal(r.duplicates, 3);
+});
+
+test("app.js: Garmin inbox se spaja kao nepovjerljiv ulaz i briše tek nakon spremanja vaulta", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("async function pullGarminInbox(");
+  const i1 = script.indexOf("async function pushRoutes(", i0);
+  assert.ok(i0 !== -1 && i1 !== -1);
+  const block = script.slice(i0, i1);
+  assert.ok(block.includes("Cloud.isInboxName(f.name)"), "samo datoteke s točnim nazivom inboxa");
+  assert.ok(block.includes("Cloud.parseInboxPayload("), "inbox prolazi kroz parser sheme");
+  assert.ok(block.includes("sanitizeImportedTrack("), "inbox prolazi kroz istu sanitizaciju kao JSON uvoz");
+  assert.ok(block.includes("trimPolylineWithZones("), "privacy zone preglednika vrijede i za inbox");
+  assert.ok(block.includes("Cloud.splitInboxItems("), "dedup prema vaultu, lokalnim rutama i tombstoneovima");
+  assert.ok(/if \(inbox\.fileIds\.length && \(pushed \|\| inboxSplit\.fresh\.length === 0\)\)/.test(block), "inbox se briše tek nakon uspješnog pusha");
+  assert.ok(!/pushRoutes\([^)]*inbox/.test(block), "inbox nikad ne zamjenjuje vault");
+});

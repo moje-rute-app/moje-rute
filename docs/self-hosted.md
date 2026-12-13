@@ -208,3 +208,27 @@ sudo nginx -t && sudo systemctl reload nginx
 ```
 
 Po potrebi pokreni jednokratni sync (`sudo systemctl start garmin-map-sync.service`). Podaci u `/var/lib/garmin-map` ostaju netaknuti.
+
+## 6. Garmin most prema cloud aplikaciji (Google Drive)
+
+Ako svakodnevno koristiš cloud aplikaciju na GitHub Pagesu s prijavom s Googleom, vlastiti poslužitelj može ostati izvor automatskog Garmin synca. Nakon svakog synca `tools/drive_inbox_push.py` pošalje **samo nove** odrađene aktivnosti u skrivenu mapu aplikacije na tvom Google Driveu, kao zasebne datoteke `moje_rute_inbox_<vrijeme>.json`. Aplikacija ih pri prijavi ili klikom na **Sinkroniziraj** spoji u tvoje rute i obriše.
+
+* Poslužitelj **nikad ne čita ni ne mijenja** tvoje postojeće rute na Driveu; piše samo nove inbox datoteke.
+* Dozvola je samo `drive.appdata` (skrivena mapa aplikacije), kao i u pregledniku. Ostatak Drivea poslužitelj ne vidi.
+* Šalju se trase već obrezane privacy zonama iz `routes_config.json`, a aplikacija na njih primijeni i privacy zone iz preglednika. Sirovi GPX, Garmin prijava i oprema ne napuštaju poslužitelj.
+* Ista aktivnost iz Garmin bulk uvoza i s poslužitelja prepoznaje se po početku, udaljenosti i trajanju, pa se ne udvostručuje. Rute koje si obrisao u aplikaciji ne vraćaju se.
+* Prvo slanje obuhvaća zadnjih 30 dana (`--since YYYY-MM-DD` za drugi raspon); kasnije samo nove aktivnosti.
+
+Jednokratno postavljanje:
+
+1. U Google Cloud projektu u kojem je Client ID cloud aplikacije napravi OAuth klijent tipa **Desktop app** i preuzmi njegov JSON. Isti projekt je nužan jer je skrivena mapa vezana uz projekt.
+2. Na računalu s preglednikom pokreni `python tools/drive_login.py client_secret_....json drive_token.json`, prijavi se istim Google računom kao u aplikaciji i potvrdi. Skripta provjeri da vidi postojeće rute aplikacije.
+3. Prenesi `drive_token.json` na poslužitelj u `/opt/garmin-map/.google/drive_token.json` (vlasnik `garmin-map`, prava `0600`) i obriši obje lokalne kopije.
+4. Osvježi `deploy/garmin-map-sync.service` (sadrži `ExecStartPost` za `drive_inbox_push.py`) i pokreni `sudo systemctl daemon-reload`.
+
+```bash
+sudo -u garmin-map /opt/garmin-map/.venv/bin/python /opt/garmin-map/tools/drive_inbox_push.py --base-dir /var/lib/garmin-map --dry-run
+sudo systemctl start garmin-map-sync.service && journalctl -u garmin-map-sync.service -n 20 | grep drive-inbox
+```
+
+Opoziv: obriši `/opt/garmin-map/.google/drive_token.json` i ukloni pristup na [myaccount.google.com/permissions](https://myaccount.google.com/permissions). Bez tokena skripta ne radi ništa.

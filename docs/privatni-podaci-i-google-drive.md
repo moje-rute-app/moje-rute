@@ -53,7 +53,7 @@ Na službenoj aplikaciji dovoljno je kliknuti **Prijavi se s Googleom**. Ništa 
 
 ### Garmin Connect u cloud varijanti
 
-Cloud varijanta **nema** automatski Garmin sync (to bi zahtijevalo naš poslužitelj koji drži tvoje Garmin podatke). Aktivnosti izvezi iz Garmina, Strave ili Komoota (vidi gore) i uvezi ih preko **+ Učitaj**. Za automatski Garmin sync postoji [Self-Hosted instalacija](self-hosted.md).
+Cloud varijanta **nema** automatski Garmin sync (to bi zahtijevalo naš poslužitelj koji drži tvoje Garmin podatke). Aktivnosti izvezi iz Garmina, Strave ili Komoota (vidi gore) i uvezi ih preko **+ Učitaj**. Za automatski Garmin sync postoji [Self-Hosted instalacija](self-hosted.md). Ako imaš vlastiti poslužitelj, on može slati nove Garmin aktivnosti u skrivenu mapu aplikacije na tvom Driveu, a aplikacija ih spoji pri prijavi ili klikom na **Sinkroniziraj** ([Garmin most](self-hosted.md#6-garmin-most-prema-cloud-aplikaciji-google-drive)). Taj poslužitelj je tvoj, ne naš.
 
 ### Napredno: vlastiti Google Client ID (forkovi i self-hosted)
 

@@ -94,6 +94,102 @@
     return j.tracks.filter((x) => x && typeof x === "object" && !Array.isArray(x)).slice(0, MAX_VAULT_ITEMS);
   }
 
+  // Garmin most (self-hosted -> Drive inbox): server piše samo nove datoteke
+  // moje_rute_inbox_<ts>.json u appDataFolder, app ih spaja u vault i briše.
+  const INBOX_PREFIX = "moje_rute_inbox_";
+  const INBOX_NAME_RE = /^moje_rute_inbox_[0-9A-Za-z_-]{1,64}\.json$/;
+  const MAX_INBOX_FILES = 20;
+  const MAX_INBOX_BYTES = 5 * 1024 * 1024;
+  const MAX_INBOX_ITEMS = 2000;
+
+  function isInboxName(name) {
+    return typeof name === "string" && INBOX_NAME_RE.test(name);
+  }
+
+  function parseInboxPayload(text) {
+    const s = typeof text === "string" ? text : "";
+    if (s.length > MAX_INBOX_BYTES) throw new Error("Garmin inbox je prevelik.");
+    let j;
+    try { j = JSON.parse(s); } catch (_) { throw new Error("Garmin inbox nije ispravan JSON."); }
+    if (!j || typeof j !== "object" || Array.isArray(j) || !Array.isArray(j.tracks)) {
+      throw new Error("Garmin inbox ne odgovara shemi.");
+    }
+    // Inbox nosi samo odrađene aktivnosti: bez tombstoneova i planiranih ruta.
+    return j.tracks
+      .filter((x) => x && typeof x === "object" && !Array.isArray(x) && !x.deleted && x.c !== "planned")
+      .slice(0, MAX_INBOX_ITEMS);
+  }
+
+  function minutesOfDay(t) {
+    const m = /^(\d{2}):(\d{2})/.exec(typeof t === "string" ? t : "");
+    return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+  }
+  function dayNumber(d) {
+    const n = Date.parse(`${typeof d === "string" ? d.slice(0, 10) : ""}T00:00:00Z`);
+    return Number.isFinite(n) ? Math.round(n / 86400000) : NaN;
+  }
+
+  // Ista aktivnost iz dva izvora (Garmin API na serveru i FIT iz bulk uvoza) nema isti ID
+  // ni iste brojke do decimale. Uspoređujemo početak (dopušten pomak vremenske zone u punim
+  // satima, +-2 min), udaljenost (3 %, min 0,2 km) i trajanje (5 %, min 120 s) ako ga obje imaju.
+  function isSameActivity(a, b) {
+    if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+    if (a.c === "planned" || b.c === "planned") return false;
+    const dayA = dayNumber(a.d), dayB = dayNumber(b.d);
+    const minA = minutesOfDay(a.t), minB = minutesOfDay(b.t);
+    if (!Number.isFinite(dayA) || !Number.isFinite(dayB) || !Number.isFinite(minA) || !Number.isFinite(minB)) return false;
+    const diff = Math.abs((dayA * 1440 + minA) - (dayB * 1440 + minB));
+    if (diff > 14 * 60 + 2) return false;
+    const offHour = diff % 60;
+    if (Math.min(offHour, 60 - offHour) > 2) return false;
+    const kmA = Number(a.km), kmB = Number(b.km);
+    if (!Number.isFinite(kmA) || !Number.isFinite(kmB)) return false;
+    if (Math.abs(kmA - kmB) > Math.max(0.2, 0.03 * Math.max(kmA, kmB))) return false;
+    const durA = Number(a.dur), durB = Number(b.dur);
+    if (durA > 0 && durB > 0 && Math.abs(durA - durB) > Math.max(120, 0.05 * Math.max(durA, durB))) return false;
+    return true;
+  }
+
+  /**
+   * Odvaja nove aktivnosti iz inboxa od onih koje već postoje (isti ID, ista aktivnost
+   * iz drugog izvora ili ID obrisan na ovom računu). Postojeće rute se nikad ne mijenjaju.
+   */
+  function splitInboxItems(inboxItems, existingItems) {
+    const existing = (existingItems || []).filter((x) => x && typeof x === "object");
+    const ids = new Set(existing.map((x) => String(x.id || "")).filter(Boolean));
+    const byDay = new Map();
+    for (const x of existing) {
+      if (x.deleted || x.c === "planned") continue;
+      const k = dayNumber(x.d);
+      if (!Number.isFinite(k)) continue;
+      if (!byDay.has(k)) byDay.set(k, []);
+      byDay.get(k).push(x);
+    }
+    const fresh = [];
+    let duplicates = 0;
+    for (const raw of (inboxItems || [])) {
+      if (!raw || typeof raw !== "object") continue;
+      const id = String(raw.id || "").slice(0, 80);
+      if (!id || ids.has(id)) { duplicates++; continue; }
+      const k = dayNumber(raw.d);
+      let dup = false;
+      for (const dk of [k - 1, k, k + 1]) {
+        for (const x of (byDay.get(dk) || [])) {
+          if (isSameActivity(raw, x)) { dup = true; break; }
+        }
+        if (dup) break;
+      }
+      if (dup) { duplicates++; continue; }
+      ids.add(id);
+      if (Number.isFinite(k)) {
+        if (!byDay.has(k)) byDay.set(k, []);
+        byDay.get(k).push(raw);
+      }
+      fresh.push(raw);
+    }
+    return { fresh, duplicates };
+  }
+
   function codedError(code, msg) {
     const e = new Error(msg || code);
     e.code = code;
@@ -208,6 +304,12 @@
     createOwnerStore,
     fetchDriveAccount,
     parseVaultPayload,
+    INBOX_PREFIX,
+    MAX_INBOX_FILES,
+    isInboxName,
+    parseInboxPayload,
+    isSameActivity,
+    splitInboxItems,
     createTokenSession
   };
 })(typeof window !== "undefined" ? window : globalThis);

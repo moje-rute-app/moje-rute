@@ -14,6 +14,8 @@ StateDirectoryMode=0750
 Environment=MOJE_RUTE_BASE_DIR=/var/lib/garmin-map
 EnvironmentFile=-/opt/garmin-map/.env
 ExecStart=/opt/garmin-map/.venv/bin/python /opt/garmin-map/sync_garmin_map.py --base-dir /var/lib/garmin-map --incremental
+# Opcionalno: nove aktivnosti u Google Drive inbox cloud aplikacije (bez tokena ne radi nista).
+ExecStartPost=-/opt/garmin-map/.venv/bin/python /opt/garmin-map/tools/drive_inbox_push.py --base-dir /var/lib/garmin-map
 StandardOutput=journal
 StandardError=journal
 NoNewPrivileges=true

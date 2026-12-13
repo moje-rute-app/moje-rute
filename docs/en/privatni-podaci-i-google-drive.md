@@ -53,7 +53,7 @@ On the official app, simply click **Sign in with Google**. Nothing needs to be c
 
 ### Garmin Connect in Cloud Mode
 
-The cloud version does **not** include automatic Garmin sync (that would require our server to hold your Garmin credentials). Export activities from Garmin, Strava, or Komoot (see above) and import them via **+ Upload**. For automatic Garmin sync, see [Self-Hosted Setup](self-hosted.md).
+The cloud version does **not** include automatic Garmin sync (that would require our server to hold your Garmin credentials). Export activities from Garmin, Strava, or Komoot (see above) and import them via **+ Upload**. For automatic Garmin sync, see [Self-Hosted Setup](self-hosted.md). If you run your own server, it can send new Garmin activities to the app's hidden folder on your Drive, and the app merges them when you sign in or click **Sync** ([Garmin bridge](self-hosted.md#6-garmin-bridge-to-the-cloud-app-google-drive)). That server is yours, not ours.
 
 ### Advanced: Custom Google Client ID (Forks & Self-Hosted)
 

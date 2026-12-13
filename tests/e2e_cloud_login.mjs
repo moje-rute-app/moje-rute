@@ -88,7 +88,12 @@ async function wire(context) {
     }
     if (u.pathname === "/drive/v3/files" && m === "GET") {
       assert.equal(u.searchParams.get("spaces"), "appDataFolder");
-      const files = [...store.entries()].map(([id, f]) => ({ id, name: f.name }));
+      const q = u.searchParams.get("q") || "";
+      const eq = q.match(/name='([^']+)'/);
+      const has = q.match(/name contains '([^']+)'/);
+      const files = [...store.entries()]
+        .filter(([, f]) => (!eq || f.name === eq[1]) && (!has || f.name.includes(has[1])))
+        .map(([id, f]) => ({ id, name: f.name, size: String(f.body.length) }));
       return route.fulfill({ json: { files } });
     }
     const fm = u.pathname.match(/^\/(?:upload\/)?drive\/v3\/files(?:\/([^/]+))?$/);
@@ -124,12 +129,12 @@ async function wire(context) {
   await context.route(/arcgisonline|openstreetmap|opentopomap|waymarkedtrails|google\.com\/vt|amazonaws/, (r) => r.fulfill({ status: 204, body: "" }));
 }
 
-const vaultIds = (acc) => [...drive[acc].values()].flatMap((f) => JSON.parse(f.body).tracks.map((t) => t.id));
+const vaultIds = (acc) => [...drive[acc].values()].filter((f) => f.name === "moje_rute_vault_v1.json").flatMap((f) => JSON.parse(f.body).tracks.map((t) => t.id));
 const results = [];
 const step = (name) => results.push(name);
 
 const browser = await chromium.launch();
-const context = await browser.newContext({ serviceWorkers: "block" });
+const context = await browser.newContext({ serviceWorkers: "block", locale: "hr-HR" });
 await wire(context);
 const page = await context.newPage();
 const errors = [];
@@ -160,13 +165,33 @@ assert.equal(await page.evaluate(() => localStorage.getItem("moje_rute_cloud_own
 assert.equal(await page.locator("#gdriveCfgToggle").isVisible(), false, "ručni Client ID skriven kad postoji ugrađeni");
 step("prijava A i povlačenje ruta");
 
+// 2b. Garmin most: inbox s vlastitog poslužitelja spaja se u vault i briše
+drive.A.set("fInbox1", { name: "moje_rute_inbox_20261213T040100Z_00.json", body: JSON.stringify({ version: 2, kind: "garmin_inbox", tracks: [
+  { id: "g900", p: "_p~iF~ps|U_ulLnnqC", n: "Jutarnja vožnja", d: "2026-12-12", t: "07:30", c: "cycling", km: 21, dur: 3600, src: "Garmin Connect" },
+  { id: "ra1", p: "_p~iF~ps|U_ulLnnqC", n: "Pokušaj prepisivanja", c: "bike_mtb", km: 99 },
+  { id: "gxss", p: "_p~iF~ps|U_ulLnnqC", n: "<img src=x onerror=alert(1)>", d: "2026-12-11", t: "18:00", c: "cycling", km: 5, dur: 900 },
+  { id: "gplan", p: "_p~iF~ps|U_ulLnnqC", n: "Plan", c: "planned" }
+] }) });
+drive.A.set("fJunk", { name: "moje_rute_inbox_evil.json", body: "{nije json" });
+await page.click("#gdriveSyncNowBtn");
+await page.waitForFunction(() => /Garmin/.test(document.getElementById("syncToast")?.textContent || ""));
+assert.deepEqual(await localIds(), ["g900", "gxss", "ra1"]);
+assert.deepEqual(vaultIds("A").sort(), ["g900", "gxss", "ra1"]);
+assert.equal(drive.A.has("fInbox1"), false, "obrađeni inbox se briše");
+assert.equal(drive.A.has("fJunk"), true, "neispravan inbox ostaje, ne ruši sync");
+const ra1 = await page.evaluate(async () => (await MojeRuteDB.getAll()).find((r) => r.id === "ra1"));
+assert.equal(ra1.km, 10, "inbox ne smije prepisati postojeću rutu");
+assert.equal(await page.evaluate(() => document.querySelectorAll("img[src=x]").length), 0);
+drive.A.delete("fJunk");
+step("Garmin inbox: spajanje, dedup, brisanje");
+
 // 3. Odjava: revoke + ponuda brisanja; zadržavamo rute
 await page.click("#gdriveSignOutBtn");
 await dialog("cloudDialog").waitFor();
 assert.match(await page.locator("#cloudDialogTitle").innerText(), /Odjavljen/);
 assert.ok(revoked.some((t) => t.includes("-A-")), "odjava mora opozvati token A");
 await pressDialog("Zadrži ih");
-assert.deepEqual(await localIds(), ["ra1"]);
+assert.deepEqual(await localIds(), ["g900", "gxss", "ra1"]);
 step("odjava opoziva token");
 
 // 4. Prijava računom B, rute A su na uređaju -> dijalog, Odustani -> ništa ne ide na Drive B
@@ -178,7 +203,7 @@ await pressDialog("Odustani");
 await page.waitForFunction(() => !document.querySelector("#cloudDialog[open]"));
 await page.waitForTimeout(300);
 assert.deepEqual(vaultIds("B"), [], "rute A ne smiju završiti na Driveu B");
-assert.deepEqual(await localIds(), ["ra1"]);
+assert.deepEqual(await localIds(), ["g900", "gxss", "ra1"]);
 assert.ok(revoked.some((t) => t.includes("-B-")), "odustajanje opoziva token B");
 step("račun B: odustajanje ne spaja rute");
 
@@ -189,7 +214,7 @@ await pressDialog("Obriši ih s uređaja i nastavi");
 await page.waitForFunction(() => document.getElementById("gdriveStatus").textContent.startsWith("Sinkronizirano"));
 assert.deepEqual(await localIds(), []);
 assert.deepEqual(vaultIds("B"), []);
-assert.deepEqual(vaultIds("A"), ["ra1"], "Drive A netaknut");
+assert.deepEqual(vaultIds("A").sort(), ["g900", "gxss", "ra1"], "Drive A netaknut");
 step("račun B: brisanje s uređaja pa nastavak");
 
 // 6. B dobije rutu pa briše sve s Drivea
@@ -213,7 +238,7 @@ assert.equal(leaked, false, "token ne smije biti u storageu, URL-u ni cookieju")
 step("token samo u memoriji");
 
 // 8. Novi preglednik, rute bez prijave pa prijava -> traži izričit pristanak
-const ctx2 = await browser.newContext({ serviceWorkers: "block" });
+const ctx2 = await browser.newContext({ serviceWorkers: "block", locale: "hr-HR" });
 await wire(ctx2);
 const p2 = await ctx2.newPage();
 p2.on("pageerror", (e) => errors.push(e.message));
@@ -226,12 +251,12 @@ await p2.locator("#cloudDialog[open]").waitFor();
 assert.match(await p2.locator("#cloudDialogTitle").innerText(), /Spremiti postojeće rute/);
 await p2.locator("#cloudDialog[open] button", { hasText: "Spremi postojeće rute na ovaj račun" }).click();
 await p2.waitForFunction(() => document.getElementById("gdriveStatus").textContent.startsWith("Sinkronizirano"));
-assert.deepEqual(vaultIds("A").sort(), ["loc1", "ra1"]);
+assert.deepEqual(vaultIds("A").sort(), ["g900", "gxss", "loc1", "ra1"]);
 step("rute bez prijave idu na račun tek uz pristanak");
 
 // 9. Self-hosted: bez cloud-config.js nema onboardinga ni ugrađene prijave
 fs.rmSync(path.join(site, "cloud-config.js"));
-const ctx3 = await browser.newContext({ serviceWorkers: "block" });
+const ctx3 = await browser.newContext({ serviceWorkers: "block", locale: "hr-HR" });
 await wire(ctx3);
 const p3 = await ctx3.newPage();
 p3.on("pageerror", (e) => errors.push(e.message));
