@@ -283,6 +283,7 @@
         <a class="nav-link" href="./docs/">Dokumentacija</a>
         <a class="nav-link" href="./docs/privatni-podaci-i-google-drive/">Privatnost</a>
         <a class="nav-link" href="https://github.com/moje-rute-app/moje-rute" target="_blank" rel="noopener">GitHub</a>
+        <a id="navSupportLink" class="nav-link" href="https://revolut.me/igorzzvc" target="_blank" rel="noopener noreferrer" title="Podrži projekt preko Revoluta">Podrži</a>
         <button id="siteLangBtn" class="btn btn-sec" style="padding:7px 11px;font-size:12.5px;min-width:44px;" type="button" title="Jezik / Language">HR</button>
         <a id="navDemoBtn" class="btn btn-sec" style="padding:7px 14px;font-size:13px;" href="./demo/?demo=1">Demo</a>
         <a id="navAppBtn" class="btn btn-primary" style="padding:7px 14px;font-size:13px;" href="./demo/?app=1">
@@ -575,6 +576,11 @@
         navLinks.slice(0, 5).forEach((el, i) => setHtml(el, EN.nav[i], isEn));
         if (navLinks[3]) navLinks[3].href = isEn ? "./docs/en/" : "./docs/";
         if (navLinks[4]) navLinks[4].href = isEn ? "./docs/en/privatni-podaci-i-google-drive/" : "./docs/privatni-podaci-i-google-drive/";
+        const navSupport = document.getElementById("navSupportLink");
+        if (navSupport) {
+          setHtml(navSupport, "Support", isEn);
+          navSupport.title = isEn ? "Support the project via Revolut" : "Podrži projekt preko Revoluta";
+        }
 
         const navApp = document.getElementById("navAppBtn");
         const navDemo = document.getElementById("navDemoBtn");
