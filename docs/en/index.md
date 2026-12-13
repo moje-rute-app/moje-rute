@@ -8,7 +8,7 @@ description: "Documentation for My Routes: a free open-source PWA map of all you
 
 ## Choose Your Path
 
-* **I just want to use the app:** [open the app](../../demo/?app=1&lang=en) and click **Sign in with Google**. Your routes are on your Google Drive and on all your devices, with zero setup. You import activities from Garmin, Strava or Komoot as files. See [Privacy & Google Drive](privatni-podaci-i-google-drive.md).
+* **I just want to use the app:** [open the app](../../app/?app=1&lang=en) and click **Sign in with Google**. Your routes are on your Google Drive and on all your devices, with zero setup. You import activities from Garmin, Strava or Komoot as files. See [Privacy & Google Drive](privatni-podaci-i-google-drive.md).
 * **I want my own server and automated Garmin sync:** [Self-Hosted Setup](self-hosted.md) (Docker or systemd, Basic Auth + API token).
 
 ## Three Modes of Operation
@@ -25,7 +25,7 @@ description: "Documentation for My Routes: a free open-source PWA map of all you
 
 ## Quick Start Without a Server
 
-1. Open the static app: [Demo](../../demo/?demo=1&lang=en) with built-in demo routes or [Open app](../../demo/?app=1&lang=en) for an empty workspace (locally: `python3 -m http.server 8000 -d www`).
+1. Open the static app: [Demo](../../app/?demo=1&lang=en) with built-in demo routes or [Open app](../../app/?app=1&lang=en) for an empty workspace (locally: `python3 -m http.server 8000 -d www`).
 2. Browse the built-in **12 demo activities** and **2 planned routes** with elevation profiles and 3D terrain.
 3. Click **+ Upload** to import your own `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.json` files or a full Garmin/Strava `.zip` export — or use the 3-route sample pack (`primjeri.zip`) if you don't have a file on hand. Everything stays local in your browser.
 

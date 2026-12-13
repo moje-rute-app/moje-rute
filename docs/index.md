@@ -8,7 +8,7 @@ description: "Dokumentacija za Moje Rute: besplatnu open-source PWA kartu svih b
 
 ## Odaberi svoj put
 
-* **Želim samo koristiti aplikaciju:** [otvori aplikaciju](../demo/?app=1) i klikni **Prijavi se s Googleom**. Rute su na tvom Google Driveu i na svim tvojim uređajima, bez ikakvog postavljanja. Aktivnosti uvoziš iz Garmina, Strave ili Komoota kao datoteke. Vidi [Privatni podaci i Google Drive](privatni-podaci-i-google-drive.md).
+* **Želim samo koristiti aplikaciju:** [otvori aplikaciju](../app/?app=1) i klikni **Prijavi se s Googleom**. Rute su na tvom Google Driveu i na svim tvojim uređajima, bez ikakvog postavljanja. Aktivnosti uvoziš iz Garmina, Strave ili Komoota kao datoteke. Vidi [Privatni podaci i Google Drive](privatni-podaci-i-google-drive.md).
 * **Želim vlastiti poslužitelj i automatski Garmin sync:** [Self-Hosted instalacija](self-hosted.md) (Docker ili systemd, prijava Basic Auth + API token).
 
 ## Tri načina rada
@@ -25,7 +25,7 @@ description: "Dokumentacija za Moje Rute: besplatnu open-source PWA kartu svih b
 
 ## Brzi start bez servera
 
-1. Otvori statičku aplikaciju: [Demo](../demo/?demo=1) s ugrađenim demo rutama ili [Otvori aplikaciju](../demo/?app=1) za prazan prostor (lokalno: `python3 -m http.server 8000 -d www`).
+1. Otvori statičku aplikaciju: [Demo](../app/?demo=1) s ugrađenim demo rutama ili [Otvori aplikaciju](../app/?app=1) za prazan prostor (lokalno: `python3 -m http.server 8000 -d www`).
 2. Pregledaj ugrađenih **12 demo aktivnosti** i **2 planirane rute** s visinskim profilima i 3D terenom.
 3. Klikni **+ Učitaj** za uvoz vlastitih `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.json` datoteka ili cijele izvozne `.zip` arhive iz Garmina i Strave — ili upotrijebi ogledni paket s 3 rute (`primjeri.zip`) ako nemaš datoteku pri ruci. Sve ostaje lokalno u tvom pregledniku.
 

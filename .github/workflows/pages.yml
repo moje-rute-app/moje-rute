@@ -32,15 +32,30 @@ jobs:
       - name: Instaliraj MkDocs Material za dokumentaciju
         run: pip install --no-cache-dir mkdocs-material==9.8.2
 
-      - name: Sastavi Landing (/), Demo (/demo/) i Dokumentaciju (/docs/)
+      - name: Sastavi Landing (/), Aplikaciju (/app/) i Dokumentaciju (/docs/)
         env:
           CF_WEB_ANALYTICS_TOKEN: ${{ vars.CF_WEB_ANALYTICS_TOKEN }}
         run: |
           rm -rf _pages
-          mkdir -p _pages/demo
+          mkdir -p _pages/app _pages/demo
           cp -r site/. _pages/
-          cp -r www/. _pages/demo/
-          cp www/tracks_data.example.js _pages/demo/tracks_data.js
+          cp -r www/. _pages/app/
+          cp www/tracks_data.example.js _pages/app/tracks_data.js
+          cat > _pages/demo/index.html <<'HTML'
+          <!DOCTYPE html>
+          <html lang="hr">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="robots" content="noindex" />
+            <meta http-equiv="refresh" content="0; url=../app/" />
+            <title>Moje Rute</title>
+            <script>location.replace("../app/" + location.search + location.hash);</script>
+          </head>
+          <body>
+            <p>Preusmjeravanje na <a href="../app/">Moje Rute</a>…</p>
+          </body>
+          </html>
+          HTML
           mkdocs build --strict -d _pages/docs
           mkdocs build --strict -f mkdocs.en.yml -d _pages/docs/en
           python3 tools/gen_sitemap.py _pages
@@ -71,7 +86,7 @@ jobs:
           python3 - <<'PY'
           import json, os, pathlib, re
           cid = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
-          out = pathlib.Path("_pages/demo/cloud-config.js")
+          out = pathlib.Path("_pages/app/cloud-config.js")
           if not cid:
               print("GOOGLE_CLIENT_ID nije postavljen; aplikacija radi bez ugrađene Google prijave.")
               raise SystemExit(0)
@@ -81,13 +96,13 @@ jobs:
           print(f"Upisan {out}")
           PY
 
-      - name: Provjeri da /demo/ ne sadrži Cloudflare beacon
+      - name: Provjeri da /app/ ne sadrži Cloudflare beacon
         run: |
-          if grep -ri "cloudflareinsights" _pages/demo/; then
-            echo "GREŠKA: _pages/demo/ ne smije sadržavati cloudflareinsights!" >&2
+          if grep -ri "cloudflareinsights" _pages/app/; then
+            echo "GREŠKA: _pages/app/ ne smije sadržavati cloudflareinsights!" >&2
             exit 1
           fi
-          echo "OK: _pages/demo/ bez cloudflareinsights."
+          echo "OK: _pages/app/ bez cloudflareinsights."
 
       - name: Provjeri adresu za podršku (Revolut) prema repo varijabli
         env:

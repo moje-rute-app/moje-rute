@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generira _pages/sitemap.xml (landing + docs HR/EN s hreflang parovima).
 
-Pokreće se u Pages workflowu NAKON oba mkdocs builda. /demo/ se namjerno
+Pokreće se u Pages workflowu NAKON oba mkdocs builda. /app/ se namjerno
 izostavlja (aplikacija ima noindex).
 """
 import html

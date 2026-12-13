@@ -885,7 +885,8 @@ test("pages.yml: cloud-config.js se generira iz repo varijable, bez secreta i be
   assert.ok(!/secrets\.GOOGLE_CLIENT_SECRET|client_secret/i.test(wf), "client secret ne postoji");
   assert.ok(wf.includes("cloud-config.js"));
   assert.ok(/GOOGLE_CLIENT_ID[^\n]*\n[\s\S]*apps\\\.googleusercontent\\\.com/.test(wf), "format Client ID-a se validira u buildu");
-  assert.ok(wf.includes("_pages/demo/cloud-config.js"), "cloud-config.js ide samo uz aplikaciju");
+  assert.ok(wf.includes("_pages/app/cloud-config.js"), "cloud-config.js ide samo uz aplikaciju");
+  assert.ok(wf.includes("_pages/demo/index.html"), "Stari /demo/ mora ostati kao redirect na /app/");
 });
 
 test("feat/autor: aplikacija, licenca, landing i docs sadrze diskretan potpis autora", () => {
@@ -1310,8 +1311,8 @@ test("B1/B2: prazno stanje bez NaN/Infinity, manifest start_url ./?app=1 i landi
   const sitePath = path.join(ROOT, "site", "index.html");
   if (fs.existsSync(sitePath)) {
     const siteHtml = fs.readFileSync(sitePath, "utf8");
-    assert.ok(siteHtml.includes('href="./demo/?app=1"'), "Landing mora imati ./demo/?app=1");
-    assert.ok(siteHtml.includes('href="./demo/?demo=1"'), "Landing mora zadržati ./demo/?demo=1");
+    assert.ok(siteHtml.includes('href="./app/?app=1"'), "Landing mora imati ./app/?app=1");
+    assert.ok(siteHtml.includes('href="./app/?demo=1"'), "Landing mora zadržati ./app/?demo=1");
   }
 });
 

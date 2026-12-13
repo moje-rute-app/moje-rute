@@ -31,7 +31,7 @@ The project is deliberately built without heavy frontend build tools (*no-bundle
 
 ## Security Measures in the Code
 
-* **CSP and SRI:** a strict *Content-Security-Policy* meta tag without `'unsafe-inline'` in `script-src` (JS is split out into `www/app.js`), `unpkg.com` narrowed to exact paths (`leaflet@1.9.4/`, `maplibre-gl@4.7.1/`, `three@0.147.0/`), no `cloudflareinsights.com` inside the app itself (`/demo/` and *self-hosted* — the Cloudflare Web Analytics beacon is deliberately loaded only on the landing page `/` and in `/docs/`, with the recommendation to move `/demo/` to a separate subdomain in the future), and `sha384` Subresource Integrity (SRI) for all external CDN resources.
+* **CSP and SRI:** a strict *Content-Security-Policy* meta tag without `'unsafe-inline'` in `script-src` (JS is split out into `www/app.js`), `unpkg.com` narrowed to exact paths (`leaflet@1.9.4/`, `maplibre-gl@4.7.1/`, `three@0.147.0/`), no `cloudflareinsights.com` inside the app itself (`/app/` and *self-hosted* — the Cloudflare Web Analytics beacon is deliberately loaded only on the landing page `/` and in `/docs/`, with the recommendation to move `/app/` to a separate subdomain in the future), and `sha384` Subresource Integrity (SRI) for all external CDN resources.
 * **Asynchronous sync and sending routes to Garmin (`Course` payload):** `POST /api/sync-garmin` returns `202 Accepted` with a `job_id`, while `GET /api/sync-status` returns live progress (`running` / `done` / `error`). When sending a planned route (`push_to_garmin_connect`), all `None` fields are removed from the `import_course()` response and the required Garmin Connect fields are filled in:
 
 ```json

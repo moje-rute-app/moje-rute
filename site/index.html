@@ -22,7 +22,7 @@
   <link rel="alternate" hreflang="hr" href="https://moje-rute-app.github.io/moje-rute/?lang=hr" />
   <link rel="alternate" hreflang="en" href="https://moje-rute-app.github.io/moje-rute/?lang=en" />
   <link rel="alternate" hreflang="x-default" href="https://moje-rute-app.github.io/moje-rute/" />
-  <link rel="icon" type="image/svg+xml" href="./demo/icon.svg" />
+  <link rel="icon" type="image/svg+xml" href="./app/icon.svg" />
   <script type="application/ld+json">
 {
     "@context": "https://schema.org",
@@ -292,8 +292,8 @@
         <a class="nav-link" href="https://github.com/moje-rute-app/moje-rute" target="_blank" rel="noopener">GitHub</a>
         <a id="navSupportLink" class="btn btn-support" href="https://revolut.me/igorzzvc" target="_blank" rel="noopener noreferrer" title="Podrži autora preko Revoluta (primatelj: Igor M)"><span aria-hidden="true">🍺</span> <span class="support-label">Podrži autora</span></a>
         <button id="siteLangBtn" class="btn btn-sec" style="padding:7px 11px;font-size:12.5px;min-width:44px;" type="button" title="Jezik / Language">HR</button>
-        <a id="navDemoBtn" class="btn btn-sec" style="padding:7px 14px;font-size:13px;" href="./demo/?demo=1">Demo</a>
-        <a id="navAppBtn" class="btn btn-primary" style="padding:7px 14px;font-size:13px;" href="./demo/?app=1">
+        <a id="navDemoBtn" class="btn btn-sec" style="padding:7px 14px;font-size:13px;" href="./app/?demo=1">Demo</a>
+        <a id="navAppBtn" class="btn btn-primary" style="padding:7px 14px;font-size:13px;" href="./app/?app=1">
           <svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Otvori aplikaciju
         </a>
       </nav>
@@ -309,11 +309,11 @@
         Toplinska karta (heatmapa), 3D prikaz terena i Flyover, analiza uspona, osvojeni kvadrati i praćenje forme — sve što drugi naplaćuju, ovdje je besplatno i čuva vašu privatnost.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="./demo/?app=1" style="flex-direction:column;align-items:flex-start;gap:2px;line-height:1.2;">
+        <a class="btn btn-primary" href="./app/?app=1" style="flex-direction:column;align-items:flex-start;gap:2px;line-height:1.2;">
           <span style="display:inline-flex;align-items:center;gap:7px;"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Otvori aplikaciju</span>
           <small style="font-size:11px;font-weight:500;opacity:0.88;">prijava s Googleom ili lokalno u pregledniku</small>
         </a>
-        <a class="btn btn-sec" href="./demo/?demo=1">
+        <a class="btn btn-sec" href="./app/?demo=1">
           <svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> Isprobaj demo (bez prijave)
         </a>
         <a class="btn btn-sec" href="./docs/">
@@ -464,8 +464,8 @@
       <div class="foot-in">
         <span>Moje Rute v0.9.1 · Open-source projekt pod MIT licencom · Autor: Igor Mihevc (<a href="https://www.linkedin.com/in/igor-m-233625a/" target="_blank" rel="noopener noreferrer">LinkedIn</a> · <a href="https://github.com/igormihevc" target="_blank" rel="noopener noreferrer">GitHub</a>)</span>
         <div class="foot-links">
-          <a href="./demo/?app=1">Otvori aplikaciju</a>
-          <a href="./demo/?demo=1">Demo</a>
+          <a href="./app/?app=1">Otvori aplikaciju</a>
+          <a href="./app/?demo=1">Demo</a>
           <a href="./docs/">Dokumentacija</a>
           <a href="./docs/self-hosted/">Self-Hosted</a>
           <a href="./docs/privatni-podaci-i-google-drive/">Privatnost i Google Drive</a>
@@ -595,9 +595,9 @@
         if (navApp) {
           storeOrig(navApp);
           navApp.innerHTML = isEn ? `<svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> ${EN.nav[5]}` : navApp.dataset.hr;
-          navApp.href = isEn ? "./demo/?app=1&lang=en" : "./demo/?app=1";
+          navApp.href = isEn ? "./app/?app=1&lang=en" : "./app/?app=1";
         }
-        if (navDemo) navDemo.href = isEn ? "./demo/?demo=1&lang=en" : "./demo/?demo=1";
+        if (navDemo) navDemo.href = isEn ? "./app/?demo=1&lang=en" : "./app/?demo=1";
 
         [
           [".hero .pill", EN.pill],
@@ -628,12 +628,12 @@
 
         const ctaRows = document.querySelectorAll(".hero .cta-row a");
         if (ctaRows[0]) {
-          ctaRows[0].href = isEn ? "./demo/?app=1&lang=en" : "./demo/?app=1";
+          ctaRows[0].href = isEn ? "./app/?app=1&lang=en" : "./app/?app=1";
           setHtml(ctaRows[0].querySelector("span"), `<svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> ${EN.ctaApp}`, isEn);
           setHtml(ctaRows[0].querySelector("small"), EN.ctaAppSub, isEn);
         }
         if (ctaRows[1]) {
-          ctaRows[1].href = isEn ? "./demo/?demo=1&lang=en" : "./demo/?demo=1";
+          ctaRows[1].href = isEn ? "./app/?demo=1&lang=en" : "./app/?demo=1";
           setHtml(ctaRows[1], `<svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> ${EN.ctaDemo}`, isEn);
         }
         if (ctaRows[2]) {
@@ -676,8 +676,8 @@
         footLinks.forEach((a, i) => {
           if (EN.footLinks[i]) setHtml(a, EN.footLinks[i], isEn);
         });
-        if (footLinks[0]) footLinks[0].href = isEn ? "./demo/?app=1&lang=en" : "./demo/?app=1";
-        if (footLinks[1]) footLinks[1].href = isEn ? "./demo/?demo=1&lang=en" : "./demo/?demo=1";
+        if (footLinks[0]) footLinks[0].href = isEn ? "./app/?app=1&lang=en" : "./app/?app=1";
+        if (footLinks[1]) footLinks[1].href = isEn ? "./app/?demo=1&lang=en" : "./app/?demo=1";
         if (footLinks[2]) footLinks[2].href = isEn ? "./docs/en/" : "./docs/";
         if (footLinks[3]) footLinks[3].href = isEn ? "./docs/en/self-hosted/" : "./docs/self-hosted/";
         if (footLinks[4]) footLinks[4].href = isEn ? "./docs/en/privatni-podaci-i-google-drive/" : "./docs/privatni-podaci-i-google-drive/";
