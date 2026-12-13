@@ -2128,3 +2128,61 @@ test("fix(import+i18n): FIT monitoring/no-GPS, tap-sync naziv i Annual goal bez 
   assert.equal(stats.noGps, 1);
   assert.equal(res[0].n, `Garmin aktivnost ${res[0].d}`);
 });
+// ---------------------------------------------------------------------------
+// Dokumentacija HR/EN 1:1 (pravilo: svaka HR stranica ima EN par iste strukture)
+// ---------------------------------------------------------------------------
+function docsSkeleton(md) {
+  // Uklanja code blokove pa broji strukturu: naslovi po razinama, stavke liste, retke tablica, admonitione, blokove koda.
+  const codeBlocks = (md.match(/^\s*```/gm) || []).length / 2;
+  const body = md.replace(/^\s*```[\s\S]*?^\s*```/gm, "");
+  const lines = body.split("\n");
+  return {
+    headings: lines.filter((l) => /^#{1,6}\s/.test(l)).map((l) => l.match(/^#+/)[0].length),
+    bullets: lines.filter((l) => /^\s*[*-]\s+\S/.test(l)).length,
+    ordered: lines.filter((l) => /^\s*\d+\.\s+\S/.test(l)).length,
+    tableRows: lines.filter((l) => /^\s*\|/.test(l)).length,
+    admonitions: lines.filter((l) => /^!!!\s/.test(l)).length,
+    codeBlocks,
+  };
+}
+
+test("docs: svaka HR stranica ima EN par s istom strukturom (naslovi, liste, tablice, kod)", () => {
+  const hrDir = path.join(ROOT, "docs");
+  const enDir = path.join(ROOT, "docs", "en");
+  const hrPages = fs.readdirSync(hrDir).filter((f) => f.endsWith(".md")).sort();
+  const enPages = fs.readdirSync(enDir).filter((f) => f.endsWith(".md")).sort();
+  assert.deepEqual(enPages, hrPages, "docs/ i docs/en/ moraju imati iste .md datoteke");
+  for (const f of hrPages) {
+    const hr = docsSkeleton(fs.readFileSync(path.join(hrDir, f), "utf8"));
+    const en = docsSkeleton(fs.readFileSync(path.join(enDir, f), "utf8"));
+    assert.deepEqual(en, hr, `docs/en/${f} nije 1:1 s docs/${f}`);
+  }
+});
+
+test("docs: mkdocs nav HR i EN imaju iste stranice istim redoslijedom i isti CSS", () => {
+  const navFiles = (yml) => {
+    const nav = yml.slice(yml.indexOf("\nnav:"));
+    return [...nav.matchAll(/^\s+-\s+[^:]+:\s+(\S+\.md)\s*$/gm)].map((m) => m[1]);
+  };
+  const hrYml = fs.readFileSync(path.join(ROOT, "mkdocs.yml"), "utf8");
+  const enYml = fs.readFileSync(path.join(ROOT, "mkdocs.en.yml"), "utf8");
+  const hrNav = navFiles(hrYml);
+  assert.ok(hrNav.length >= 7, "mkdocs.yml nav mora navesti sve stranice");
+  assert.deepEqual(navFiles(enYml), hrNav, "mkdocs.en.yml nav mora odgovarati mkdocs.yml");
+  assert.ok(/extra_css:\s*\n\s*-\s*stylesheets\/extra\.css/.test(enYml), "mkdocs.en.yml mora uključiti stylesheets/extra.css");
+  assert.equal(
+    fs.readFileSync(path.join(ROOT, "docs", "en", "stylesheets", "extra.css"), "utf8"),
+    fs.readFileSync(path.join(ROOT, "docs", "stylesheets", "extra.css"), "utf8"),
+    "docs/en/stylesheets/extra.css mora biti ista kao docs/stylesheets/extra.css",
+  );
+});
+
+test("Help modal: HR i EN imaju iste stavke istim redoslijedom", () => {
+  const { script } = extractInlineAppScript();
+  const fn = script.slice(script.indexOf("function renderHelpModal()"));
+  const block = fn.slice(fn.indexOf("const items = APP_LANG"), fn.indexOf("body.innerHTML"));
+  const [enPart, hrPart] = block.split("] : [");
+  const nums = (s) => [...s.matchAll(/\[\s*"(\d+)\.\s/g)].map((m) => m[1]);
+  assert.ok(nums(enPart).length >= 5, "Help modal mora imati barem 5 EN stavki");
+  assert.deepEqual(nums(hrPart), nums(enPart), "Help modal HR i EN moraju imati iste stavke");
+});

@@ -9,12 +9,21 @@ Kada aplikaciju koristiš u **Demo / GitHub Pages načinu**:
 * Sve datoteke učitane putem **+ Učitaj** spremaju se lokalno u preglednik u `IndexedDB` (`moje_rute_local_db`).
 * Tvoje rute nikada se ne šalju na tuđi poslužitelj — sve parsiranje (`.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip`, `.json`) odvija se lokalno u JavaScriptu.
 * Kroz izbornik možeš u bilo kojem trenutku napraviti JSON backup (**Izvoz JSON**) ili obrisati lokalne podatke (**Očisti lokalno** — briše samo lokalni preglednik, ne dira Google Drive backup).
+* **Automatsko prepoznavanje sporta:** GPX oznaka `<type>` (`road_biking`, `gravel`, `mountain_biking`, `hiking` itd.) čita se za svaku datoteku, i unutar `.zip` arhiva. GPX datoteke bez vremenskih oznaka zadano se uvoze kao *Planinarenje* uz mogućnost upisa datuma.
 
 ### Uvoz arhive iz Garmina, Strave i Komoota (bez dijeljenja lozinki)
 
 * **Garmin Connect:** *Account → Data Management → Export Your Data* (`.zip`) ili pojedinačni `.fit`/`.gpx`.
 * **Strava:** *Settings → My Account → Download Archive* (`.zip`), bez API ograničenja.
 * **Komoot:** Otvori turu → *Export GPS File* (`.gpx`) i povuci datoteku u prozor za uvoz.
+
+### Privacy zone i mjesta za vožnju na posao
+
+* U kartici **Baza ruta** klikni **Privacy zone & Posao** i definiraj kružne zone oko kuće ili posla (zadani radijus `300 m`, dopušteno `50`–`5000 m`; **Uzmi centar karte** upisuje koordinate središta karte).
+* **Automatsko rezanje:** novim uvozima prije spremanja se režu točke na početku i kraju traga koje su unutar zone. Ruta koja je cijela unutar zone zadržava udaljenost i uspon, ali bez traga na karti (`p: ""`).
+* **Naknadno rezanje:** **Primijeni privacy zone** reže već spremljene rute u `IndexedDB`-u i, ako si prijavljen, šalje odrezane verzije na Google Drive.
+* **Mjesta za posao:** lokacija označena kao *Mjesto za posao (+ privacy zona)* automatski je i privacy zona **i** označava vožnje koje tamo počinju ili završavaju kao vožnje na posao.
+* Zone i mjesta spremaju se samo u ovom pregledniku (`localStorage`: `moje_rute_privacy_zones`, `moje_rute_commute_places`) i ne sinkroniziraju se preko Google Drivea; na drugom uređaju ih treba ponovno postaviti.
 
 ## 2. Rute na svim uređajima: prijava s Googleom
 

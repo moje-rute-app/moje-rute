@@ -41,7 +41,7 @@ docker compose up --build -d
 
 # 6. (Opcionalno) Jednokratna prijava na Garmin Connect i PRVI PUNI SYNC
 #    Prvi puni sync traje nekoliko minuta po stotinu aktivnosti (skidanje GPX-ova, OSRM i DEM);
-#    kasniji "Sync" i "Sync zadnje" iz UI-ja su brzi i rade asinkrono (POST /api/sync-garmin -> 202 + GET /api/sync-status).
+#    kasniji "Sync Connect" i "Sync" (zadnja aktivnost) iz UI-ja su brzi i rade asinkrono (POST /api/sync-garmin -> 202 + GET /api/sync-status).
 docker compose run --rm -it api python /app/sync_garmin_map.py --login --base-dir /data
 docker compose run --rm -T api python /app/sync_garmin_map.py --base-dir /data --incremental
 ```
@@ -85,7 +85,7 @@ sudo chown garmin-map:garmin-map /var/lib/garmin-map
 sudo chmod 750 /var/lib/garmin-map
 
 # 3. (Opcionalno) Prilagodi routes_config.json, jednokratno poveži Garmin Connect i pokreni PRVI PUNI SYNC
-#    Prvi puni sync traje nekoliko minuta po stotinu aktivnosti; kasniji UI "Sync" i "Sync zadnje" su brzi.
+#    Prvi puni sync traje nekoliko minuta po stotinu aktivnosti; kasniji UI "Sync Connect" i "Sync" (zadnja aktivnost) su brzi.
 sudo cp config/routes.example.json /var/lib/garmin-map/routes_config.json
 sudo chown garmin-map:garmin-map /var/lib/garmin-map/routes_config.json
 sudo chmod 640 /var/lib/garmin-map/routes_config.json

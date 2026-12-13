@@ -9,12 +9,21 @@ When using the app in **Demo / GitHub Pages mode**:
 * All files imported via **+ Upload** are stored locally in your browser in `IndexedDB` (`moje_rute_local_db`).
 * Your routes are never sent to a third-party server — all parsing (`.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip`, `.json`) runs locally in JavaScript.
 * Through the menu, you can create a JSON backup (**Export JSON**) or delete local data (**Clear local** — clears only the local browser, leaving your Google Drive backup untouched) at any time.
+* **Automatic sport detection:** the GPX `<type>` tag (`road_biking`, `gravel`, `mountain_biking`, `hiking`, etc.) is read for every file, also inside `.zip` archives. GPX files without timestamps are imported as *Hiking* by default, with the option to enter a date.
 
 ### Importing Archives from Garmin, Strava, and Komoot (No Password Sharing)
 
 * **Garmin Connect:** *Account → Data Management → Export Your Data* (`.zip`) or individual `.fit`/`.gpx` files.
 * **Strava:** *Settings → My Account → Download Archive* (`.zip`), without API limits.
 * **Komoot:** Open a tour → *Export GPS File* (`.gpx`) and drop the file into the upload dialog.
+
+### Privacy Zones & Work Places
+
+* In the **Route database** card click **Privacy zones & Work** and define circular zones around your home or workplace (default radius `300 m`, allowed `50`–`5000 m`; **Use map center** fills in the coordinates of the map center).
+* **Automatic trimming:** for new imports, points at the start and end of the track that fall inside a zone are removed before saving. A route that lies entirely inside a zone keeps its distance and elevation but has no track on the map (`p: ""`).
+* **Retroactive trimming:** **Apply privacy zones** trims routes already saved in `IndexedDB` and, if you are signed in, sends the trimmed versions to Google Drive.
+* **Work places:** a location marked as *Work place (+ privacy zone)* automatically acts as a privacy zone **and** tags rides starting or ending there as commutes.
+* Zones and places are stored only in this browser (`localStorage`: `moje_rute_privacy_zones`, `moje_rute_commute_places`) and are not synced via Google Drive; on another device you need to set them up again.
 
 ## 2. Routes Across All Devices: Sign in with Google
 

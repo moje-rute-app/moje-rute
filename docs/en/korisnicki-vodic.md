@@ -2,56 +2,57 @@
 
 ## Getting Started
 
-* **Open App (`?app=1`):** launches the app without built-in demo routes — you can sign in with Google (your routes are stored in a hidden folder on your Google Drive) or continue locally in your browser (`IndexedDB`). Your choice is remembered in the browser (`moje_rute_mode`).
-* **Demo (`?demo=1`):** displays built-in sample routes for exploring without signing in.
+* **Open app (`?app=1`):** starts the app without the built-in demo routes — you can sign in with your Google account (your routes are kept in a hidden folder on your Google Drive) or continue locally in the browser (`IndexedDB`). The chosen mode is remembered in the browser (`moje_rute_mode`).
+* **Demo (`?demo=1`):** shows the built-in sample routes for browsing without signing in.
+* **Units & language:** the `km / mi` and `HR / EN` toggles in the top bar work at any time. All stored data remains metric; conversion is applied on display only (`mi`, `ft`, `mph`, `min/mi`, `°F`).
 
-The app interface is divided into four main views: **Overview**, **Route Map**, **Planned**, and **Analytics** (with dark and light themes plus mobile navigation).
+The app is split into four main views: **Overview**, **Route Map**, **Planned** and **Stats** (with dark and light themes and mobile navigation).
 
 ## 1. Overview & Search
 
-* **Activity Summary & My Stats:** quick weekly/monthly overview, total route count, distance, elevation gain, hours, and recent routes (including the **No commute** filter).
-* **Cycling Categories & Commutes:** cycling routes are classified by activity type (`Road`, `Gravel`, `MTB`, `Cycling`), independent of distance. The **Commute** flag (`cm`) is a separate marker: it can be set manually in route editing or automatically by defining places (e.g. *Home* and *Work*, default radius 300 m) in `commute_places` / `localStorage` (`moje_rute_commute_places`). Manual flags always take precedence.
-* **Privacy of Commute Places:** every place defined in `commute_places` (and `moje_rute_commute_places`) is automatically added to effective *privacy zones* (merged with `privacy_zones`, keeping the larger radius), so the start and end of a route inside the radius are trimmed before storing the public track while `cm` is still evaluated on the full track. Because of shared origins on the public demo, setting places is recommended on a *self-hosted* instance (on the demo, `moje_rute_commute_places` is also cleared by *Clear local*).
-* **Goals & Gear:** annual distance goal (`km` / `mi`), cycling Eddington number (`E`), and gear wear.
-* **Pinned Map:** in Overview, you can scroll the lower cards while the map stays pinned at the top.
-* **Metric / Imperial & Language:** use the `km / mi` and `HR / EN` toggles in the top bar at any time. All stored data remains metric; conversion applies on display.
+* **Activity summary & My stats:** a quick weekly/monthly overview, total routes, distance, elevation gain, hours and latest routes (including the **No commutes** filter).
+* **Cycling categories & commuting:** cycling routes are classified by activity type (`Road`, `Gravel`, `MTB`, `Cycling`), regardless of distance. The **Commute** tag (`cm`) is a separate flag: it can be set manually when editing a route or automatically by defining places (e.g. *Home* and *Work*, default radius 300 m) in `commute_places` / `localStorage` (`moje_rute_commute_places`). A manual tag always wins.
+* **Commute place privacy:** every place defined in `commute_places` (and `moje_rute_commute_places`) is automatically added to the effective *privacy zones* (union with `privacy_zones`, using the larger radius), so the start and end of a route inside the radius are trimmed before the public track is written, while `cm` is still computed on the full track. Because the public demo shares an origin, it is advisable to set these places on a *self-hosted* instance (on the demo, `moje_rute_commute_places` is also cleared by *Clear local*). Setting them up in the browser is described in [Privacy & Google Drive](privatni-podaci-i-google-drive.md#privacy-zones-work-places).
+* **Goals & Gear:** yearly distance goal, cycling Eddington number (`E`) and gear wear.
+* **Map on top:** in Overview you can scroll the cards below while the map stays at the top.
 
 ## 2. Route Map & Layers
 
-* **Map Basemaps:** Google Map / Satellite / Terrain, **CyclOSM** (cycling paths), Esri Dark / Topographic / Satellite, and OpenTopoMap.
-* **Personal Heatmap:** additive 256-level route density display that respects active sport, date, and search filters.
-* **Public Layers:** *MTB trails*, *Hiking*, and *Cycle* (`Waymarked Trails`) plus **Public GPS traces (OpenStreetMap)**.
-* **Squares (Explorer Tiles Z14):** total visited squares, largest connected cluster, and **Max Square (`N×N`)**.
-* **Filters:** search by name, gear, date/year range, and 10 km radius around a searched place with remembered location and map zoom.
+* **All routes on one map:** your entire cycling, walking and hiking history is drawn at once with a fast 2D Canvas renderer.
+* **Base maps:** Google Map / Satellite / Terrain, **CyclOSM** (bike trails), Esri Dark / Topographic / Satellite and OpenTopoMap.
+* **Personal Heatmap (Heatmap button in the top bar):** additive 256-step density of your passes, computed locally from your own routes, respecting the active sport, date and search filters.
+* **Public layers (left sidebar):** *MTB trails*, *Hiking* and *Cycling* (official marked routes from `Waymarked Trails`) and **Public GPS** (anonymous public GPS traces from OpenStreetMap, useful for discovering unmarked trails).
+* **Squares (Explorer Tiles Z14):** the **Squares** button in the top bar shows total visited squares, the largest connected cluster and your **Max Square (`N×N`)**.
+* **Filters:** category (`Road`, `Gravel`, `MTB`, `Cycling`, `Hiking`, `Walking`, `Planned`), search by name, gear, date/year range and a 10 km radius around a searched place, with the map location and zoom remembered.
 
-## 3. Route Details, ClimbPro & Surface Analysis
-Clicking any route opens the detail card (supporting *swipe down* on mobile):
+## 3. Route Card, ClimbPro & Surface Analysis
+Clicking any route opens a detailed card (on mobile with *swipe down* support):
 
-* **ClimbPro Climb Grading:** automatic climb detection (`HC`, `Cat. 1`–`Cat. 4`), showing length, elevation gain, and average gradient on a clickable profile.
-* **Surface (OSM):** surface breakdown along the route (*Paved / Concrete*, *Gravel*, *Dirt / Forest road*, *Singletrack*) via the public Overpass API with automatic failover.
-* **Route Heart-Rate Zones:** time distribution across `Z1–Z5` heart-rate zones.
-* **Repeat Comparison:** if you rode or hiked the same route multiple times, the card compares average speed and duration across all repeats.
+* **ClimbPro climb categorization:** automatic climb detection (`HC`, `Cat. 1`–`Cat. 4`), showing length, elevation difference and average gradient on a clickable profile (a click zooms the map onto the climb).
+* **Surface (OSM):** share of surface types along the route (*Paved / Asphalt*, *Gravel*, *Forest / Dirt road*, *Trail / Singletrack*) using the public Overpass API with automatic failover.
+* **Route heart-rate zones:** time distribution across `Z1–Z5` heart-rate zones.
+* **Pass comparison:** if you have ridden the same route several times, the card compares average speed and duration across all repeats.
 
 ## 4. 3D Terrain Cube & 3D Flyover
-Available for all cycling, hiking, and planned routes:
+Available for all cycling, hiking and planned routes:
 
-* **3D Cube (CubeTrek style):** Three.js 3D terrain relief block with clean satellite/topographic texture without accommodation icons, adjustable relief (`1.5×`–`3.0×`), steepness shading (`>30°` to `50°+`), and rotation/zoom.
-* **3D Flyover:** animated MapLibre GL JS camera over terrain with a dynamic activity icon (bike or hiker), live speed and gradient HUD, clickable elevation profile, and markers for the highest point (`▲ Peak`) and top speed (`Max`).
+* **3D Cube (CubeTrek style):** Three.js 3D relief terrain block with a clean satellite/topographic texture without lodging icons, adjustable relief (`1.5×`–`3.0×`), steepness analysis (`>30°` to `50°+`) and rotate/zoom.
+* **3D Flyover:** animated MapLibre GL JS camera above the terrain with a dynamic activity icon (bike or hiker), speed and gradient HUD, clickable elevation profile, and markers for the highest point (`▲ Summit`) and top speed (`Max`).
 
-## 5. Live Field Navigation (`Follow Route`)
+## 5. On-Trail Navigation (`Follow route`)
 
-* Live GPS tracking with *heading* orientation, turn-by-turn arrows, off-route alert (`>50 m`), and a **⇄ Reverse** button.
-* **Offline Map:** pre-caches map tiles along the route into the browser `Cache API`.
+* Live GPS position tracking along a planned or completed route, with *heading* orientation, turn arrows (*Turn-by-Turn*), an off-route warning (`>50 m`) and the **⇄ Reverse** button.
+* **Offline map:** pre-caches map tiles along the route in the `Cache API`.
 
-## 6. Analytics (7 Tabs)
+## 6. Stats (7 Tabs)
 
-1. **Summary:** weekly, monthly, yearly, and all-time overview with the **Dynamics** table and pagination.
-2. **Years & Months:** stacked bar charts with **interactive filtering by clicking KPI cards** (*Cycling* / *Hiking*).
-3. **Calendar:** year-round activity matrix with sport filter.
-4. **Records & YTD:** personal records, longest daily streak, Eddington number, and YTD year-over-year comparison.
-5. **Analysis & Trends:** day-of-week breakdown, seasonality, ride distance distribution, weather extremes, and Top 10 hardest routes.
-6. **Training & HR:** Banister **TRIMP**, **Fitness (CTL)**, **Fatigue (ATL)**, **Form (TSB)**, and **Z1–Z5** distribution with configurable `HRmax`/`HRrest`.
-7. **Gear:** gear mileage and service intervals.
+1. **Summary:** weekly, monthly, yearly and all-time overview with the **Breakdown** table and pagination.
+2. **Years & Months:** stacked bar charts with **interactive filtering by clicking the KPI cards** (*Cycling* / *Foot*).
+3. **Calendar:** activity matrix through the year with a sport filter.
+4. **Records & YTD:** personal records, longest daily streak, Eddington number and year-to-date comparison.
+5. **Analysis & Trends:** activity by weekday, seasonality, route lengths, weather extremes and the Top 10 hardest routes.
+6. **Training & HR:** Banister **TRIMP**, **Fitness (CTL)**, **Fatigue (ATL)**, **Form (TSB)** and **Z1–Z5** distribution with adjustable `HRmax`/`HRrest` values.
+7. **Gear:** distance and service intervals for your gear.
 
 ## 7. Exporting & Importing Routes (Strava, Garmin, Files)
 

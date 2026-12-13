@@ -41,7 +41,7 @@ docker compose up --build -d
 
 # 6. (Optional) One-time Garmin Connect login and FIRST FULL SYNC
 #    The first full sync takes a few minutes per hundred activities (GPX downloads, OSRM, and DEM);
-#    later "Sync" and "Sync latest" from the UI are fast and run asynchronously (POST /api/sync-garmin -> 202 + GET /api/sync-status).
+#    later "Sync Connect" and "Sync" (latest activity) from the UI are fast and run asynchronously (POST /api/sync-garmin -> 202 + GET /api/sync-status).
 docker compose run --rm -it api python /app/sync_garmin_map.py --login --base-dir /data
 docker compose run --rm -T api python /app/sync_garmin_map.py --base-dir /data --incremental
 ```
@@ -85,7 +85,7 @@ sudo chown garmin-map:garmin-map /var/lib/garmin-map
 sudo chmod 750 /var/lib/garmin-map
 
 # 3. (Optional) Customize routes_config.json, connect Garmin Connect once, and run FIRST FULL SYNC
-#    The first full sync takes a few minutes per hundred activities; later UI "Sync" and "Sync latest" are fast.
+#    The first full sync takes a few minutes per hundred activities; later UI "Sync Connect" and "Sync" (latest activity) are fast.
 sudo cp config/routes.example.json /var/lib/garmin-map/routes_config.json
 sudo chown garmin-map:garmin-map /var/lib/garmin-map/routes_config.json
 sudo chmod 640 /var/lib/garmin-map/routes_config.json

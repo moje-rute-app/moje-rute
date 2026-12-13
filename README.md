@@ -1,5 +1,7 @@
 # Moje Rute — GPS Karta, Analitika i 3D Navigacija za Bicikliste i Planinare
 
+> **English:** full documentation in English is at [moje-rute-app.github.io/moje-rute/docs/en](https://moje-rute-app.github.io/moje-rute/docs/en/) and the app switches languages with the `HR / EN` toggle.
+
 **Moje Rute** je brza **Progressive Web App (PWA)** aplikacija za prikaz svih biciklističkih i planinarskih ruta na jednoj karti, detaljnu analizu vožnji, pješačenja i uspona, 3D vizualizaciju terena i real-time terensku navigaciju.
 
 **Odaberi svoj put:**
@@ -7,7 +9,7 @@
 * **Želim vlastiti poslužitelj i automatski Garmin sync:** [Self-Hosted](#pokretanje-na-vlastitom-poslužitelju-self-hosted), prijava Basic Auth + API token.
 
 Može raditi na tri načina:
-1. **Bez servera i instalacije (*Zero-Backend* / GitHub Pages Demo):** otvori statičku web aplikaciju, pregledaj ugrađenih **10** demo aktivnosti i **2** planirane rute ili učitaj vlastite `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip` (Garmin/Strava) i `.json` datoteke izravno u svoj preglednik (**IndexedDB** — podaci nikad ne napuštaju tvoj uređaj).
+1. **Bez servera i instalacije (*Zero-Backend* / GitHub Pages Demo):** otvori statičku web aplikaciju, pregledaj ugrađenih **12** demo aktivnosti i **2** planirane rute ili učitaj vlastite `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip` (Garmin/Strava) i `.json` datoteke izravno u svoj preglednik (**IndexedDB** — podaci nikad ne napuštaju tvoj uređaj).
 2. **Prijava s Googleom (`Google Drive appDataFolder`):** jedan klik, rute u skrivenoj mapi tvog Google Drivea na svim uređajima. Službena instalacija ima ugrađen Client ID (vidi [docs/odrzavanje-google-oauth.md](docs/odrzavanje-google-oauth.md)); forkovi mogu upisati vlastiti.
 3. **Samohostano (`Docker Compose` / `systemd` + Garmin Connect Sync):** automatsko preuzimanje arhive aktivnosti s Garmin Connecta, dvosmjerno spremanje planiranih ruta i puna GPX telemetrija (brzina i HR zone po točkama).
 
@@ -55,7 +57,7 @@ python3 -m http.server 8000 -d www
 # Otvori http://127.0.0.1:8000
 ```
 
-Aplikacija automatski učitava sintetičke demo rute iz `www/tracks_data.demo.js` (10 odrađenih + 2 planirane rute), a putem gumba **+ Učitaj** svaki korisnik može spremiti vlastite GPX/FIT/TCX/KML/ZIP (Garmin/Strava izvoz) datoteke lokalno u preglednik (**IndexedDB `moje_rute_local_db`**, uz izvoz preko **Izvoz JSON**) te ih opcionalno sinkronizirati kroz **Google Drive `appDataFolder`**. Frontend je u `www/index.html` + `www/app.js` bez bundlera.
+Aplikacija automatski učitava sintetičke demo rute iz `www/tracks_data.demo.js` (12 odrađenih + 2 planirane rute), a putem gumba **+ Učitaj** svaki korisnik može spremiti vlastite GPX/FIT/TCX/KML/ZIP (Garmin/Strava izvoz) datoteke lokalno u preglednik (**IndexedDB `moje_rute_local_db`**, uz izvoz preko **Izvoz JSON**) te ih opcionalno sinkronizirati kroz **Google Drive `appDataFolder`**. Frontend je u `www/index.html` + `www/app.js` bez bundlera.
 
 Za objavu vlastitog portala (Landing stranica + Live Demo na `/demo/` + MkDocs dokumentacija na `/docs/`) na **GitHub Pages**, repozitorij uključuje spreman workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — dovoljno je uključiti *Settings → Pages → Source: GitHub Actions*.
 
@@ -99,7 +101,7 @@ printf 'MOJE_RUTE_API_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env && chmod 600 
 # Opcionalno jednokratno povezivanje Garmin Connecta i prvi puni sync (traje nekoliko minuta po 100 aktivnosti):
 docker compose run --rm -it api python /app/sync_garmin_map.py --login --base-dir /data
 docker compose run --rm -T api python /app/sync_garmin_map.py --base-dir /data --incremental
-# Kasniji "Sync" i "Sync zadnje" u UI-ju su brzi. Ako preflight javi grešku nakon krivog starta, očisti s: docker compose down
+# Kasniji "Sync Connect" i "Sync" (zadnja aktivnost) u UI-ju su brzi. Ako preflight javi grešku nakon krivog starta, očisti s: docker compose down
 ```
 
 Aplikacija se otvara na `http://127.0.0.1:8080/` (ili tvojoj HTTPS domeni iza reverse proxyja) uz obaveznu HTTP Basic autentifikaciju (`deploy/.htpasswd`). Napomena o vidljivosti podataka: **self-hosted instanca je jednokorisnička (*single-tenant*)** — svi prijavljeni korisnici vide zajedničke rute u `tracks_data.js`, dok u Demo / Google Drive načinu svaki korisnik vidi isključivo svoje rute. Za pristup s LAN-a ili domene u `.env` dodaj `MOJE_RUTE_ALLOWED_HOSTS` s tim hostom (npr. `moje-rute.example.com` ili `<LAN-IP>:8080`, npr. `10.0.1.50:8080`), a port po želji promijeni preko `compose.override.yml`.

@@ -6887,7 +6887,7 @@
         if (peakEleBtn) {
           if (maxEleInfo) {
             peakEleBtn.style.display = "inline-flex";
-            peakEleBtn.textContent = `▲ Vrh: ${Math.round(maxEleInfo.ele)} m (${maxEleInfo.km.toFixed(1)} km)`;
+            peakEleBtn.textContent = `▲ ${tr("Vrh", "Summit")}: ${fmtEle(Math.round(maxEleInfo.ele))} (${fmtDist(maxEleInfo.km, 1)})`;
             peakEleBtn.onclick = () => renderProgress(maxEleInfo.frac, followCb.checked, 0.016, true);
           } else {
             peakEleBtn.style.display = "none";
@@ -6897,7 +6897,7 @@
           if (maxSpdInfo) {
             peakSpdBtn.style.display = "inline-flex";
             peakSpdBtn.innerHTML = ic("gauge");
-            peakSpdBtn.appendChild(document.createTextNode(` Maks: ${maxSpdInfo.kmh.toFixed(1)} km/h (${maxSpdInfo.km.toFixed(1)} km)`));
+            peakSpdBtn.appendChild(document.createTextNode(` ${tr("Maks", "Max")}: ${fmtSpd(maxSpdInfo.kmh)} (${fmtDist(maxSpdInfo.km, 1)})`));
             peakSpdBtn.onclick = () => renderProgress(maxSpdInfo.frac, followCb.checked, 0.016, true);
           } else {
             peakSpdBtn.style.display = "none";
@@ -6911,8 +6911,8 @@
           if (maxEleInfo) {
             const el = document.createElement("div");
             el.className = "m3d-pin ele";
-            el.textContent = `▲ ${Math.round(maxEleInfo.ele)} m`;
-            el.title = "Najviša točka — klikni za skok";
+            el.textContent = `▲ ${fmtEle(Math.round(maxEleInfo.ele))}`;
+            el.title = tr("Najviša točka — klikni za skok", "Highest point — click to jump");
             el.onclick = (ev) => { ev.stopPropagation(); renderProgress(maxEleInfo.frac, followCb.checked, 0.016, true); };
             peakEleMarker = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([maxEleInfo.lon, maxEleInfo.lat]).addTo(map3d);
           }
@@ -6922,7 +6922,7 @@
             el.className = "m3d-pin spd";
             el.innerHTML = ic("gauge");
             el.appendChild(document.createTextNode(` ${maxSpdInfo.kmh.toFixed(1)} km/h`));
-            el.title = "Najveća brzina — klikni za skok";
+            el.title = tr("Najveća brzina — klikni za skok", "Top speed — click to jump");
             el.onclick = (ev) => { ev.stopPropagation(); renderProgress(maxSpdInfo.frac, followCb.checked, 0.016, true); };
             peakSpdMarker = new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([maxSpdInfo.lon, maxSpdInfo.lat]).addTo(map3d);
           }
@@ -8243,17 +8243,17 @@
       if (!body) return;
       const docsUrl = APP_LANG === "en" ? "../docs/en/" : "../docs/";
       const items = APP_LANG === "en" ? [
-        ["1. Where is my data stored?", "Without a server, routes are saved locally in your browser (IndexedDB). Signing in with Google syncs them via your personal hidden Google Drive app folder — we never have a server that sees your tracks."],
+        ["1. Where is my data stored?", "Without a server, routes are saved locally in your browser (IndexedDB). Signing in with Google syncs them via your personal hidden Google Drive app folder — we have no server that sees your routes."],
         ["2. Importing routes (GPX / FIT / TCX / KML / ZIP)", "Click Upload (or drag & drop files). Supports individual files, Strava bulk exports (.zip with activities.csv and .fit.gz/.gpx.gz), and Garmin bulk exports (.zip with nested UploadedFiles_*.zip; if over 4 GB / ZIP64, extract and select UploadedFiles_*_Part*.zip directly). Duplicates and unsupported sports (running, swimming) are skipped automatically. Demo routes are never saved. They hide after your first import; in demo view click Show only my routes."],
-        ["3. Privacy Zones & Work (Commute)", "Click 'Privacy zones & Work' in the Route Database card. Use 'Use map center' to mark your home or office and set a radius (e.g. 300 m). New imports are trimmed automatically; click 'Apply privacy zones' to trim existing routes. Work places also auto-tag commute rides."],
-        ["4. Map Layers, Heatmap, Squares & 3D", "Heatmap shows your own route density; Public GPS shows anonymous OpenStreetMap tracks to discover new trails. Squares highlights Explorer Tiles Z14 & Max Square. Click any route for ClimbPro grading, surface breakdown, 3D Cube and 3D Flyover."],
-        ["5. Units & Language", "Use the top-bar toggles (km / mi and HR / EN) at any time. All stored coordinates remain metric; conversion applies on display."]
+        ["3. Privacy zones & Work places", "In the Route database card open 'Privacy zones & Work'. Click 'Use map center' to mark your home or office and set a radius (default 300 m). New imports are trimmed automatically; click 'Apply privacy zones' to trim existing routes. Work places also auto-tag commute rides."],
+        ["4. Map, Heatmap, Public GPS, Squares & 3D", "Heatmap shows the density of your own routes; Public GPS shows anonymous OpenStreetMap tracks to discover new trails. Squares highlights your Explorer Tiles Z14 and Max Square. Click any route for ClimbPro climb grading, surface breakdown, 3D Cube and 3D Flyover."],
+        ["5. Units & Language", "Use the top-bar toggles (km / mi and HR / EN) at any time. All stored values remain metric; conversion applies on display only."]
       ] : [
-        ["1. Gdje su spremljeni moji podaci?", "Bez poslužitelja rute se spremaju lokalno u tvom pregledniku (IndexedDB). Prijava s Googleom sinkronizira ih preko skrivene mape tvog osobnog Google Drivea — aplikacija nema naš poslužitelj koji vidi tuđe rute."],
+        ["1. Gdje su spremljeni moji podaci?", "Bez poslužitelja rute se spremaju lokalno u tvom pregledniku (IndexedDB). Prijava s Googleom sinkronizira ih preko skrivene mape tvog osobnog Google Drivea — nemamo poslužitelj koji vidi tvoje rute."],
         ["2. Kako uvesti rute (GPX / FIT / TCX / KML / ZIP)", "Klikni Učitaj (ili povuci datoteke). Podržane su pojedinačne datoteke, cijeli Strava export (.zip s activities.csv i .fit.gz/.gpx.gz) te Garmin bulk export (.zip s ugniježđenim UploadedFiles_*.zip; ako je arhiva veća od 4 GB / ZIP64, raspakiraj je i odaberi sve UploadedFiles_*_Part*.zip datoteke odjednom). Duplikati i nepodržani sportovi (trčanje, plivanje) automatski se preskaču. Demo rute se ne spremaju. Nakon prvog uvoza sakriju se same, a u demo prikazu klikni Prikaži samo moje rute."],
-        ["3. Kako rade Privacy zone & Posao", "U kartici Baza ruta otvori 'Privacy zone & Posao'. Pomakni kartu na kuću/posao i klikni 'Uzmi centar karte' (zadani radijus 300 m). Novi uvozi režu se automatski, a za stare klikni 'Primijeni privacy zone'. Mjesta za posao automatski označavaju i vožnje na posao."],
-        ["4. Karta, Heatmapa, Javni GPS, Kvadrati & 3D", "Heatmapa prikazuje gustoću tvojih prolazaka; Javni GPS prikazuje javne OpenStreetMap tragove za otkrivanje novih staza. Kvadrati crtaju osvojene Z14 kvadrate i Max Kvadrat. Klikom na rutu dobivaš 3D Kocku, Flyover, analizu uspona i podloge."],
-        ["5. Mjerne jedinice & Jezik", "U gornjoj traci možeš u svakom trenutku prebaciti km / mi (metričke i imperijalne jedinice) te HR / EN jezik."]
+        ["3. Privacy zone & Mjesta za posao", "U kartici Baza ruta otvori 'Privacy zone & Posao'. Klikni 'Uzmi centar karte' da označiš kuću ili posao i postavi radijus (zadano 300 m). Novi uvozi režu se automatski, a za postojeće rute klikni 'Primijeni privacy zone'. Mjesta za posao automatski označavaju i vožnje na posao."],
+        ["4. Karta, Heatmapa, Javni GPS, Kvadrati & 3D", "Heatmapa prikazuje gustoću tvojih prolazaka; Javni GPS prikazuje anonimne javne OpenStreetMap tragove za otkrivanje novih staza. Kvadrati ističu osvojene Explorer kvadrate Z14 i Max Kvadrat. Klikom na rutu dobivaš ClimbPro analizu uspona, udio podloge, 3D Kocku i 3D Flyover."],
+        ["5. Mjerne jedinice & Jezik", "U gornjoj traci možeš u svakom trenutku prebaciti km / mi i HR / EN. Sve spremljene vrijednosti ostaju metričke; pretvorba se primjenjuje samo na prikazu."]
       ];
       body.innerHTML = items.map(([title, desc]) =>
         `<div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-soft);">
@@ -9267,9 +9267,9 @@
         }
         if (decision === "foreign") {
           const v = await askChoice(
-            "Na ovom uređaju su rute drugog Google računa",
-            `U ovom pregledniku je ${LOCAL_ROUTES.length} ${fmtRuteWord(LOCAL_ROUTES.length)} koje pripadaju drugom Google računu. One se neće spremiti na tvoj račun. Ako su tvoje i želiš ih sačuvati, odustani, prijavi se onim računom ili ih prvo izvezi.`,
-            [{ label: "Obriši ih s uređaja i nastavi", value: "wipe", danger: true }, { label: "Odustani", value: "cancel", primary: true }]
+            tr("Na ovom uređaju su rute drugog Google računa", "This device has routes of another Google account"),
+            tr(`U ovom pregledniku je ${LOCAL_ROUTES.length} ${fmtRuteWord(LOCAL_ROUTES.length)} koje pripadaju drugom Google računu. One se neće spremiti na tvoj račun. Ako su tvoje i želiš ih sačuvati, odustani, prijavi se onim računom ili ih prvo izvezi.`, `This browser has ${LOCAL_ROUTES.length} ${fmtRuteWord(LOCAL_ROUTES.length)} that belong to another Google account. They will not be saved to your account. If they are yours and you want to keep them, cancel, sign in with that account or export them first.`),
+            [{ label: tr("Obriši ih s uređaja i nastavi", "Delete them from this device and continue"), value: "wipe", danger: true }, { label: tr("Odustani", "Cancel"), value: "cancel", primary: true }]
           );
           if (v !== "wipe") { await signOut({ ask: false }); return false; }
           await wipeLocalRoutes();
@@ -9278,15 +9278,15 @@
         }
         if (decision === "claim") {
           const v = await askChoice(
-            "Spremiti postojeće rute na ovaj račun?",
-            `U ovom pregledniku je ${LOCAL_ROUTES.length} ${fmtRuteWord(LOCAL_ROUTES.length)} spremljenih bez prijave. Želiš li ih spremiti na svoj Google Drive i vidjeti ih i na drugim uređajima?`,
-            [{ label: "Spremi postojeće rute na ovaj račun", value: "claim", primary: true }, { label: "Odustani od prijave", value: "cancel" }]
+            tr("Spremiti postojeće rute na ovaj račun?", "Save existing routes to this account?"),
+            tr(`U ovom pregledniku je ${LOCAL_ROUTES.length} ${fmtRuteWord(LOCAL_ROUTES.length)} spremljenih bez prijave. Želiš li ih spremiti na svoj Google Drive i vidjeti ih i na drugim uređajima?`, `This browser has ${LOCAL_ROUTES.length} ${fmtRuteWord(LOCAL_ROUTES.length)} saved without signing in. Save them to your Google Drive and see them on your other devices too?`),
+            [{ label: tr("Spremi postojeće rute na ovaj račun", "Save existing routes to this account"), value: "claim", primary: true }, { label: tr("Odustani od prijave", "Cancel sign-in"), value: "cancel" }]
           );
           if (v !== "claim") { await signOut({ ask: false }); return false; }
           owner.set(pid);
           return true;
         }
-        throw new Error("Ne mogu provjeriti Google račun.");
+        throw new Error(tr("Ne mogu provjeriti Google račun.", "Cannot verify the Google account."));
       }
 
       async function findVaultFileId() {

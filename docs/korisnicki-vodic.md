@@ -4,6 +4,7 @@
 
 * **Otvori aplikaciju (`?app=1`):** pokreće aplikaciju bez ugrađenih demo ruta — možeš se prijaviti Google računom (tvoje rute se čuvaju u skrivenoj mapi tvog Google Drivea) ili nastaviti lokalno u pregledniku (`IndexedDB`). Izbor načina pamti se u pregledniku (`moje_rute_mode`).
 * **Demo (`?demo=1`):** prikazuje ugrađene ogledne rute za razgledavanje bez prijave.
+* **Jedinice i jezik:** prekidači `km / mi` i `HR / EN` u gornjoj traci rade u svakom trenutku. Svi spremljeni podaci ostaju metrički, a pretvorba se primjenjuje samo na prikazu (`mi`, `ft`, `mph`, `min/mi`, `°F`).
 
 Sučelje aplikacije podijeljeno je na četiri glavna pogleda: **Pregled**, **Karta ruta**, **Planirano** i **Statistika** (uz tamnu i svijetlu temu te mobilnu navigaciju).
 
@@ -11,23 +12,24 @@ Sučelje aplikacije podijeljeno je na četiri glavna pogleda: **Pregled**, **Kar
 
 * **Sažetak aktivnosti i Moja statistika:** brzi uvid u tjedni/mjesečni pregled, ukupan broj ruta, kilometre, uspon, sate i najnovije rute (uključujući filter **Bez vožnji na posao**).
 * **Kategorije biciklizma i vožnja na posao:** biciklističke rute razvrstavaju se po tipu aktivnosti (`Cesta`, `Gravel`, `MTB`, `Biciklizam`), neovisno o kilometraži. Oznaka **Vožnja na posao** (`cm`) odvojena je zastavica: može se postaviti ručno u uređivanju rute ili automatski definiranjem mjesta (npr. *Kuća* i *Posao*, zadani radijus 300 m) u `commute_places` / `localStorage` (`moje_rute_commute_places`). Ručna oznaka uvijek ima prednost.
-* **Privatnost mjesta za vožnju na posao:** svako mjesto definirano u `commute_places` (i `moje_rute_commute_places`) automatski se dodaje u efektivne *privacy zone* (unija s `privacy_zones`, uz veći radijus), pa se početak i kraj rute unutar radijusa režu prije zapisa javnog traga dok se `cm` i dalje računa na punom tragu. Zbog dijeljenog origina na javnom demou, mjesta je preporučljivo postavljati na *self-hosted* instanci (na demou se `moje_rute_commute_places` briše i pri akciji *Očisti lokalno*).
+* **Privatnost mjesta za vožnju na posao:** svako mjesto definirano u `commute_places` (i `moje_rute_commute_places`) automatski se dodaje u efektivne *privacy zone* (unija s `privacy_zones`, uz veći radijus), pa se početak i kraj rute unutar radijusa režu prije zapisa javnog traga dok se `cm` i dalje računa na punom tragu. Zbog dijeljenog origina na javnom demou, mjesta je preporučljivo postavljati na *self-hosted* instanci (na demou se `moje_rute_commute_places` briše i pri akciji *Očisti lokalno*). Postavljanje u pregledniku opisano je u [Privatni podaci i Google Drive](privatni-podaci-i-google-drive.md#privacy-zone-i-mjesta-za-voznju-na-posao).
 * **Ciljevi & Oprema:** godišnji cilj kilometara, biciklistički Eddingtonov broj (`E`) i potrošnja opreme.
 * **Karta na vrhu:** u pregledu možeš skrolati donje kartice dok karta ostaje pri vrhu.
 
 ## 2. Karta ruta i slojevi
 
+* **Sve rute na jednoj karti:** cijela povijest biciklizma, hodanja i planinarenja crta se odjednom brzim 2D Canvas prikazom.
 * **Podloge karte:** Google Karta / Satelit / Teren, **CyclOSM** (biciklističke staze), Esri Tamna / Topografska / Satelit i OpenTopoMap.
-* **Osobna Heatmapa:** aditivni 256-stupanjski prikaz gustoće prolazaka koji poštuje aktivne filtere po sportu, datumu i tražilici.
-* **Javni slojevi:** *MTB staze*, *Planinarske* i *Ciklo* (`Waymarked Trails`) te **Javni GPS tragovi (OpenStreetMap)**.
-* **Kvadrati (Explorer Tiles Z14):** ukupno posjećeni kvadrati, najveći povezani klaster i **Max Kvadrat (`N×N`)**.
-* **Filteri:** pretraga po nazivu, opremi, rasponu datuma/godina i radijusu od 10 km oko traženog mjesta uz pamćenje lokacije i zooma karte.
+* **Osobna Heatmapa (gumb Heatmapa u gornjoj traci):** aditivni 256-stupanjski prikaz gustoće prolazaka, izračunat lokalno iz tvojih ruta, koji poštuje aktivne filtere po sportu, datumu i tražilici.
+* **Javni slojevi (lijeva bočna traka):** *MTB staze*, *Planinarske* i *Ciklo* (službeno markirane rute iz `Waymarked Trails`) te **Javni GPS** (anonimni javni GPS tragovi s OpenStreetMapa, korisni za otkrivanje neoznačenih staza).
+* **Kvadrati (Explorer Tiles Z14):** gumb **Kvadrati** u gornjoj traci prikazuje ukupno posjećene kvadrate, najveći povezani klaster i **Max Kvadrat (`N×N`)**.
+* **Filteri:** kategorija (`Cesta`, `Gravel`, `MTB`, `Biciklizam`, `Planinarenje`, `Hodanje`, `Planirano`), pretraga po nazivu, opremi, rasponu datuma/godina i radijusu od 10 km oko traženog mjesta uz pamćenje lokacije i zooma karte.
 
 ## 3. Kartica rute, ClimbPro i analiza podloge
 Klikom na bilo koju rutu otvara se detaljna kartica (na mobitelu s podrškom za *swipe down*):
 
-* **ClimbPro kategorizacija uspona:** automatsko otkrivanje uspona (`HC`, `Kat. 1`–`Kat. 4`), prikaz duljine, visinske razlike i prosječnog nagiba na klikabilnom profilu.
-* **Podloga (OSM):** analiza udjela podloge duž rute (*Asfalt / Beton*, *Makadam / Šljunak*, *Šumski put*, *Singletrack staza*) pomoću javnog Overpass API-ja s automatskim failoverom.
+* **ClimbPro kategorizacija uspona:** automatsko otkrivanje uspona (`HC`, `Kat. 1`–`Kat. 4`), prikaz duljine, visinske razlike i prosječnog nagiba na klikabilnom profilu (klik zumira kartu na uspon).
+* **Podloga (OSM):** analiza udjela podloge duž rute (*Asfalt / Beton*, *Makadam / Šljunak*, *Šumski / Zemljani put*, *Staza / Singletrack*) pomoću javnog Overpass API-ja s automatskim failoverom.
 * **Zone pulsa rute:** raspodjela vremena u `Z1–Z5` zonama pulsa.
 * **Usporedba prolazaka:** ako si istu trasu prošao više puta, kartica uspoređuje prosječnu brzinu i trajanje kroz sva ponavljanja.
 
@@ -35,11 +37,11 @@ Klikom na bilo koju rutu otvara se detaljna kartica (na mobitelu s podrškom za 
 Dostupno za sve biciklističke, planinarske i planirane rute:
 
 * **3D Kocka (CubeTrek stil):** Three.js 3D reljefni blok terena s čistom satelitskom/topografskom teksturom bez ikona smještaja, prilagodljivim reljefom (`1.5×`–`3.0×`), analizom strmina (`>30°` do `50°+`) i rotacijom/zoomom.
-* **3D Flyover:** animirana MapLibre GL JS kamera iznad reljefa uz dinamičnu ikonu aktivnosti (bicikl ili pješak), HUD brzine i nagiba, klikabilni visinski profil te oznake najviše točke (`▲ Vrh`) i vršne brzine (`Maks. km/h`).
+* **3D Flyover:** animirana MapLibre GL JS kamera iznad reljefa uz dinamičnu ikonu aktivnosti (bicikl ili pješak), HUD brzine i nagiba, klikabilni visinski profil te oznake najviše točke (`▲ Vrh`) i najveće brzine (`Maks`).
 
 ## 5. Terenska navigacija (`Prati rutu`)
 
-* Praćenje GPS položaja uživo s *heading* orijentacijom, strelicama skretanja (*Turn-by-Turn*), upozorenjem kod skretanja s trase (`>50 m`) i gumbom **⇄ Obrni**.
+* Praćenje GPS položaja uživo po planiranoj ili odrađenoj ruti, s *heading* orijentacijom, strelicama skretanja (*Turn-by-Turn*), upozorenjem kod skretanja s trase (`>50 m`) i gumbom **⇄ Obrni**.
 * **Offline karta:** unaprijed sprema kartografske pločice duž rute u `Cache API`.
 
 ## 6. Statistika (7 tabova)

@@ -5,21 +5,24 @@ Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanill
 ## Struktura repozitorija
 
 ```text
-├── site/index.html              # Javna landing stranica (GitHub Pages root)
-├── docs/                        # MkDocs Material dokumentacija
+├── site/                        # Javna landing stranica (GitHub Pages root) + snimke zaslona
+├── docs/                        # MkDocs Material dokumentacija (HR u docs/, EN u docs/en/)
 ├── www/
 │   ├── index.html               # PWA školjka, stilovi i strogi CSP
-│   ├── app.js                   # Logika aplikacije (Canvas mapa, 3D, IndexedDB, Drive Sync)
-│   ├── sw.js                    # Service Worker (app + tile + data cache)
-│   ├── manifest.webmanifest     # PWA manifest s relativnim putanjama
-│   ├── tracks_data.demo.js      # Sintetičke demo rute (10+2) za Zero-Backend demo
+│   ├── app.js                   # Logika aplikacije (2D Canvas, 3D Kocka/Flyover, parseri, i18n, jedinice, IndexedDB)
+│   ├── cloud-account.js         # Google Identity Services i sync Drive appDataFolder trezora
+│   ├── cloud-config.example.js  # Predložak; stvarni cloud-config.js generira pages.yml (nije u repou)
+│   ├── sw.js                    # Service Worker (network-first za app i primjeri.zip, cache pločica)
+│   ├── manifest.webmanifest     # PWA manifest (start_url: ./?app=1)
+│   ├── primjeri.zip             # Ogledni paket s 3 GPX rute
+│   ├── tracks_data.demo.js      # 12 demo aktivnosti + 2 planirane rute
 │   └── tracks_data.example.js   # Prazan stub za statički deploy bez 404
-├── api_server.py                # Python HTTP API i siguran GPX/FIT/TCX/KML/KMZ upload
-├── sync_garmin_map.py           # Garmin Connect sync, gap-bridging, OSRM & Open-Meteo
-├── tools/diagnose_gaps.py       # Dijagnostika GPS skokova i prekida u tragovima
-├── deploy/                      # Primjeri za systemd, Nginx, Caddy
+├── api_server.py                # Python stdlib HTTP API (127.0.0.1:8089, samo /api/*) i siguran GPX/FIT/TCX/KML/KMZ upload
+├── sync_garmin_map.py           # Garmin Connect sync, parseri, privacy zone, gap-bridging, OSRM & Open-Meteo
+├── tools/                       # diagnose_gaps.py (GPS skokovi), bump_sw_version.py, gen_sitemap.py
+├── deploy/                      # Docker nginx, systemd jedinice, Caddy primjer, preflight.sh
 ├── Dockerfile / compose.yml     # Kontejnerski deploy
-└── tests/                       # Jedinični i integracijski testovi (Python + Node)
+└── tests/                       # Python unittest + Node.js frontend testovi + Playwright E2E prijave
 ```
 
 ## Sigurnosne mjere u kodu
@@ -47,7 +50,7 @@ Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanill
 ```
 * **Fail-closed API, Host/Origin provjera & CSRF:** `api_server.py` zahtijeva `MOJE_RUTE_API_TOKEN` (`≥ 32` znaka, blokira zadane slabe stringove; `--insecure-no-auth` samo na `127.0.0.1`/`::1`), provjerava `Host` i `Origin` (`host:port`) protiv `MOJE_RUTE_ALLOWED_HOSTS` (DNS rebinding zaštita), ignorira `X-Forwarded-Host` bez `MOJE_RUTE_TRUSTED_PROXY=1` te provjerava `Sec-Fetch-Site`.
 * **Docker izolacija (`.dockerignore`):** kontejner radi kao neprivilegirani `10001:10001`, a `.dockerignore` sprječava ulazak osobnih podataka (`tracks_data.js`, `.garminconnect/`, `.env`, `routes.local.json`, `deploy/.htpasswd`) u image.
-* **XXE i Path Traversal zaštita:** blokiranje XML vanjskih entiteta (`DOCTYPE` / `ENTITY`), sigurno raspakiravanje `.kmz` / `.zip` arhiva s ograničenjem veličine i provjera putanja unutar dopuštenih direktorija.
+* **XXE i Path Traversal zaštita:** `defusedxml`, blokiranje XML vanjskih entiteta (`DOCTYPE` / `ENTITY`), sigurno raspakiravanje `.kmz` / `.zip` arhiva s ograničenjem veličine i provjera putanja unutar dopuštenih direktorija.
 * **Sanitizacija podataka:** uvoz u `IndexedDB` i spajanje kroz `mergeRouteVaults()` filtriraju dopuštena polja i ne koriste neprovjereni HTML u popupovima/tooltipovima.
 
 ## Pokretanje testova
