@@ -74,7 +74,7 @@ Vlasnici službene instalacije: [Održavanje Google prijave](odrzavanje-google-o
 * **Kartografske pločice i javni slojevi:** zadana podloga je **Google Karta**, a dostupni su još Esri, OpenTopoMap, CyclOSM, Waymarked Trails i OpenStreetMap javni GPS tragovi; primaju isključivo HTTP zahtjeve za pločice vidljivog dijela karte.
 * **Geolokacija preglednika (`navigator.geolocation`):** pri otvaranju (ako preglednik dopusti) i pri navigaciji koristi se za centriranje karte i izračun udaljenosti; podaci nikad ne napuštaju tvoj uređaj.
 * **Visinski podaci (3D Kocka / Flyover):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).
-* **Analiza podloge i zanimljivosti (isključivo na klik korisnika):** Overpass API, Nominatim i Wikipedia GeoSearch primaju uzorkovane koordinate odabrane rute tek kad klikneš **Podloga (OSM)** ili **Otkrij mjesta**.
+* **Analiza podloge i zanimljivosti (isključivo na klik korisnika):** Overpass API, Nominatim i Wikipedia GeoSearch primaju uzorkovane koordinate odabrane rute tek kad klikneš **Podloga (OSM)** ili **Otkrij mjesta**. Nominatim prima i naziv mjesta koji upišeš kad klikneš **Mjesto (10 km)**.
 * **Podrška preko Revoluta (isključivo na klik korisnika):** link „Podrži projekt (Revolut)” samo otvara `revolut.me` u novoj kartici (`rel="noopener noreferrer"`, bez slanja adrese stranice). Nikakva Revolutova skripta, slika ni kolačić ne učitavaju se u landing, aplikaciju ni dokumentaciju; plaćanje i podatke o uplatitelju obrađuje isključivo Revolut prema svojim pravilima privatnosti.
 
 ## 4. Vanjski pozivi kod Self-Hosted sinkronizacije i privatnost origina

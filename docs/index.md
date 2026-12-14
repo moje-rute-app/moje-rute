@@ -8,7 +8,7 @@ description: "Dokumentacija za Moje Rute: besplatnu open-source PWA kartu svih b
 
 ## Odaberi svoj put
 
-* **Želim samo koristiti aplikaciju:** [otvori aplikaciju](../app/?app=1) i klikni **Prijavi se s Googleom**. Rute su na tvom Google Driveu i na svim tvojim uređajima, bez ikakvog postavljanja. Aktivnosti uvoziš iz Garmina, Strave ili Komoota kao datoteke. Vidi [Privatni podaci i Google Drive](privatni-podaci-i-google-drive.md).
+* **Želim samo koristiti aplikaciju:** [otvori aplikaciju](../app/?app=1) i klikni **Prijavi se s Googleom**. Rute su na tvom Google Driveu i na svim tvojim uređajima, bez ikakvog postavljanja. Aktivnosti uvoziš iz Garmina, Strave ili Komoota kao datoteke. Prvi put? Kreni od [Uputa za korištenje](upute-za-koristenje.md) korak po korak. Vidi i [Privatni podaci i Google Drive](privatni-podaci-i-google-drive.md).
 * **Želim vlastiti poslužitelj i automatski Garmin sync:** [Self-Hosted instalacija](self-hosted.md) (Docker ili systemd, prijava Basic Auth + API token).
 
 ## Tri načina rada
@@ -39,6 +39,7 @@ Kada je aplikacija poslužena preko **HTTPS-a** (npr. na GitHub Pages ili iza re
 
 ## Sadržaj dokumentacije
 
+* [Upute za korištenje](upute-za-koristenje.md) — korak po korak i jednostavnim riječima: prijava, uvoz cijele povijesti sa Strave i Garmina, karta, kartica rute, navigacija, statistika, privatnost i česta pitanja.
 * [Korisnički vodič](korisnicki-vodic.md) — karta svih ruta, osobna heatmapa, 3D Kocka, Flyover, ClimbPro, analiza podloge iz OSM-a, terenska navigacija, Explorer kvadrati, metričke/imperijalne jedinice i 7 tabova statistike.
 * [Privatni podaci i Google Drive](privatni-podaci-i-google-drive.md) — izvoz podataka bez lozinki, `IndexedDB` pohrana, privacy zone i povezivanje osobnog Google Drive `appDataFolder`-a.
 * [Self-Hosted instalacija](self-hosted.md) — Docker Compose, systemd servisi, Nginx/Caddy i sinkronizacija s Garmin Connectom.

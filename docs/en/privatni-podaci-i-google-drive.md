@@ -74,7 +74,7 @@ Owners of the official deployment: see [Google Sign-In Maintenance](odrzavanje-g
 * **Map tiles and public layers:** the default basemap is **Google Map**, alongside Esri, OpenTopoMap, CyclOSM, Waymarked Trails, and OpenStreetMap public GPS traces; they receive only HTTP requests for tiles in the visible viewport.
 * **Browser geolocation (`navigator.geolocation`):** used on open (if permitted) and during live navigation to center the map and compute distance; coordinates never leave your device.
 * **Elevation tiles (3D Cube / Flyover):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).
-* **Surface & points of interest (only on user click):** Overpass API, Nominatim, and Wikipedia GeoSearch receive sampled coordinates of the selected route only when you click **Surface (OSM)** or **Discover places**.
+* **Surface & points of interest (only on user click):** Overpass API, Nominatim, and Wikipedia GeoSearch receive sampled coordinates of the selected route only when you click **Surface (OSM)** or **Discover places**. Nominatim also receives the place name you type when you click **Place (10 km)**.
 * **Support via Revolut (only on user click):** the "Support the project (Revolut)" link only opens `revolut.me` in a new tab (`rel="noopener noreferrer"`, no page address is sent). No Revolut script, image or cookie is loaded into the landing page, the app or the documentation; the payment and the payer's data are handled solely by Revolut under its own privacy policy.
 
 ## 4. External Calls in Self-Hosted Sync & Origin Privacy

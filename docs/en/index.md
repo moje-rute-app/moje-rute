@@ -8,7 +8,7 @@ description: "Documentation for My Routes: a free open-source PWA map of all you
 
 ## Choose Your Path
 
-* **I just want to use the app:** [open the app](../../app/?app=1&lang=en) and click **Sign in with Google**. Your routes are on your Google Drive and on all your devices, with zero setup. You import activities from Garmin, Strava or Komoot as files. See [Privacy & Google Drive](privatni-podaci-i-google-drive.md).
+* **I just want to use the app:** [open the app](../../app/?app=1&lang=en) and click **Sign in with Google**. Your routes are on your Google Drive and on all your devices, with zero setup. You import activities from Garmin, Strava or Komoot as files. First time? Start with the step-by-step guide [How to use the app](upute-za-koristenje.md). See also [Privacy & Google Drive](privatni-podaci-i-google-drive.md).
 * **I want my own server and automated Garmin sync:** [Self-Hosted Setup](self-hosted.md) (Docker or systemd, Basic Auth + API token).
 
 ## Three Modes of Operation
@@ -39,6 +39,7 @@ When the app is served over **HTTPS** (e.g. on GitHub Pages or behind a reverse 
 
 ## Documentation Contents
 
+* [How to use the app](upute-za-koristenje.md) — step by step and in plain words: sign-in, importing your full Strava and Garmin history, the map, route card, navigation, stats, privacy and FAQ.
 * [User Guide](korisnicki-vodic.md) — all routes on one map, personal heatmap, 3D Cube, Flyover, ClimbPro, OSM surface analysis, on-trail navigation, Explorer squares, metric/imperial units and 7 analytics tabs.
 * [Privacy & Google Drive](privatni-podaci-i-google-drive.md) — exporting data without passwords, `IndexedDB` storage, privacy zones and connecting your personal Google Drive `appDataFolder`.
 * [Self-Hosted Setup](self-hosted.md) — Docker Compose, systemd services, Nginx/Caddy and Garmin Connect sync.

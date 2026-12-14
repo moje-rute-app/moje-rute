@@ -10,6 +10,7 @@ theme:
   custom_dir: overrides
   language: hr
   favicon: assets/favicon.svg
+  logo: assets/favicon.svg
   palette:
     - scheme: slate
       primary: custom
@@ -41,6 +42,7 @@ markdown_extensions:
       permalink: true
 
 extra:
+  homepage: "https://moje-rute-app.github.io/moje-rute/app/?app=1"
   alternate:
     - name: Hrvatski
       link: /moje-rute/docs/
@@ -53,7 +55,9 @@ exclude_docs: |
   en/
 
 nav:
+  - Otvori aplikaciju: "https://moje-rute-app.github.io/moje-rute/app/?app=1"
   - Početna: index.md
+  - Upute za korištenje: upute-za-koristenje.md
   - Korisnički vodič: korisnicki-vodic.md
   - Privatnost i Google Drive: privatni-podaci-i-google-drive.md
   - Self-Hosted instalacija: self-hosted.md

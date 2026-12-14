@@ -2170,6 +2170,29 @@ test("docs: mkdocs nav HR i EN imaju iste stranice istim redoslijedom i isti CSS
   );
 });
 
+test("docs: logo i prva stavka izbornika vode u aplikaciju (HR i EN)", () => {
+  const app = "https://moje-rute-app.github.io/moje-rute/app/?app=1";
+  for (const [f, url, label] of [["mkdocs.yml", app, "Otvori aplikaciju"], ["mkdocs.en.yml", `${app}&lang=en`, "Open the app"]]) {
+    const p = path.join(ROOT, f);
+    if (!fs.existsSync(p)) continue; // privatni repo nema docs/
+    const yml = fs.readFileSync(p, "utf8");
+    assert.ok(/^\s+logo:\s+assets\/favicon\.svg\s*$/m.test(yml), `${f}: logo mora biti ikona aplikacije`);
+    assert.ok(yml.includes(`homepage: "${url}"`), `${f}: klik na logo mora voditi u aplikaciju`);
+    const nav = yml.slice(yml.indexOf("\nnav:"));
+    assert.ok(nav.startsWith(`\nnav:\n  - ${label}: "${url}"\n`), `${f}: prva stavka izbornika mora biti ${label}`);
+  }
+});
+
+test("landing: poveznice na dokumentaciju otvaraju se u novoj kartici", () => {
+  for (const f of ["site/index.html", "site/en/index.html"]) {
+    const p = path.join(ROOT, f);
+    if (!fs.existsSync(p)) continue;
+    const links = fs.readFileSync(p, "utf8").match(/<a [^>]*href="(?:\.\/|\.\.\/)docs\/[^"]*"[^>]*>/g) || [];
+    assert.ok(links.length >= 3, `${f}: očekujem poveznice na docs`);
+    for (const a of links) assert.ok(a.includes('target="_blank"') && a.includes('rel="noopener"'), `${f}: ${a}`);
+  }
+});
+
 test("Help modal: HR i EN imaju iste stavke istim redoslijedom", () => {
   const { script } = extractInlineAppScript();
   const fn = script.slice(script.indexOf("function renderHelpModal()"));
