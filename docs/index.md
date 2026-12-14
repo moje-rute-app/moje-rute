@@ -35,6 +35,7 @@ Kada je aplikacija poslužena preko **HTTPS-a** (npr. na GitHub Pages ili iza re
 
 * Klikom na **Instaliraj** aplikacija se dodaje na radnu površinu ili početni zaslon kao samostalna aplikacija bez adresne trake (otvara vlastiti prikaz `./?app=1`). Nakon instalacije gumb se automatski skriva.
 * Na iOS-u (Safari) instalacija ide putem izbornika **Dijeli → Dodaj na početni zaslon**.
+* Na Androidu instalirana aplikacija prima `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz` i `.zip` datoteke iz izbornika **Dijeli** drugih aplikacija (vidi [Korisnički vodič](korisnicki-vodic.md)).
 
 ## Sadržaj dokumentacije
 

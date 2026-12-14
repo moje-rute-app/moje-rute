@@ -35,6 +35,7 @@ When the app is served over **HTTPS** (e.g. on GitHub Pages or behind a reverse 
 
 * Clicking **Install** adds the app to your desktop or home screen as a standalone app without an address bar (it opens its own `./?app=1` view). After installation the button hides automatically.
 * On iOS (Safari), install via **Share → Add to Home Screen**.
+* On Android, the installed app accepts `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz` and `.zip` files from other apps' **Share** menu (see the [User Guide](korisnicki-vodic.md)).
 
 ## Documentation Contents
 

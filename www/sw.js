@@ -1,6 +1,9 @@
-const CACHE_NAME = "moje-rute-v68-e4be541d";
+const CACHE_NAME = "moje-rute-v68-e3b9a082";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
+// Datoteke dijeljene iz drugih aplikacija (Web Share Target) čekaju ovdje dok ih app ne preuzme.
+const SHARE_CACHE = "moje-rute-share-v1";
+const SHARE_MAX_FILES = 20;
 const MAX_TILE_CACHE_ENTRIES = 1200;
 const MAX_APP_CACHE_ENTRIES = 80;
 const STATIC_ASSETS = ["./", "./index.html", "./app.js", "./cloud-account.js", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
@@ -51,7 +54,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) => {
-      const oldAppKeys = keys.filter((k) => k !== CACHE_NAME && k !== DATA_CACHE && k !== TILE_CACHE);
+      const oldAppKeys = keys.filter((k) => k !== CACHE_NAME && k !== DATA_CACHE && k !== TILE_CACHE && k !== SHARE_CACHE);
       const removedOldAppCache = oldAppKeys.length > 0;
       return Promise.all([
         Promise.all(oldAppKeys.map((k) => caches.delete(k))),
@@ -74,10 +77,44 @@ self.addEventListener("message", (event) => {
   }
 });
 
+// Web Share Target (Android): datoteke se samo spremaju lokalno i predaju appu.
+// Ništa se ne šalje na mrežu; uvoz potvrđuje korisnik u prozoru Učitaj.
+async function handleShareTarget(event) {
+  const base = new URL("./", self.registration.scope);
+  let fileCount = 0;
+  try {
+    const form = await event.request.formData();
+    const files = form.getAll("files").filter((f) => f && typeof f === "object" && typeof f.name === "string" && f.size > 0).slice(0, SHARE_MAX_FILES);
+    await caches.delete(SHARE_CACHE);
+    const cache = await caches.open(SHARE_CACHE);
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      await cache.put(new URL(`__share/${i}`, base).href, new Response(f, {
+        headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(f.name.slice(0, 200)), "X-File-Modified": String(f.lastModified || 0) }
+      }));
+    }
+    fileCount = files.length;
+    await cache.put(new URL("__share/meta", base).href, new Response(JSON.stringify({
+      // Poveznice i tekst se ne spremaju i ne dohvaćaju; dovoljan je broj datoteka.
+      count: fileCount, at: Date.now()
+    }), { headers: { "Content-Type": "application/json" } }));
+  } catch (_) {
+    fileCount = -1;
+  }
+  const dest = new URL("./", base);
+  dest.searchParams.set("app", "1");
+  dest.searchParams.set("share", fileCount < 0 ? "error" : "1");
+  return Response.redirect(dest.href, 303);
+}
+
 self.addEventListener("fetch", (event) => {
   const req = event.request;
-  if (req.method !== "GET") return;
   const url = new URL(req.url);
+  if (req.method === "POST" && url.origin === self.location.origin && url.searchParams.has("share-target")) {
+    event.respondWith(handleShareTarget(event));
+    return;
+  }
+  if (req.method !== "GET") return;
 
   if (TILE_HOSTS.includes(url.hostname)) {
     event.respondWith(

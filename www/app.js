@@ -6005,12 +6005,9 @@
     function syncUploadTargetUi() {
       const serverOpt = Array.from(uploadTargetSel.options || []).find(o => o.value === "server_planned");
       if (serverOpt) {
+        // Bez vlastitog poslužitelja (cloud/GitHub Pages) opcija s Garmin Connectom se ne prikazuje.
         serverOpt.disabled = !serverApiAvailable;
         serverOpt.hidden = !serverApiAvailable;
-        const baseTxt = serverOpt.textContent.replace(/\s*\((?:samo self-hosted|self-hosted only)\)\s*$/, "");
-        const _tr = typeof tr === "function" ? tr : (h) => h;
-        const suffix = _tr(" (samo self-hosted)", " (self-hosted only)");
-        serverOpt.textContent = serverApiAvailable ? baseTxt : `${baseTxt}${suffix}`;
       }
       if (!serverApiAvailable && uploadTargetSel.value === "server_planned") {
         uploadTargetSel.value = "idb_planned";
@@ -6167,6 +6164,49 @@
       showSyncToast(tr(`Učitano oglednih ruta: ${added.length} (${fmtDist(totalKm, 1)}). Ne šalju se na Google Drive.`, `Loaded sample routes: ${added.length} (${fmtDist(totalKm, 1)}). Not synced to Google Drive.`), "ok", 5000);
       if (uploadModal) uploadModal.classList.remove("open");
     }
+    // Web Share Target (Android, instalirana app): service worker sprema dijeljene datoteke
+    // u SHARE_CACHE i otvara ?app=1&share=1. Ovdje ih preuzimamo, brišemo iz cachea i
+    // predajemo u prozor Učitaj; uvoz pokreće korisnik. Poveznice se nikad ne dohvaćaju.
+    async function consumeSharedFiles() {
+      const params = new URLSearchParams(location.search);
+      const shareFlag = params.get("share");
+      if (!shareFlag || DEMO_ONLY) return;
+      params.delete("share");
+      const qs = params.toString();
+      try { history.replaceState(null, "", location.pathname + (qs ? `?${qs}` : "") + location.hash); } catch (_) {}
+      const files = [];
+      let meta = null;
+      if (typeof caches !== "undefined") {
+        try {
+          const cache = await caches.open("moje-rute-share-v1");
+          const metaResp = await cache.match(new URL("__share/meta", location.href).href, { ignoreSearch: true });
+          meta = metaResp ? await metaResp.json() : null;
+          const count = Math.min(Number(meta && meta.count) || 0, 20);
+          for (let i = 0; i < count; i++) {
+            const r = await cache.match(new URL(`__share/${i}`, location.href).href, { ignoreSearch: true });
+            if (!r) continue;
+            let name = `shared-${i + 1}`;
+            try { name = decodeURIComponent(r.headers.get("X-File-Name") || name); } catch (_) {}
+            name = name.replace(/[\\/]/g, "_");
+            files.push(new File([await r.blob()], name, { lastModified: Number(r.headers.get("X-File-Modified")) || Date.now() }));
+          }
+        } catch (_) {}
+        try { await caches.delete("moje-rute-share-v1"); } catch (_) {}
+      }
+      openUploadModal();
+      if (files.length) {
+        setUploadFiles(files);
+        uploadStatus.style.color = "var(--accent)";
+        uploadStatus.textContent = tr("Datoteke su podijeljene iz druge aplikacije. Provjeri odredište i klikni Učitaj u aplikaciju.", "Files were shared from another app. Check the destination and click Import into app.");
+        return;
+      }
+      uploadStatus.style.color = "var(--amber)";
+      uploadStatus.textContent = (shareFlag === "error")
+        ? tr("Dijeljenje nije uspjelo. Odaberi datoteku ovdje.", "Sharing failed. Choose the file here.")
+        : tr("Primljena je samo poveznica, bez datoteke. Strava i Garmin Connect iz mobilne aplikacije dijele samo poveznicu: na webu (strava.com ili connect.garmin.com) izvezi GPX, pa ga podijeli u Moje rute ili odaberi ovdje.",
+             "Only a link was received, no file. Strava and Garmin Connect mobile apps share links only: export the GPX on the web (strava.com or connect.garmin.com), then share it to Moje Rute or choose it here.");
+    }
+
     const loadSamplesModalBtn = document.getElementById("loadSamplesModalBtn");
     if (loadSamplesModalBtn) {
       loadSamplesModalBtn.onclick = () => loadSampleZipPack(false).catch(e => showSyncToast(e.message, "err"));
@@ -6630,11 +6670,16 @@
 
     const isBikeEditType = (ty) => ["cycling", "road_biking", "gravel_cycling", "mountain_biking", "e_bike_mountain"].includes(String(ty || "").toLowerCase());
 
+    // Ruta se uređuje lokalno (preglednik/Drive) kad nema vlastitog poslužitelja ili je lokalna.
+    const isLocalEditTarget = (t) => Boolean(t.local || String(t.id || "").startsWith("idb_") || String(t.id || "").startsWith("plan_idb_") || !serverApiAvailable);
+    // Garmin Connect sync postoji samo na self-hosted poslužitelju, za Garmin aktivnost (numerički ID).
+    const canSyncEditToGarmin = (t) => !isLocalEditTarget(t) && t.c !== "planned" && /^\d+$/.test(t.id);
+
     document.getElementById("editTrackBtn").onclick = () => {
       if (!selectedTrack || isDemoTrack(selectedTrack)) return;
       const t = selectedTrack;
       const isPlan = t.c === "planned";
-      const isGarminAct = !isPlan && /^\d+$/.test(t.id);
+      const isGarminAct = canSyncEditToGarmin(t);
       document.getElementById("editTrackSub").textContent = isPlan
         ? `${tr("Planirana ruta", "Planned route")} · ${fmtDist(t.km, 1)}`
         : `${t.d} ${tr("u", "at")} ${t.t} · ${fmtDist(t.km, 1)} · ID ${t.id}`;
@@ -6670,8 +6715,8 @@
         return;
       }
       const isPlan = t.c === "planned";
-      const isLocalTarget = Boolean(t.local || String(t.id || "").startsWith("idb_") || String(t.id || "").startsWith("plan_idb_") || !serverApiAvailable);
-      const isGarminAct = !isLocalTarget && !isPlan && /^\d+$/.test(t.id);
+      const isLocalTarget = isLocalEditTarget(t);
+      const isGarminAct = canSyncEditToGarmin(t);
       const newName = editNameInput.value.trim();
       if (!newName) {
         editStatus.style.color = "#fca5a5";
@@ -8312,13 +8357,13 @@
       const docsUrl = APP_LANG === "en" ? "../docs/en/" : "../docs/";
       const items = APP_LANG === "en" ? [
         ["1. Where is my data stored?", "Without a server, routes are saved locally in your browser (IndexedDB). Signing in with Google syncs them via your personal hidden Google Drive app folder — we have no server that sees your routes."],
-        ["2. Importing routes (GPX / FIT / TCX / KML / ZIP)", "Click Upload (or drag & drop files). Supports individual files, Strava bulk exports (.zip with activities.csv and .fit.gz/.gpx.gz), and Garmin bulk exports (.zip with nested UploadedFiles_*.zip; if over 4 GB / ZIP64, extract and select UploadedFiles_*_Part*.zip directly). Duplicates and unsupported sports (running, swimming) are skipped automatically. Demo routes are never saved and never shown next to yours: they hide after your first import. Demo view (?demo=1) is for browsing only: it does not show your routes, accept uploads or connect to Google Drive."],
+        ["2. Importing routes (GPX / FIT / TCX / KML / ZIP)", "Click Upload (or drag & drop files). Supports individual files, Strava bulk exports (.zip with activities.csv and .fit.gz/.gpx.gz), and Garmin bulk exports (.zip with nested UploadedFiles_*.zip; if over 4 GB / ZIP64, extract and select UploadedFiles_*_Part*.zip directly). On Android, the installed app also receives files from other apps' Share menu (Strava and Garmin Connect mobile apps share links only: export the GPX on their website). Duplicates and unsupported sports (running, swimming) are skipped automatically. Demo routes are never saved and never shown next to yours: they hide after your first import. Demo view (?demo=1) is for browsing only: it does not show your routes, accept uploads or connect to Google Drive."],
         ["3. Privacy zones & Work places", "In the Route database card open 'Privacy zones & Work'. Click 'Use map center' to mark your home or office and set a radius (default 300 m). New imports are trimmed automatically; click 'Apply privacy zones' to trim existing routes. Work places also auto-tag commute rides."],
         ["4. Map, Heatmap, Public GPS, Squares & 3D", "Heatmap shows the density of your own routes; Public GPS shows anonymous OpenStreetMap tracks to discover new trails. Squares highlights your Explorer Tiles Z14 and Max Square. Click any route for ClimbPro climb grading, surface breakdown, 3D Cube and 3D Flyover."],
         ["5. Units & Language", "Use the top-bar toggles (km / mi and HR / EN) at any time. All stored values remain metric; conversion applies on display only."]
       ] : [
         ["1. Gdje su spremljeni moji podaci?", "Bez poslužitelja rute se spremaju lokalno u tvom pregledniku (IndexedDB). Prijava s Googleom sinkronizira ih preko skrivene mape tvog osobnog Google Drivea — nemamo poslužitelj koji vidi tvoje rute."],
-        ["2. Kako uvesti rute (GPX / FIT / TCX / KML / ZIP)", "Klikni Učitaj (ili povuci datoteke). Podržane su pojedinačne datoteke, cijeli Strava export (.zip s activities.csv i .fit.gz/.gpx.gz) te Garmin bulk export (.zip s ugniježđenim UploadedFiles_*.zip; ako je arhiva veća od 4 GB / ZIP64, raspakiraj je i odaberi sve UploadedFiles_*_Part*.zip datoteke odjednom). Duplikati i nepodržani sportovi (trčanje, plivanje) automatski se preskaču. Demo rute se ne spremaju i nikad se ne prikazuju uz tvoje: nakon prvog uvoza sakriju se same. Demo prikaz (?demo=1) je samo za razgledavanje: ne prikazuje tvoje rute, ne prima uvoz i ne spaja se na Google Drive."],
+        ["2. Kako uvesti rute (GPX / FIT / TCX / KML / ZIP)", "Klikni Učitaj (ili povuci datoteke). Podržane su pojedinačne datoteke, cijeli Strava export (.zip s activities.csv i .fit.gz/.gpx.gz) te Garmin bulk export (.zip s ugniježđenim UploadedFiles_*.zip; ako je arhiva veća od 4 GB / ZIP64, raspakiraj je i odaberi sve UploadedFiles_*_Part*.zip datoteke odjednom). Na Androidu instalirana aplikacija prima datoteke i iz izbornika Dijeli drugih aplikacija (Strava i Garmin Connect iz mobilne aplikacije dijele samo poveznicu: GPX izvezi na njihovom webu). Duplikati i nepodržani sportovi (trčanje, plivanje) automatski se preskaču. Demo rute se ne spremaju i nikad se ne prikazuju uz tvoje: nakon prvog uvoza sakriju se same. Demo prikaz (?demo=1) je samo za razgledavanje: ne prikazuje tvoje rute, ne prima uvoz i ne spaja se na Google Drive."],
         ["3. Privacy zone & Mjesta za posao", "U kartici Baza ruta otvori 'Privacy zone & Posao'. Klikni 'Uzmi centar karte' da označiš kuću ili posao i postavi radijus (zadano 300 m). Novi uvozi režu se automatski, a za postojeće rute klikni 'Primijeni privacy zone'. Mjesta za posao automatski označavaju i vožnje na posao."],
         ["4. Karta, Heatmapa, Javni GPS, Kvadrati & 3D", "Heatmapa prikazuje gustoću tvojih prolazaka; Javni GPS prikazuje anonimne javne OpenStreetMap tragove za otkrivanje novih staza. Kvadrati ističu osvojene Explorer kvadrate Z14 i Max Kvadrat. Klikom na rutu dobivaš ClimbPro analizu uspona, udio podloge, 3D Kocku i 3D Flyover."],
         ["5. Mjerne jedinice & Jezik", "U gornjoj traci možeš u svakom trenutku prebaciti km / mi i HR / EN. Sve spremljene vrijednosti ostaju metričke; pretvorba se primjenjuje samo na prikazu."]
@@ -9905,6 +9950,7 @@
     refreshFromLocalDb().then(() => {
       const isStaticHosted = /(?:^|\.)(github\.io|pages\.dev)$/i.test(location.hostname) || location.protocol === "file:" || GoogleDriveSync.hasEmbeddedClientId();
       GoogleDriveSync.maybeShowOnboarding();
+      consumeSharedFiles().catch(() => {});
       if (isStaticHosted || DEMO_ONLY) {
         serverApiAvailable = false;
         document.getElementById("syncLatestBtn").style.display = "none";
