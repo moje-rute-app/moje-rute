@@ -4,7 +4,7 @@ description: "Documentation for My Routes: a free open-source PWA map of all you
 
 # My Routes — Documentation
 
-**My Routes (Moje Rute)** is a fast **Progressive Web App (PWA)** for displaying all your cycling, walking and hiking routes on a single map, with detailed analysis of rides, walks and climbs, 3D terrain visualization and on-trail navigation.
+**My Routes (Moje Rute)** is a fast **Progressive Web App (PWA)** for displaying all your cycling, walking and hiking routes on a single map — featuring a local GPX heatmap, 3D GPX flyover &amp; terrain visualization, Explorer squares without a Strava account, climb analysis and on-trail navigation.
 
 ## Choose Your Path
 

@@ -2582,6 +2582,12 @@ test("site: SEO, pristupačnost (redoslijed naslova, jedinstveni linkovi) i FAQP
       assert.match(img, /height="\d+"/, `${rel}: slika bez height: ${img}`);
     }
   }
+  const robotsPath = path.join(ROOT, "site", "robots.txt");
+  if (fs.existsSync(path.join(ROOT, "site", "index.html"))) {
+    assert.ok(fs.existsSync(robotsPath), "Nedostaje site/robots.txt");
+    const robots = fs.readFileSync(robotsPath, "utf8");
+    assert.ok(robots.includes("Sitemap: https://moje-rute-app.github.io/moje-rute/sitemap.xml"), "robots.txt mora sadržavati Sitemap URL");
+  }
 });
 
 test("Garmin UI bez poslužitelja: server_planned skriven i sync gumbi početno skriveni", () => {

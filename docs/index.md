@@ -4,7 +4,7 @@ description: "Dokumentacija za Moje Rute: besplatnu open-source PWA kartu svih b
 
 # Moje Rute — Dokumentacija
 
-**Moje Rute** je brza **Progressive Web App (PWA)** aplikacija za prikaz svih biciklističkih, pješačkih i planinarskih ruta na jednoj karti, detaljnu analizu vožnji, pješačenja i uspona, 3D vizualizaciju terena i terensku navigaciju.
+**Moje Rute** je brza **Progressive Web App (PWA)** aplikacija za prikaz svih biciklističkih, pješačkih i planinarskih ruta na jednoj karti — uz lokalnu GPX heatmapu, animirani 3D GPX prelet (Flyover) i reljef terena, Explorer kvadrate bez Strava računa, analizu uspona i terensku navigaciju.
 
 ## Odaberi svoj put
 
