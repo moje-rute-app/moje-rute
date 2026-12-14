@@ -28,7 +28,7 @@ assert hr and en, "Docs nisu izgrađeni prije generiranja sitemapa"
 
 entries = []
 landing = [("hr", BASE), ("en", BASE + "en/"), ("x-default", BASE)]
-for _, u in landing:
+for u in (BASE, BASE + "en/"):
     entries.append((u, landing))
 for rel in hr:
     hu, eu = BASE + "docs/" + rel, BASE + "docs/en/" + rel
