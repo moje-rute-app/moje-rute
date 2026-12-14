@@ -56,7 +56,7 @@ Available for all cycling, hiking and planned routes:
 4. **Records & YTD:** personal records, longest daily streak, Eddington number and year-to-date comparison.
 5. **Analysis & Trends:** activity by weekday, seasonality, route lengths, weather extremes and the Top 10 hardest routes.
 6. **Training & HR:** Banister **TRIMP**, **Fitness (CTL)**, **Fatigue (ATL)**, **Form (TSB)** and **Z1–Z5** distribution with adjustable `HRmax`/`HRrest` values.
-7. **Gear:** distance and service intervals for your gear. For now only the [self-hosted setup](self-hosted.md) fills this tab; gear from your Strava export is shown in the **Goals & Gear** card on **Overview**.
+7. **Gear:** distance and service intervals for your gear.
 
 ## 7. Exporting & Importing Routes (Strava, Garmin, Files)
 

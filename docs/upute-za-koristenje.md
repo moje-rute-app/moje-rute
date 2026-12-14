@@ -163,7 +163,7 @@ Statistika ima sedam tabova:
 4. **Rekordi & YTD:** najdulja vožnja, najveći uspon, najdulji niz dana zaredom, Eddingtonov broj i usporedba ove godine s prošlima do istog datuma.
 5. **Analiza & Trendovi:** koji dani u tjednu i mjeseci su ti najaktivniji, duljine tura, vremenski ekstremi i 10 najzahtjevnijih tura.
 6. **Trening & Puls:** slično Stravinom *Fitness & Freshness*. **Fitness** pokazuje dugoročnu formu, **Umor** opterećenje zadnjih dana, a **Forma** razliku (pozitivno znači odmoran). Za točnije zone upiši svoj maksimalni puls i puls u mirovanju.
-7. **Oprema (Gear):** kilometraža po biciklu i obući te servisni intervali dijelova. Ovaj tab zasad puni samo [Self-Hosted instalacija](self-hosted.md); opremu iz Strava izvoza vidiš u kartici **Ciljevi & Oprema** na **Pregledu**.
+7. **Oprema (Gear):** kilometraža po biciklu i obući te servisni intervali dijelova.
 
 ## 9. Privatnost: sakrij kuću i posao
 

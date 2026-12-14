@@ -56,7 +56,7 @@ Dostupno za sve biciklističke, planinarske i planirane rute:
 4. **Rekordi & YTD:** osobni rekordi, najdulji dnevni niz, Eddingtonov broj i YTD godišnja usporedba.
 5. **Analiza & Trendovi:** dinamika po danima u tjednu, sezonalnost, duljine tura, vremenski ekstremi i Top 10 najzahtjevnijih tura.
 6. **Trening & Puls:** Banister **TRIMP**, **Fitness (CTL)**, **Umor (ATL)**, **Forma (TSB)** i **Z1–Z5** raspodjela uz podesive `HRmax`/`HRrest` vrijednosti.
-7. **Oprema (Gear):** kilometraža i servisni intervali opreme. Tab zasad puni samo [self-hosted instalacija](self-hosted.md); oprema iz Strava izvoza prikazuje se u kartici **Ciljevi & Oprema** na **Pregledu**.
+7. **Oprema (Gear):** kilometraža i servisni intervali opreme.
 
 ## 7. Export i uvoz ruta (Strava, Garmin, datoteke)
 

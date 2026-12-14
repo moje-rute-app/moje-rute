@@ -1785,7 +1785,8 @@ test("feat/strava-garmin-bulk-import: gzip, ugnijezdeni ZIP, Strava activities.c
 test("fix(import): P1-P5 (velike nebitne stavke, >25MB nested ZIP, FIT sport/sub_sport, email prefiks, budzet, syncToast)", async () => {
   const { html, script } = extractInlineAppScript();
   assert.ok(html.includes("#syncToast button { pointer-events: auto; }"), "Nedostaje pointer-events: auto za #syncToast button");
-  assert.ok(script.includes("GEAR = useDemoBase ? (BASE_DATA.gear || []) : [];"), "GEAR mora biti prazan kad demo nije aktivan");
+  assert.ok(script.includes("const baseGear = useDemoBase ? (BASE_DATA.gear || []) : [];"), "Demo oprema se ne smije koristiti kad demo nije aktivan");
+  assert.ok(script.includes("GEAR = baseGear.length ? baseGear : buildLocalGearFromTracks(TRACKS);"), "Lokalni GEAR gradi se iz TRACKS kad nema serverske opreme");
   assert.ok(script.includes("uploadType=resumable"), "pushRoutes treba podrzati uploadType=resumable za velike vaultove");
 
   const extractBlock = (startMarker, endMarker) => {
@@ -2603,4 +2604,31 @@ test("ogledne rute: izolirane od Google Drivea i JSON izvoza, brišu se zasebno"
   assert.equal(ctx.isSampleRoute({ id: "sample-1" }), true);
   assert.equal(ctx.isSampleRoute({ id: "abc", sample: true }), true);
   assert.equal(ctx.isSampleRoute({ id: "user_1" }), false);
+});
+
+test("lokalna oprema (GEAR), EN curenja i Strava savjet u prozoru Učitaj", () => {
+  const { html, script } = extractInlineAppScript();
+  const iGear = script.indexOf("function buildLocalGearFromTracks(");
+  const iGearEnd = script.indexOf("function decodePolyline(", iGear);
+  assert.ok(iGear !== -1 && iGearEnd !== -1, "Nedostaje buildLocalGearFromTracks");
+  const ctx = { Map, Array, String, Number, Math };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(iGear, iGearEnd), ctx);
+  const gear = Array.from(ctx.buildLocalGearFromTracks([
+    { g: "Gravel Bike", km: 35.4, d: "2026-10-01", t: "08:00", c: "bike_gravel" },
+    { g: "Gravel Bike", km: 14.6, d: "2026-10-05", t: "09:15", c: "bike_gravel" },
+    { g: "Trail Shoes", km: 8.2, d: "2026-11-02", t: "10:00", c: "hike" }
+  ]));
+  assert.equal(gear.length, 2);
+  assert.equal(gear[0].name, "Gravel Bike");
+  assert.equal(gear[0].km, 50);
+  assert.equal(gear[0].cnt, 2);
+  assert.equal(gear[0].type, "Bike");
+  assert.equal(gear[1].type, "Shoes");
+
+  assert.ok(script.includes('"Demo / Planirano": "Demo / Planned"'), "Nedostaje EN prijevod za Demo / Planirano");
+  assert.ok(script.includes('"Prohladno": "Cool"'), "Nedostaje EN prijevod za vremenski opis");
+  assert.ok(script.includes("Map updated ("), "Nedostaje EN prijevod za Karta ažurirana");
+  assert.ok(script.includes("Enter annual distance goal (km):"), "Nedostaje EN prijevod za godišnji cilj");
+  assert.ok(html.includes("Request download"), "Strava savjet u Učitaj mora koristiti novi naziv");
 });

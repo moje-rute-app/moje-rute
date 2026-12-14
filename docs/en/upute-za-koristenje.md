@@ -163,7 +163,7 @@ Stats has seven tabs:
 4. **Records & YTD:** longest ride, biggest climb, longest streak of consecutive days, Eddington number and this year compared with previous years up to the same date.
 5. **Analysis & Trends:** which weekdays and months are your most active, ride lengths, weather extremes and your 10 toughest tours.
 6. **Training & HR:** similar to Strava's *Fitness & Freshness*. **Fitness** shows long-term fitness, **Fatigue** the load of the last few days, and **Form** the difference (positive means rested). For more accurate zones, enter your maximum and resting heart rate.
-7. **Gear:** distance per bike and shoes plus service intervals for parts. For now only the [Self-Hosted Setup](self-hosted.md) fills this tab; gear from your Strava export is shown in the **Goals & Gear** card on **Overview**.
+7. **Gear:** distance per bike and shoes plus service intervals for parts.
 
 ## 9. Privacy: hide your home and work
 

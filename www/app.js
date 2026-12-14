@@ -1332,11 +1332,38 @@
       const localPlan = LOCAL_ROUTES.filter(x => x.c === "planned" && !serverIds.has(x.id));
       TRACKS = [...localDone, ...baseTracks].sort((a, b) => (b.d || "").localeCompare(a.d || "") || (b.t || "").localeCompare(a.t || ""));
       PLANNED = [...localPlan, ...basePlanned];
-      GEAR = useDemoBase ? (BASE_DATA.gear || []) : [];
+      const baseGear = useDemoBase ? (BASE_DATA.gear || []) : [];
+      GEAR = baseGear.length ? baseGear : buildLocalGearFromTracks(TRACKS);
       SEA_TILES = BASE_DATA.sea_tiles || [];
       DATA = { ...BASE_DATA, tracks: TRACKS, planned: PLANNED };
       rebuildTrackIndex();
       syncDemoBanner();
+    }
+
+    function buildLocalGearFromTracks(tracks) {
+      const byName = new Map();
+      for (const t of (tracks || [])) {
+        const name = String(t && t.g || "").trim();
+        if (!name) continue;
+        let rec = byName.get(name);
+        if (!rec) {
+          const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "gear";
+          rec = { id: `local_gear_${slug}`, name, type: "Bike", status: "active", date_begin: "", max_km: 0, km: 0, cnt: 0, last_used: "", _foot: 0, _bike: 0 };
+          byName.set(name, rec);
+        }
+        rec.km = Math.round((rec.km + Number(t.km || 0)) * 10) / 10;
+        rec.cnt += 1;
+        const d = String(t.d || "").trim();
+        const ts = `${d} ${String(t.t || "").trim()}`.trim();
+        if (d && (!rec.date_begin || d < rec.date_begin)) rec.date_begin = d;
+        if (ts && (!rec.last_used || ts > rec.last_used)) rec.last_used = ts;
+        if (t.c === "hike" || t.c === "walk") rec._foot += 1;
+        else rec._bike += 1;
+      }
+      return Array.from(byName.values()).map((r) => {
+        const type = r._foot > r._bike ? "Shoes" : "Bike";
+        return { id: r.id, name: r.name, type, status: "active", date_begin: r.date_begin, max_km: 0, km: r.km, cnt: r.cnt, last_used: r.last_used };
+      });
     }
 
     function decodePolyline(str) {
@@ -1380,7 +1407,8 @@
       "Lokalno (GPX)": "Local (GPX)",
       "Uvezeno izravno u preglednik (IndexedDB)": "Imported directly in browser (IndexedDB)",
       "Uvezena ruta": "Imported route",
-      "Uvezeno s Google Drivea": "Imported from Google Drive"
+      "Uvezeno s Google Drivea": "Imported from Google Drive",
+      "Demo / Planirano": "Demo / Planned"
     };
     function fmtSourceLabel(s) {
       const str = String(s || "");
@@ -1405,6 +1433,29 @@
     // Vremenska ikona: sync sprema emoji (wx.ic), ovdje ga mapiramo na SVG da stari podaci rade bez re-synca.
     const WX_ICON = { "☀": "sun", "🌤": "cloud-sun", "⛅": "cloud-sun", "☁": "cloud", "🌫": "fog", "🌦": "rain", "🌧": "rain", "❄": "snow", "🌨": "snow", "⛈": "storm", "🌡": "thermo" };
     function wxIc(e) { const k = String(e || "").replace(/\uFE0F/g, ""); return ic(WX_ICON[k] || "thermo"); }
+    const WX_TEXT_EN = {
+      "Vedro": "Clear",
+      "Pretežno vedro": "Mainly clear",
+      "Djelomice oblačno": "Partly cloudy",
+      "Oblačno": "Overcast",
+      "Magla": "Fog",
+      "Rosulja": "Drizzle",
+      "Slaba kiša": "Light rain",
+      "Kiša": "Rain",
+      "Pljuskovi": "Showers",
+      "Snijeg": "Snow",
+      "Grmljavina": "Thunderstorm",
+      "Prohladno": "Cool",
+      "Svježe": "Chilly",
+      "Hladno": "Cold",
+      "Ugodno": "Mild",
+      "Toplo": "Warm",
+      "Vruće": "Hot"
+    };
+    function fmtWxText(s) {
+      const str = String(s || "");
+      return APP_LANG === "en" ? (WX_TEXT_EN[str] || str) : str;
+    }
     const MTB_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="17" r="3.2"/><circle cx="18.5" cy="17" r="3.2"/><path d="M5.5 17L9.5 10h5l4 7"/><path d="M9.5 10l-1-3h3"/><path d="M14.5 10l1.5-3.5h2.5"/><path d="M9.5 10l3.2 7H5.5"/></svg>`;
     const HIKE_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="1.8"/><path d="M11 21l2-6-2.5-2.5 1-5 3 3.5h3M10.5 7.5 7.5 9l-1 4M13 15l2.5 6M17.5 10v11"/></svg>`;
     function activityCursorSvg(t) {
@@ -3177,7 +3228,7 @@
       if (t.wx && !t.cm && (CATS[t.c]?.group === "bike" || t.c === "hike")) {
         const tTxt = t.wx.t1 === t.wx.t2 ? fmtTemp(t.wx.t1) : `${isImperial() ? Math.round(t.wx.t1 * 9 / 5 + 32) : t.wx.t1}–${fmtTemp(t.wx.t2)}`;
         const rainTxt = t.wx.p > 0 ? ` · ${tr("oborine", "precip")} ${t.wx.p} mm` : "";
-        wxEl.innerHTML = `${wxIc(t.wx.ic)} ${tr("Vrijeme", "Weather")}: ${tTxt} · ${esc(t.wx.txt)} · ${tr("vjetar", "wind")} ${fmtSpd(t.wx.w, 0)}${rainTxt}`;
+        wxEl.innerHTML = `${wxIc(t.wx.ic)} ${tr("Vrijeme", "Weather")}: ${tTxt} · ${esc(fmtWxText(t.wx.txt))} · ${tr("vjetar", "wind")} ${fmtSpd(t.wx.w, 0)}${rainTxt}`;
       } else {
         wxEl.textContent = "";
       }
@@ -9280,7 +9331,7 @@
     document.getElementById("homePlaceSearchBtn").onclick = () => searchPlaceRoutes(document.getElementById("homeSearchInput")?.value || "", true);
     document.getElementById("homeSyncMapBtn").onclick = () => {
       syncHomeFiltersToMap(false);
-      showSyncToast(`Karta ažurirana (${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)}).`, "ok");
+      showSyncToast(tr(`Karta ažurirana (${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)}).`, `Map updated (${filteredTracks.length} ${fmtRuteWord(filteredTracks.length)}).`), "ok");
     };
     document.getElementById("homeClearSearchBtn").onclick = clearAllSearchFilters;
     document.getElementById("mapPlaceBtn").onclick = () => searchPlaceRoutes(document.getElementById("searchInput")?.value || "", true);
@@ -9295,7 +9346,7 @@
     document.getElementById("editGoalBtn").onclick = () => {
       let cur = 3000;
       try { cur = parseInt(localStorage.getItem("moje_rute_year_goal_km") || "3000", 10); } catch (_) {}
-      const val = prompt("Unesi godišnji cilj kilometara:", String(cur));
+      const val = prompt(tr("Unesi godišnji cilj kilometara:", "Enter annual distance goal (km):"), String(cur));
       if (val !== null) {
         const num = parseInt(val, 10);
         if (num >= 100 && num <= 50000) {
