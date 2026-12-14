@@ -22,6 +22,6 @@
   </div>
 </div>
 {%- set is_en = config.theme.language == "en" -%}
-<a class="mr-docs-app-btn" href="https://moje-rute-app.github.io/moje-rute/app/?app=1{{ '&lang=en' if is_en else '' }}">
-  <span aria-hidden="true">▶</span> <span>{{ "Open App" if is_en else "Otvori aplikaciju" }}</span>
+<a class="mr-docs-app-btn" href="https://moje-rute-app.github.io/moje-rute/app/?app=1{{ '&lang=en' if is_en else '' }}" aria-label="{{ "Open App" if is_en else "Otvori aplikaciju" }}">
+  <span aria-hidden="true">▶</span> <span class="mr-docs-app-lbl">{{ "Open App" if is_en else "Otvori aplikaciju" }}</span>
 </a>

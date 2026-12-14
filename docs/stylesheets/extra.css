@@ -14,3 +14,8 @@
 @media (max-width: 480px) {
   .mr-docs-app-btn { padding: 4px 9px; font-size: .64rem; margin-left: 4px; }
 }
+@media (max-width: 379px) {
+  /* Uski mobiteli (360 px Android): samo ▶, da tražilica ostane u zaglavlju i nema vodoravnog skrolanja. */
+  .mr-docs-app-btn { padding: 4px 10px; font-size: .8rem; }
+  .mr-docs-app-lbl { display: none; }
+}
