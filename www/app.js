@@ -3716,7 +3716,7 @@
       }
     };
 
-    // Endurain Analytics & Summary (full view)
+    // Statistika i analitika (puni prikaz)
     let activeTab = "summary";
     let selectedStatsYear = years.length ? years[years.length - 1] : null;
     let top10Cat = "all";
@@ -6622,7 +6622,7 @@
       }
     };
 
-    // Modal za preimenovanje i promjenu kategorije rute (uz sync na Garmin Connect)
+    // Modal za uređivanje rute (naziv, kategorija, oprema; Garmin sync samo na self-hostedu)
     const editTrackModal = document.getElementById("editTrackModal");
     const editNameInput = document.getElementById("editNameInput");
     const editTypeWrap = document.getElementById("editTypeWrap");
@@ -8175,7 +8175,7 @@
       resetBtn.addEventListener("click", resetCamera);
     })();
 
-    // --- Endurain Theme, View Router (Pregled / Karta ruta) i Home Dashboard ---
+    // --- Tema, View Router (Pregled / Karta / Planirano / Statistika) i Home Dashboard ---
     let appView = "home"; // Početni ekran je Pregled
     let homeStatMetric = "dist";
     let homeFeedFilter = "long";
