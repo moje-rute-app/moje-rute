@@ -4,3 +4,13 @@
   --md-primary-fg-color--dark: #005b94;
   --md-accent-fg-color: #29a9f8;
 }
+.mr-docs-app-btn {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: 8px;
+  padding: 5px 12px; border-radius: 999px; white-space: nowrap; flex-shrink: 0;
+  background: #ffffff; color: #005b94 !important; font-size: .7rem; font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .2); transition: transform .12s, background .15s;
+}
+.mr-docs-app-btn:hover { background: #e0f2fe; transform: translateY(-1px); }
+@media (max-width: 480px) {
+  .mr-docs-app-btn { padding: 4px 9px; font-size: .64rem; margin-left: 4px; }
+}

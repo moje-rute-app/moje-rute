@@ -43,7 +43,6 @@ markdown_extensions:
       permalink: true
 
 extra:
-  homepage: "https://moje-rute-app.github.io/moje-rute/app/?app=1&lang=en"
   alternate:
     - name: Hrvatski
       link: /moje-rute/docs/
@@ -53,7 +52,6 @@ extra:
       lang: en
 
 nav:
-  - Open the app: "https://moje-rute-app.github.io/moje-rute/app/?app=1&lang=en"
   - Home: index.md
   - How to Use the App: upute-za-koristenje.md
   - User Guide: korisnicki-vodic.md

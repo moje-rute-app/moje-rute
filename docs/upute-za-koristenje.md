@@ -4,7 +4,7 @@ description: "Upute za korištenje Moje Rute korak po korak: prijava, uvoz cijel
 
 # Upute za korištenje (korak po korak)
 
-Ove upute su za tebe ako koristiš Stravu, Garmin Connect ili Komoot, a ne zanimaju te tehnički detalji. Ne trebaš ništa instalirati ni postavljati: aplikacija radi u pregledniku na računalu i mobitelu. Iz dokumentacije se u aplikaciju vraćaš klikom na logo gore lijevo ili na **Otvori aplikaciju** u izborniku.
+Ove upute su za tebe ako koristiš Stravu, Garmin Connect ili Komoot, a ne zanimaju te tehnički detalji. Ne trebaš ništa instalirati ni postavljati: aplikacija radi u pregledniku na računalu i mobitelu. Iz dokumentacije se u aplikaciju vraćaš klikom na gumb **Otvori aplikaciju** u gornjoj traci zaglavlja.
 
 !!! tip "Ukratko: od nule do karte svih ruta za deset minuta"
     1. [Otvori aplikaciju](../../app/?app=1) i klikni **Prijavi se s Googleom**.

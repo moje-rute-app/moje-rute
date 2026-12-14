@@ -2171,16 +2171,21 @@ test("docs: mkdocs nav HR i EN imaju iste stranice istim redoslijedom i isti CSS
   );
 });
 
-test("docs: logo i prva stavka izbornika vode u aplikaciju (HR i EN)", () => {
-  const app = "https://moje-rute-app.github.io/moje-rute/app/?app=1";
-  for (const [f, url, label] of [["mkdocs.yml", app, "Otvori aplikaciju"], ["mkdocs.en.yml", `${app}&lang=en`, "Open the app"]]) {
+test("docs: gumb Otvori aplikaciju u zaglavlju vodi u aplikaciju, nav ima samo docs (HR i EN)", () => {
+  for (const [f, home] of [["mkdocs.yml", "Početna: index.md"], ["mkdocs.en.yml", "Home: index.md"]]) {
     const p = path.join(ROOT, f);
     if (!fs.existsSync(p)) continue; // privatni repo nema docs/
     const yml = fs.readFileSync(p, "utf8");
     assert.ok(/^\s+logo:\s+assets\/favicon\.svg\s*$/m.test(yml), `${f}: logo mora biti ikona aplikacije`);
-    assert.ok(yml.includes(`homepage: "${url}"`), `${f}: klik na logo mora voditi u aplikaciju`);
+    assert.ok(!yml.includes("homepage:"), `${f}: logo vodi na početnu dokumentacije, ne izvan docsa`);
     const nav = yml.slice(yml.indexOf("\nnav:"));
-    assert.ok(nav.startsWith(`\nnav:\n  - ${label}: "${url}"\n`), `${f}: prva stavka izbornika mora biti ${label}`);
+    assert.ok(nav.startsWith(`\nnav:\n  - ${home}\n`), `${f}: prva stavka izbornika mora biti ${home}`);
+  }
+  const altPath = path.join(ROOT, "overrides", "partials", "alternate.html");
+  if (fs.existsSync(altPath)) {
+    const altHtml = fs.readFileSync(altPath, "utf8");
+    assert.ok(altHtml.includes('class="mr-docs-app-btn"'), "Zaglavlje dokumentacije mora imati gumb .mr-docs-app-btn");
+    assert.ok(altHtml.includes("https://moje-rute-app.github.io/moje-rute/app/?app=1"), "Gumb mora voditi na /app/?app=1");
   }
 });
 

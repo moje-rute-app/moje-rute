@@ -4,7 +4,7 @@ description: "Step-by-step guide to Moje Rute: sign-in, importing your full Stra
 
 # How to use the app (step by step)
 
-This guide is for you if you use Strava, Garmin Connect or Komoot and don't care about the technical details. There is nothing to install or set up: the app runs in the browser on your computer and phone. From the docs you get back to the app by clicking the logo in the top left or **Open the app** in the menu.
+This guide is for you if you use Strava, Garmin Connect or Komoot and don't care about the technical details. There is nothing to install or set up: the app runs in the browser on your computer and phone. From the docs you get back to the app by clicking **Open App** in the top header bar.
 
 !!! tip "In short: from zero to a map of all your routes in ten minutes"
     1. [Open the app](../../../app/?app=1&lang=en) and click **Sign in with Google**.
