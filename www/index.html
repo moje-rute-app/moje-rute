@@ -13,7 +13,7 @@
   <title>Moje rute</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
-  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" integrity="sha384-MinO0mNliZ3vwppuPOUnGa+iq619pfMhLVUXfC4LHwSCvF9H+6P/KO4Q7qBOYV5V" crossorigin="anonymous" />
   <style>
@@ -1140,13 +1140,15 @@
           <div id="homeDbMeta" style="font-size:12px;color:var(--muted);line-height:1.45;margin-bottom:10px;"></div>
           <div style="display:flex;flex-direction:column;gap:7px;">
             <button id="homeUploadBtn" class="pill-btn brand" style="justify-content:center;"><svg class="ico" aria-hidden="true"><use href="#i-upload"/></svg> <span data-en="Upload GPX / FIT / TCX / ZIP">Učitaj GPX / FIT / TCX / ZIP</span></button>
-            <button id="homeSyncBtn" class="pill-btn" style="justify-content:center;"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> <span>Sync Garmin Connect</span></button>
+            <button id="homeSyncBtn" class="pill-btn" style="display:none;justify-content:center;"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> <span>Sync Garmin Connect</span></button>
             <button id="homeApiTokenBtn" type="button" class="mini-btn" style="display:none;justify-content:center;border-color:rgba(245,158,11,0.45);color:var(--m-cal);" title="Unesi MOJE_RUTE_API_TOKEN za pristup API-ju" data-en-title="Enter MOJE_RUTE_API_TOKEN for API access" data-en="Enter API token">Unesi API token</button>
             <div id="homeLocalTools" style="display:none;gap:6px;flex-wrap:wrap;">
               <button id="exportLocalBtn" class="mini-btn" title="Izvezi lokalne rute u JSON" data-en-title="Export local routes to JSON"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg> <span data-en="Export JSON">Izvoz JSON</span></button>
               <button id="clearLocalBtn" class="mini-btn" style="color:var(--m-hr);" title="Obriši sve lokalne rute iz IndexedDB" data-en-title="Delete all local routes from IndexedDB"><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg> <span data-en="Clear local">Očisti lokalno</span></button>
+              <button id="clearSamplesBtn" type="button" class="mini-btn" style="display:none;flex:1 1 100%;color:var(--amber);" title="Obriši samo učitane ogledne rute bez diranja tvojih ruta" data-en-title="Delete only loaded sample routes without touching your own routes" data-en="Remove sample routes">Ukloni ogledne rute</button>
               <button id="applyPrivacyLocalBtn" type="button" class="mini-btn" style="display:none;flex:1 1 100%;" title="Ponovno odreži postojeće lokalne rute prema spremljenim privacy zonama" data-en-title="Re-trim existing local routes using saved privacy zones" data-en="Apply privacy zones">Primijeni privacy zone</button>
             </div>
+            <button id="loadDemoSamplesBtn" type="button" class="mini-btn" style="display:none;" title="Učitaj probne rute u svoj prikaz (ne šalju se na Drive)" data-en-title="Load sample routes into your view (never synced to Drive)" data-en="Load sample routes">Učitaj probne rute</button>
             <button id="toggleDemoHideBtn" class="mini-btn" style="display:none;" data-en="Open app">Otvori aplikaciju</button>
             <button id="openPrivacyModalBtn" type="button" class="mini-btn" title="Postavi privacy zone i mjesta vožnje na posao" data-en-title="Configure privacy zones and commute places" data-en="Privacy zones & Work">Privacy zone &amp; Posao</button>
             <div id="gdriveBox" class="gdrive-box" style="display:none;">
@@ -1337,7 +1339,7 @@
         </div>
         <div id="plannedToolsRow" class="quick-row" style="display:none;margin-top:0;margin-bottom:6px;">
           <button id="openUploadBtn" class="mini-btn" style="border-color:#e879f9;color:#f5d0fe;"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg> <span data-en="Upload GPX/FIT">Učitaj GPX/FIT</span></button>
-          <button id="syncGarminBtn" class="mini-btn" style="border-color:var(--accent);color:#bae6fd;"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> <span>Sync Connect</span></button>
+          <button id="syncGarminBtn" class="mini-btn" style="display:none;border-color:var(--accent);color:#bae6fd;"><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg> <span>Sync Connect</span></button>
         </div>
       </div>
 
@@ -1765,6 +1767,6 @@
   <script src="tracks_data.demo.js"></script>
   <script src="cloud-config.js"></script>
   <script src="cloud-account.js?v=6e7640d3"></script>
-  <script src="app.js?v=7b344b96"></script>
+  <script src="app.js?v=e4be541d"></script>
 </body>
 </html>

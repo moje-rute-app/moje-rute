@@ -1,9 +1,9 @@
-const CACHE_NAME = "moje-rute-v68-7b344b96";
+const CACHE_NAME = "moje-rute-v68-e4be541d";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
 const MAX_TILE_CACHE_ENTRIES = 1200;
 const MAX_APP_CACHE_ENTRIES = 80;
-const STATIC_ASSETS = ["./", "./index.html", "./app.js", "./cloud-account.js", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
+const STATIC_ASSETS = ["./", "./index.html", "./app.js", "./cloud-account.js", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 const CDN_HOSTS = ["unpkg.com"];
 const TILE_HOSTS = [
   "mt0.google.com", "mt1.google.com", "mt2.google.com", "mt3.google.com",

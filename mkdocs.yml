@@ -9,6 +9,7 @@ theme:
   name: material
   custom_dir: overrides
   language: hr
+  favicon: assets/favicon.svg
   palette:
     - scheme: slate
       primary: custom

@@ -76,7 +76,7 @@ jobs:
           python3 - <<'PY'
           import os, pathlib, re
           tok = os.environ.get("CF_WEB_ANALYTICS_TOKEN", "").strip()
-          targets = [pathlib.Path("_pages/index.html"), *pathlib.Path("_pages/docs").rglob("*.html")]
+          targets = [pathlib.Path("_pages/index.html"), pathlib.Path("_pages/en/index.html"), *pathlib.Path("_pages/docs").rglob("*.html")]
           if tok:
               assert re.fullmatch(r"[A-Za-z0-9_-]{16,128}", tok), "Neispravan CF_WEB_ANALYTICS_TOKEN format"
               tag = f'<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon=\'{{"token": "{tok}"}}\'></script>'

@@ -1605,10 +1605,15 @@ test("fix/i18n-2: guard za prijevode u index.html, fmtNum bez hardkodiranog hr-H
   const sitePath = path.join(ROOT, "site", "index.html");
   if (fs.existsSync(sitePath)) {
     const siteHtml = fs.readFileSync(sitePath, "utf8");
-    assert.ok(siteHtml.includes("if (persist) localStorage.setItem(\"moje_rute_lang\""), "site/index.html smije spremati jezik samo kod ručnog klika");
-    assert.ok(siteHtml.includes("Three ways to use it"), "site/index.html mora imati EN prijevod za #nacini-rada");
-    assert.ok(siteHtml.includes("Key app features"), "site/index.html mora imati EN prijevod za #mogucnosti");
-    assert.ok(siteHtml.includes("footAuthor:"), "site/index.html mora imati EN prijevod za footer");
+    assert.ok(siteHtml.includes('<link rel="canonical" href="https://moje-rute-app.github.io/moje-rute/" />'), "site/index.html mora imati statični canonical");
+    assert.ok(siteHtml.includes('hreflang="en" href="https://moje-rute-app.github.io/moje-rute/en/"'), "site/index.html mora imati hreflang za /en/");
+    const siteEnPath = path.join(ROOT, "site", "en", "index.html");
+    assert.ok(fs.existsSync(siteEnPath), "Nedostaje statični site/en/index.html");
+    const siteEnHtml = fs.readFileSync(siteEnPath, "utf8");
+    assert.ok(siteEnHtml.includes('<html lang="en">'), "site/en/index.html mora imati lang='en'");
+    assert.ok(siteEnHtml.includes("Three ways to use it"), "site/en/index.html mora imati EN prijevod za #nacini-rada");
+    assert.ok(siteEnHtml.includes("Key app features"), "site/en/index.html mora imati EN prijevod za #mogucnosti");
+    assert.ok(siteEnHtml.includes("My Routes v0.9.1"), "site/en/index.html mora imati EN prijevod za footer");
   }
 
   assert.ok(script.includes("function updateSidebarModeCounts("), "Nedostaje updateSidebarModeCounts u www/app.js");
@@ -2406,7 +2411,7 @@ test("fix/d1-wipe-privacy: clearLocalPrivacySettings brise privacy i commute klj
 // ---------------------------------------------------------------------------
 test("podrška: svi revolut.me linkovi su isti, valjani i otvaraju se s noopener noreferrer", () => {
   const files = [
-    "site/index.html", "www/index.html", "www/app.js", "README.md",
+    "site/index.html", "site/en/index.html", "www/index.html", "www/app.js", "README.md",
     "docs/index.md", "docs/en/index.md",
   ];
   const urls = new Set();
@@ -2435,7 +2440,7 @@ test("podrška: svi revolut.me linkovi su isti, valjani i otvaraju se s noopener
 });
 
 test("podrška: nema Revolut/payment skripti, iframeova ni drugih servisa za donacije", () => {
-  for (const f of ["site/index.html", "www/index.html", "www/app.js"]) {
+  for (const f of ["site/index.html", "site/en/index.html", "www/index.html", "www/app.js"]) {
     if (!fs.existsSync(path.join(ROOT, f))) continue; // privatni repo nema site/
     const src = fs.readFileSync(path.join(ROOT, f), "utf8");
     assert.doesNotMatch(src, /<(script|iframe|img)[^>]*revolut/i, `${f} ne smije učitavati ništa s Revoluta`);
@@ -2529,4 +2534,51 @@ test("fix/mobile-stats-overview: tabovi statistike se lome u redove, lijevi izbo
   assert.ok(html.includes(".feed-metrics { grid-template-columns: repeat(3, 1fr);"), "Kartice aktivnosti na mobitelu zadržavaju 3 stupca");
   assert.ok(html.includes("body.view-map #langToggleBtn, body.view-map #themeToggleBtn, body.view-map #helpBtn { display: none; }"), "U prikazu Karta na mobitelu skrivaju se sekundarni gumbi");
   assert.ok(script.includes("syncHomeDrawerPlacement") && script.includes("mHomeDrawerBody"), "app.js premješta Bazu ruta, Sažetak i Ciljeve u lijevi drawer na mobitelu");
+});
+
+test("site: SEO, pristupačnost (redoslijed naslova, jedinstveni linkovi) i FAQPage JSON-LD", () => {
+  for (const rel of ["site/index.html", "site/en/index.html"]) {
+    const p = path.join(ROOT, rel);
+    if (!fs.existsSync(p)) continue;
+    const html = fs.readFileSync(p, "utf8");
+    assert.ok(html.includes('"@type": "FAQPage"'), `${rel} mora imati FAQPage JSON-LD`);
+    assert.ok(html.includes('id="faq"'), `${rel} mora imati vidljivu #faq sekciju`);
+    assert.ok(!html.includes("navigator.language"), `${rel} ne smije automatski mijenjati jezik po navigator.language`);
+    const headings = [...html.matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]));
+    for (let i = 1; i < headings.length; i++) {
+      assert.ok(headings[i] <= headings[i - 1] + 1, `${rel} preskače razinu naslova: h${headings[i - 1]} -> h${headings[i]}`);
+    }
+    const imgs = html.match(/<img\b[^>]*>/g) || [];
+    for (const img of imgs) {
+      assert.match(img, /width="\d+"/, `${rel}: slika bez width: ${img}`);
+      assert.match(img, /height="\d+"/, `${rel}: slika bez height: ${img}`);
+    }
+  }
+});
+
+test("Garmin UI bez poslužitelja: server_planned skriven i sync gumbi početno skriveni", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(script.includes("serverOpt.hidden = !serverApiAvailable;"), "server_planned opcija mora biti skrivena kad nema poslužitelja");
+  assert.match(html, /id="homeSyncBtn"[^>]*style="[^"]*display:\s*none/, "#homeSyncBtn mora biti početno skriven u HTML-u");
+  assert.match(html, /id="syncGarminBtn"[^>]*style="[^"]*display:\s*none/, "#syncGarminBtn mora biti početno skriven u HTML-u");
+});
+
+test("ogledne rute: izolirane od Google Drivea i JSON izvoza, brišu se zasebno", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(html.includes('id="clearSamplesBtn"'), "Nedostaje gumb #clearSamplesBtn");
+  assert.ok(html.includes('id="loadDemoSamplesBtn"'), "Nedostaje gumb #loadDemoSamplesBtn");
+  assert.ok(script.includes("function isSampleRoute("), "Nedostaje isSampleRoute");
+  assert.ok(script.includes("const ownLocalRoutes = LOCAL_ROUTES.filter(r => !isSampleRoute(r));"), "pullAndMerge mora isključiti ogledne rute");
+  assert.ok(script.includes("const ownLocalCount = LOCAL_ROUTES.filter(r => !isSampleRoute(r)).length;"), "ensureBoundAccount mora isključiti ogledne rute");
+  assert.ok(script.includes("const ownOnly = LOCAL_ROUTES.filter(r => !isSampleRoute(r));"), "exportLocalBtn mora isključiti ogledne rute");
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "www", "manifest.webmanifest"), "utf8"));
+  assert.ok(manifest.icons.some((i) => i.src === "icon-maskable-512.png" && i.purpose === "maskable"), "manifest mora koristiti maskable PNG za purpose=maskable");
+  const iFn = script.indexOf("function isSampleRoute(");
+  const iFnEnd = script.indexOf("async function loadSampleZipPack(", iFn);
+  const ctx = {};
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(iFn, iFnEnd), ctx);
+  assert.equal(ctx.isSampleRoute({ id: "sample-1" }), true);
+  assert.equal(ctx.isSampleRoute({ id: "abc", sample: true }), true);
+  assert.equal(ctx.isSampleRoute({ id: "user_1" }), false);
 });

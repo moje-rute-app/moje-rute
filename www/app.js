@@ -6006,6 +6006,7 @@
       const serverOpt = Array.from(uploadTargetSel.options || []).find(o => o.value === "server_planned");
       if (serverOpt) {
         serverOpt.disabled = !serverApiAvailable;
+        serverOpt.hidden = !serverApiAvailable;
         const baseTxt = serverOpt.textContent.replace(/\s*\((?:samo self-hosted|self-hosted only)\)\s*$/, "");
         const _tr = typeof tr === "function" ? tr : (h) => h;
         const suffix = _tr(" (samo self-hosted)", " (self-hosted only)");
@@ -6125,28 +6126,54 @@
       }
     }
 
-    async function loadSampleZipPack() {
-      const resp = await fetch("./primjeri.zip", { cache: "no-cache" });
-      if (!resp.ok) throw new Error(tr(`Ne mogu preuzeti ogledni paket (HTTP ${resp.status}).`, `Cannot download sample pack (HTTP ${resp.status}).`));
-      const buf = await resp.arrayBuffer();
+    function isSampleRoute(r) {
+      return !!(r && (r.sample === true || String(r.id || "").startsWith("sample-")));
+    }
+
+    async function loadSampleZipPack(useFullDemo = false) {
+      if (DEMO_ONLY) { showDemoOnlyNotice(); return; }
       const nowIso = new Date().toISOString();
-      const stats = { skipped: 0 };
-      const added = await parseAnyRouteFile("primjeri.zip", buf, "", "", "completed", { forceSportOverride: false, stats });
-      for (const it of added) {
-        if (!it.updated_at) it.updated_at = nowIso;
+      let added = [];
+      if (useFullDemo && window.GARMIN_MAP_DEMO_DATA) {
+        const d = window.GARMIN_MAP_DEMO_DATA;
+        const srcAll = [
+          ...(Array.isArray(d.tracks) ? d.tracks : []),
+          ...(Array.isArray(d.planned) ? d.planned.map(p => ({ ...p, c: "planned" })) : [])
+        ];
+        added = srcAll.map((r) => ({
+          ...r,
+          id: String(r.id || "").startsWith("sample-") ? String(r.id) : `sample-${r.id}`,
+          sample: true,
+          local: true,
+          updated_at: nowIso
+        }));
+      } else {
+        const resp = await fetch("./primjeri.zip", { cache: "no-cache" });
+        if (!resp.ok) throw new Error(tr(`Ne mogu preuzeti ogledni paket (HTTP ${resp.status}).`, `Cannot download sample pack (HTTP ${resp.status}).`));
+        const buf = await resp.arrayBuffer();
+        const stats = { skipped: 0 };
+        added = await parseAnyRouteFile("primjeri.zip", buf, "", "", "completed", { forceSportOverride: false, stats });
+        for (const it of added) {
+          it.id = String(it.id || "").startsWith("sample-") ? String(it.id) : `sample-${it.id}`;
+          it.sample = true;
+          it.local = true;
+          if (!it.updated_at) it.updated_at = nowIso;
+        }
       }
-      clearDriveTombstonesFor(added.map(r => r.id));
       await MojeRuteDB.putMany(added);
       await refreshFromLocalDb(added.length ? added[0].id : null);
       maybeAutoHideDemoRoutes();
-      await syncCloudIfSignedIn();
       const totalKm = added.reduce((s, r) => s + (r.km || 0), 0);
-      showSyncToast(tr(`Učitano u preglednik: ${added.length} ${fmtRuteWord(added.length)} (${fmtDist(totalKm, 1)}).`, `Loaded in browser: ${added.length} ${fmtRuteWord(added.length)} (${fmtDist(totalKm, 1)}).`), "ok", 5000);
+      showSyncToast(tr(`Učitano oglednih ruta: ${added.length} (${fmtDist(totalKm, 1)}). Ne šalju se na Google Drive.`, `Loaded sample routes: ${added.length} (${fmtDist(totalKm, 1)}). Not synced to Google Drive.`), "ok", 5000);
       if (uploadModal) uploadModal.classList.remove("open");
     }
     const loadSamplesModalBtn = document.getElementById("loadSamplesModalBtn");
     if (loadSamplesModalBtn) {
-      loadSamplesModalBtn.onclick = () => loadSampleZipPack().catch(e => showSyncToast(e.message, "err"));
+      loadSamplesModalBtn.onclick = () => loadSampleZipPack(false).catch(e => showSyncToast(e.message, "err"));
+    }
+    const loadDemoSamplesBtn = document.getElementById("loadDemoSamplesBtn");
+    if (loadDemoSamplesBtn) {
+      loadDemoSamplesBtn.onclick = () => loadSampleZipPack(true).catch(e => showSyncToast(e.message, "err"));
     }
     document.getElementById("openUploadBtn").onclick = () => openUploadModal("server_planned");
     document.getElementById("openUploadQuickBtn").onclick = () => openUploadModal();
@@ -8362,6 +8389,8 @@
       const localTools = document.getElementById("homeLocalTools");
       const demoToggleBtn = document.getElementById("toggleDemoHideBtn");
       const localCnt = LOCAL_ROUTES.length;
+      const sampleCnt = LOCAL_ROUTES.filter(isSampleRoute).length;
+      const sampleNote = sampleCnt > 0 ? tr(` (Ogledne rute: ${sampleCnt})`, ` (Sample routes: ${sampleCnt})`) : "";
       const tokenNote = (serverApiAvailable && serverAuthRequired && !serverTokenValid)
         ? tr(" (Server aktivan — potreban API token.)", " (Server active — API token required.)")
         : "";
@@ -8380,8 +8409,8 @@
       } else if (localCnt > 0) {
         badge.textContent = `IndexedDB (${localCnt})`;
         meta.textContent = tr(
-          `Koristiš lokalne podatke spremljene privatno u pregledniku (${TRACKS.length} aktivnosti, ${PLANNED.length} planiranih).${tokenNote}`,
-          `Using local data stored privately in your browser (${TRACKS.length} activities, ${PLANNED.length} planned).${tokenNote}`
+          `Koristiš lokalne podatke spremljene privatno u pregledniku (${TRACKS.length} aktivnosti, ${PLANNED.length} planiranih).${sampleNote}${tokenNote}`,
+          `Using local data stored privately in your browser (${TRACKS.length} activities, ${PLANNED.length} planned).${sampleNote}${tokenNote}`
         );
       } else {
         badge.textContent = serverApiAvailable ? tr("Server spreman", "Server ready") : (IS_DEMO_MODE ? tr("Demo način", "Demo mode") : tr("Spreman za rute", "Ready for routes"));
@@ -8399,6 +8428,13 @@
       if (typeof syncUploadTargetUi === "function") syncUploadTargetUi();
       if (tokBtn) tokBtn.style.display = (serverApiAvailable && serverAuthRequired && !serverTokenValid) ? "inline-flex" : "none";
       localTools.style.display = localCnt > 0 ? "flex" : "none";
+      const clrSampBtn = document.getElementById("clearSamplesBtn");
+      if (clrSampBtn) {
+        clrSampBtn.style.display = sampleCnt > 0 ? "inline-flex" : "none";
+        clrSampBtn.textContent = `${tr("Ukloni ogledne rute", "Remove sample routes")} (${sampleCnt})`;
+      }
+      const loadDemoSampBtn = document.getElementById("loadDemoSamplesBtn");
+      if (loadDemoSampBtn) loadDemoSampBtn.style.display = (!DEMO_ONLY && sampleCnt === 0) ? "inline-flex" : "none";
       const apBtn = document.getElementById("applyPrivacyLocalBtn");
       if (apBtn) apBtn.style.display = (localCnt > 0 && getEffectiveBrowserPrivacyZones().length > 0) ? "inline-flex" : "none";
       if (DEMO_ONLY) {
@@ -9224,8 +9260,12 @@
       }
     };
     document.getElementById("exportLocalBtn").onclick = () => {
-      if (!LOCAL_ROUTES.length) return;
-      const blob = new Blob([JSON.stringify({ tracks: LOCAL_ROUTES }, null, 2)], { type: "application/json" });
+      const ownOnly = LOCAL_ROUTES.filter(r => !isSampleRoute(r));
+      if (!ownOnly.length) {
+        showSyncToast(tr("Nema vlastitih lokalnih ruta za izvoz (ogledne rute se ne izvoze).", "No own local routes to export (sample routes are excluded)."), "");
+        return;
+      }
+      const blob = new Blob([JSON.stringify({ tracks: ownOnly }, null, 2)], { type: "application/json" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `moje-rute-lokalno-${new Date().toISOString().slice(0, 10)}.json`;
@@ -9355,7 +9395,8 @@
         if (!account) account = await Cloud.fetchDriveAccount(await getSession().ensureToken({ interactive: false }), (u, o) => gfetch(u, o));
         const pid = account.permissionId;
         const stored = owner.get();
-        const decision = Cloud.decideAccountBinding({ storedOwner: stored, currentOwner: pid, localCount: LOCAL_ROUTES.length });
+        const ownLocalCount = LOCAL_ROUTES.filter(r => !isSampleRoute(r)).length;
+        const decision = Cloud.decideAccountBinding({ storedOwner: stored, currentOwner: pid, localCount: ownLocalCount });
         if (decision === "proceed") {
           if (stored !== pid) { saveDriveTombstones([]); owner.set(pid); }
           return true;
@@ -9363,7 +9404,7 @@
         if (decision === "foreign") {
           const v = await askChoice(
             tr("Na ovom uređaju su rute drugog Google računa", "This device has routes of another Google account"),
-            tr(`U ovom pregledniku je ${LOCAL_ROUTES.length} ${fmtRuteWord(LOCAL_ROUTES.length)} koje pripadaju drugom Google računu. One se neće spremiti na tvoj račun. Ako su tvoje i želiš ih sačuvati, odustani, prijavi se onim računom ili ih prvo izvezi.`, `This browser has ${LOCAL_ROUTES.length} ${fmtRuteWord(LOCAL_ROUTES.length)} that belong to another Google account. They will not be saved to your account. If they are yours and you want to keep them, cancel, sign in with that account or export them first.`),
+            tr(`U ovom pregledniku je ${ownLocalCount} ${fmtRuteWord(ownLocalCount)} koje pripadaju drugom Google računu. One se neće spremiti na tvoj račun. Ako su tvoje i želiš ih sačuvati, odustani, prijavi se onim računom ili ih prvo izvezi.`, `This browser has ${ownLocalCount} ${fmtRuteWord(ownLocalCount)} that belong to another Google account. They will not be saved to your account. If they are yours and you want to keep them, cancel, sign in with that account or export them first.`),
             [{ label: tr("Obriši ih s uređaja i nastavi", "Delete them from this device and continue"), value: "wipe", danger: true }, { label: tr("Odustani", "Cancel"), value: "cancel", primary: true }]
           );
           if (v !== "wipe") { await signOut({ ask: false }); return false; }
@@ -9374,7 +9415,7 @@
         if (decision === "claim") {
           const v = await askChoice(
             tr("Spremiti postojeće rute na ovaj račun?", "Save existing routes to this account?"),
-            tr(`U ovom pregledniku je ${LOCAL_ROUTES.length} ${fmtRuteWord(LOCAL_ROUTES.length)} spremljenih bez prijave. Želiš li ih spremiti na svoj Google Drive i vidjeti ih i na drugim uređajima?`, `This browser has ${LOCAL_ROUTES.length} ${fmtRuteWord(LOCAL_ROUTES.length)} saved without signing in. Save them to your Google Drive and see them on your other devices too?`),
+            tr(`U ovom pregledniku je ${ownLocalCount} ${fmtRuteWord(ownLocalCount)} spremljenih bez prijave. Želiš li ih spremiti na svoj Google Drive i vidjeti ih i na drugim uređajima?`, `This browser has ${ownLocalCount} ${fmtRuteWord(ownLocalCount)} saved without signing in. Save them to your Google Drive and see them on your other devices too?`),
             [{ label: tr("Spremi postojeće rute na ovaj račun", "Save existing routes to this account"), value: "claim", primary: true }, { label: tr("Odustani od prijave", "Cancel sign-in"), value: "cancel" }]
           );
           if (v !== "claim") { await signOut({ ask: false }); return false; }
@@ -9445,8 +9486,9 @@
           let inbox = { fileIds: [], items: [] };
           try { inbox = await pullGarminInbox(); } catch (e) { console.warn("Garmin inbox:", e && e.message); }
           const tombsBefore = loadDriveTombstones();
-          const inboxSplit = Cloud.splitInboxItems(inbox.items, [...remoteItems, ...LOCAL_ROUTES, ...tombsBefore]);
-          const state = mergeRouteVaultState([...LOCAL_ROUTES, ...inboxSplit.fresh], remoteItems, tombsBefore);
+          const ownLocalRoutes = LOCAL_ROUTES.filter(r => !isSampleRoute(r));
+          const inboxSplit = Cloud.splitInboxItems(inbox.items, [...remoteItems, ...ownLocalRoutes, ...tombsBefore]);
+          const state = mergeRouteVaultState([...ownLocalRoutes, ...inboxSplit.fresh], remoteItems, tombsBefore);
           saveDriveTombstones(state.tombstones);
           for (const tb of state.tombstones) {
             await MojeRuteDB.remove(tb.id);
@@ -9813,6 +9855,19 @@
 
     const applyPrivBtn = document.getElementById("applyPrivacyLocalBtn");
     if (applyPrivBtn) applyPrivBtn.onclick = () => applyPrivacyZonesToLocalRoutes().catch(e => showSyncToast(e.message, "err"));
+
+    const clearSamplesBtn = document.getElementById("clearSamplesBtn");
+    if (clearSamplesBtn) {
+      clearSamplesBtn.onclick = async () => {
+        const samples = LOCAL_ROUTES.filter(isSampleRoute);
+        if (!samples.length) return;
+        for (const r of samples) {
+          await MojeRuteDB.remove(r.id);
+        }
+        await refreshFromLocalDb(null);
+        showSyncToast(tr(`Uklonjeno oglednih ruta: ${samples.length}. Tvoje rute ostaju netaknute.`, `Removed sample routes: ${samples.length}. Your own routes are untouched.`), "ok");
+      };
+    }
 
     document.getElementById("clearLocalBtn").onclick = async () => {
       if (!confirm(tr(`Obrisati svih ${LOCAL_ROUTES.length} lokalno spremljenih ${fmtRuteWord(LOCAL_ROUTES.length)} iz preglednika? (Google Drive backup ostaje netaknut.)`, `Delete all ${LOCAL_ROUTES.length} locally saved ${fmtRuteWord(LOCAL_ROUTES.length)} from browser? (Google Drive backup remains untouched.)`))) return;

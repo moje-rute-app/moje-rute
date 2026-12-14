@@ -27,7 +27,7 @@ hr, en = pages("docs"), pages("docs/en")
 assert hr and en, "Docs nisu izgrađeni prije generiranja sitemapa"
 
 entries = []
-landing = [("hr", BASE + "?lang=hr"), ("en", BASE + "?lang=en"), ("x-default", BASE)]
+landing = [("hr", BASE), ("en", BASE + "en/"), ("x-default", BASE)]
 for _, u in landing:
     entries.append((u, landing))
 for rel in hr:

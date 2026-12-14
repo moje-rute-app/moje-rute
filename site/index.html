@@ -8,8 +8,8 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Moje Rute" />
   <meta property="og:url" content="https://moje-rute-app.github.io/moje-rute/" />
-  <meta property="og:title" content="Moje Rute — sve tvoje rute na jednoj karti" />
-  <meta property="og:description" content="Besplatna open-source web aplikacija za rekreativce: sve GPS rute na karti, heatmapa, 3D teren i statistika. Podaci ostaju kod tebe." />
+  <meta property="og:title" content="Moje Rute — Sve vaše rute na jednoj karti" />
+  <meta property="og:description" content="Besplatna open-source web aplikacija za rekreativce: sve GPS rute na karti, heatmapa, 3D teren i statistika. Vaši podaci ostaju kod vas." />
   <meta property="og:image" content="https://moje-rute-app.github.io/moje-rute/img/og-landing-2.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -19,8 +19,9 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#10141a" />
   <meta name="google-site-verification" content="5S41TtZ6ebej9qDxyXBRJw1Vg_MNfDUiC3HKbyGnHuw" />
-  <link rel="alternate" hreflang="hr" href="https://moje-rute-app.github.io/moje-rute/?lang=hr" />
-  <link rel="alternate" hreflang="en" href="https://moje-rute-app.github.io/moje-rute/?lang=en" />
+  <link rel="canonical" href="https://moje-rute-app.github.io/moje-rute/" />
+  <link rel="alternate" hreflang="hr" href="https://moje-rute-app.github.io/moje-rute/" />
+  <link rel="alternate" hreflang="en" href="https://moje-rute-app.github.io/moje-rute/en/" />
   <link rel="alternate" hreflang="x-default" href="https://moje-rute-app.github.io/moje-rute/" />
   <link rel="icon" type="image/svg+xml" href="./app/icon.svg" />
   <script type="application/ld+json">
@@ -94,6 +95,53 @@
         "isPartOf": {
           "@id": "https://moje-rute-app.github.io/#website"
         }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://moje-rute-app.github.io/moje-rute/#faq",
+        "inLanguage": "hr",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Je li aplikacija Moje Rute stvarno besplatna?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Da. Moje Rute je besplatan open-source projekt pod MIT licencom, bez pretplate, oglasa i zaključanih mogućnosti. Karta svih GPX ruta, osobna heatmapa, 3D teren, analiza uspona i osvojeni kvadrati dostupni su za 0 €."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Gdje se spremaju moji GPS podaci i tko ih vidi?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Vaše rute ostaju isključivo u vašem pregledniku (IndexedDB) ili u skrivenoj mapi vašeg osobnog Google Drivea (appDataFolder). Aplikacija nema središnji poslužitelj koji prikuplja vaše tragove, a ugrađene Privacy zone automatski režu kućnu i poslovnu adresu."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Koje formate podržava i radi li uvoz Garmin / Strava izvoza?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Podržani su pojedinačni GPX, FIT, TCX, KML/KMZ i JSON zapisi, kao i cjeloviti GDPR izvozi iz Garmina i Strave (.zip arhive s ugniježđenim datotekama i activities.csv) uz automatsku deduplikaciju."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Radi li aplikacija bez interneta i na mobitelu?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Da. Moje Rute je Progressive Web App (PWA) prilagođen za računalo i mobitel. Nakon instalacije ili prvog učitavanja spremljene rute i osnovno sučelje rade i offline."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Po čemu se razlikuje kao besplatna alternativa za Stravin heatmap?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Osim osobne heatmape biciklističkih i planinarskih ruta bez mjesečne naknade, Moje Rute nudi 3D Kocku reljefa, animirani 3D Flyover, analizu uspona (ClimbPro), praćenje osvojenih kvadrata i potpunu kontrolu nad vašim podacima."
+            }
+          }
+        ]
       }
     ]
   }
@@ -309,8 +357,8 @@
       </div>
       <nav id="navLinks" class="nav-links" aria-label="Glavna navigacija">
         <a class="nav-link" href="#bez-pretplate">Bez pretplate</a>
-        <a class="nav-link" href="#nacini-rada">Načini rada</a>
         <a class="nav-link" href="#mogucnosti">Mogućnosti</a>
+        <a class="nav-link" href="#nacini-rada">Načini rada</a>
         <a class="nav-link" href="./docs/">Dokumentacija</a>
         <a class="nav-link" href="./docs/privatni-podaci-i-google-drive/">Privatnost</a>
         <a class="nav-link" href="https://github.com/moje-rute-app/moje-rute" target="_blank" rel="noopener">GitHub</a>
@@ -320,17 +368,17 @@
           <svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Otvori aplikaciju
         </a>
       </nav>
-      <button id="siteLangBtn" class="btn btn-sec" style="padding:7px 11px;font-size:12.5px;min-width:44px;" type="button" title="Jezik / Language">HR</button>
+      <a id="siteLangBtn" class="btn btn-sec" style="padding:7px 11px;font-size:12.5px;min-width:44px;" href="./en/" hreflang="en" lang="en" title="Switch to English">EN</a>
     </div>
   </header>
 
   <main class="wrap">
     <section class="hero">
       <span class="pill">Besplatno i otvoreno · Bez oglasa i praćenja · Vaši podaci ostaju samo vaši</span>
-      <h1>Svi vaši tragovi na jednoj karti.<br/>Napredna analitika bez pretplate.</h1>
+      <h1>Sve vaše GPS rute i aktivnosti na jednoj karti.<br/>Napredna analitika bez pretplate.</h1>
       <p>
-        Svi vaši biciklistički, pješački i planinarski tragovi te planirane rute vidljivi odjednom na jednoj brzoj karti — uz trenutno filtriranje po sportu, godini, mjestu ili vožnjama na posao.
-        Toplinska karta (heatmapa), 3D prikaz terena i Flyover, analiza uspona, osvojeni kvadrati i praćenje forme — sve što drugi naplaćuju, ovdje je besplatno i čuva vašu privatnost.
+        Svi vaši biciklistički, pješački i planinarski tragovi te planirane rute vidljivi odjednom na jednoj brzoj karti — karta svih GPX ruta uz trenutno filtriranje po sportu, godini, mjestu ili vožnjama na posao.
+        Heatmapa biciklističkih ruta, 3D prikaz terena i Flyover, analiza uspona, osvojeni kvadrati i praćenje forme — besplatna alternativa za Stravin heatmap koja čuva vašu privatnost.
       </p>
       <div class="cta-row">
         <a class="btn btn-primary" href="./app/?app=1" style="flex-direction:column;align-items:flex-start;gap:2px;line-height:1.2;">
@@ -355,7 +403,7 @@
         </div>
         <div class="showcase-grid">
           <div>
-            <h3 style="margin:0 0 8px;font-size:18px;">Sve rute odjednom na jednoj karti + pametno filtriranje</h3>
+            <h2 style="margin:0 0 8px;font-size:18px;">Sve rute odjednom na jednoj karti + pametno filtriranje</h2>
             <p style="margin:0;color:var(--muted);font-size:13.5px;">
               Umjesto pretraživanja aktivnosti jednu po jednu, na jednoj karti odmah vidite cijelu svoju arhivu i filtrirate je u sekundi — po sportu, datumu, krugu oko mjesta ili bez vožnji na posao.
               Klikom na bilo koju rutu otvarate visinski profil s usponima, podlogu staze (asfalt, makadam, šumski put), 3D reljef i animirani 3D prelet (Flyover).
@@ -391,6 +439,57 @@
       </div>
     </section>
 
+    <section id="mogucnosti">
+      <div class="sec-head">
+        <h2>Ključne mogućnosti aplikacije</h2>
+        <p>Tamna i svijetla tema, prilagođeno za računalo i mobitel — prikazi iz ugrađene demo verzije.</p>
+      </div>
+      <div class="grid-2">
+        <div class="shot-card">
+          <img class="shot-img" src="./img/demo-sve-rute.jpg" alt="Sve biciklističke i planinarske rute na jednoj karti Hrvatske" width="1024" height="504" loading="lazy" />
+          <div class="shot-cap">
+            <h3><svg class="ico" style="color:var(--accent);" aria-hidden="true"><use href="#i-map"/></svg> Sve rute na jednoj karti</h3>
+            <p>Cjelokupna arhiva vidljiva odjednom s brzim filterima po sportu, godini, lokaciji i vožnjama na posao.</p>
+          </div>
+        </div>
+        <div class="shot-card">
+          <img class="shot-img" src="./img/demo-heatmapa.jpg" alt="Osobna toplinska karta ruta na tamnoj podlozi" width="1024" height="504" loading="lazy" />
+          <div class="shot-cap">
+            <h3><svg class="ico" style="color:var(--accent);" aria-hidden="true"><use href="#i-map"/></svg> Osobna Heatmapa &amp; Slojevi</h3>
+            <p>Osobna toplinska karta prolazaka uz dodatne biciklističke, planinarske i javne slojeve staza.</p>
+          </div>
+        </div>
+        <div class="shot-card">
+          <img class="shot-img" src="./img/demo-3d-kocka.jpg" alt="3D Kocka reljefa terena iznad Karlobaga i Velebita" width="1024" height="504" loading="lazy" />
+          <div class="shot-cap">
+            <h3><svg class="ico" style="color:var(--amber);" aria-hidden="true"><use href="#i-cube"/></svg> 3D Kocka terena &amp; 3D Flyover</h3>
+            <p>Interaktivni 3D prikaz reljefa i nagiba terena te animirani 3D prelet rute s prikazom najviše točke i brzine.</p>
+          </div>
+        </div>
+        <div class="shot-card">
+          <img class="shot-img" src="./img/demo-usponi.jpg" alt="Visinski profil rute i kategorizacija uspona na Velebitu" width="1024" height="504" loading="lazy" />
+          <div class="shot-cap">
+            <h3><svg class="ico" style="color:var(--green);" aria-hidden="true"><use href="#i-activity"/></svg> Visinski profil &amp; Usponi (ClimbPro)</h3>
+            <p>Automatska kategorizacija uspona, analiza podloge staze te interaktivni pregled profila visine.</p>
+          </div>
+        </div>
+        <div class="shot-card">
+          <img class="shot-img" src="./img/demo-trendovi.jpg" alt="Analiza trendova, sezonalnosti i distribucije duljina" width="1024" height="504" loading="lazy" />
+          <div class="shot-cap">
+            <h3><svg class="ico" style="color:var(--green);" aria-hidden="true"><use href="#i-activity"/></svg> Statistika, Trendovi &amp; Forma</h3>
+            <p>Mjesečni i godišnji trendovi, sezonalnost, zone pulsa, praćenje forme treninga i usporedba rekorda.</p>
+          </div>
+        </div>
+        <div class="shot-card">
+          <img class="shot-img" src="./img/demo-kvadrati.jpg" alt="Osvojeni kvadrati na karti i Max Kvadrat 3x3" width="1024" height="504" loading="lazy" />
+          <div class="shot-cap">
+            <h3><svg class="ico" style="color:var(--hr);" aria-hidden="true"><use href="#i-shield"/></svg> Osvojeni kvadrati, Navigacija &amp; Privatnost</h3>
+            <p>Praćenje osvojenih kvadrata s Max Kvadratom, navigacija na terenu i ugrađene Privacy zone — bez praćenja.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="nacini-rada">
       <div class="sec-head">
         <h2>Tri načina korištenja — po vašoj mjeri</h2>
@@ -403,7 +502,7 @@
           <p>Najbrži način bez prijave i bez ikakvog podešavanja.</p>
           <ul class="clean">
             <li>12 demo ruta + 2 planirane trase (cesta, gravel, MTB, planinarenje)</li>
-            <li>Povucite i ispustite GPX, FIT, TCX, KML ili Garmin/Strava <code>.zip</code></li>
+            <li>Uvoz Garmin / Strava izvoza: povucite GPX, FIT, TCX, KML ili <code>.zip</code> arhivu</li>
             <li>Podaci ostaju isključivo na vašem uređaju</li>
             <li>Radi i offline kao instalirana aplikacija na mobitelu ili računalu</li>
           </ul>
@@ -433,60 +532,38 @@
       </div>
     </section>
 
-    <section id="mogucnosti">
+    <section id="faq">
       <div class="sec-head">
-        <h2>Ključne mogućnosti aplikacije</h2>
-        <p>Tamna i svijetla tema, prilagođeno za računalo i mobitel — prikazi iz ugrađene demo verzije.</p>
+        <h2>Česta pitanja</h2>
+        <p>Najvažniji odgovori o privatnosti, formatima datoteka i načinu rada.</p>
       </div>
       <div class="grid-2">
-        <div class="shot-card">
-          <img class="shot-img" src="./img/demo-sve-rute.jpg" alt="Sve biciklističke i planinarske rute na jednoj karti Hrvatske" loading="lazy" />
-          <div class="shot-cap">
-            <h3><svg class="ico" style="color:var(--accent);" aria-hidden="true"><use href="#i-map"/></svg> Sve rute na jednoj karti</h3>
-            <p>Cjelokupna arhiva vidljiva odjednom s brzim filterima po sportu, godini, lokaciji i vožnjama na posao.</p>
-          </div>
+        <div class="card">
+          <h3>Je li aplikacija Moje Rute stvarno besplatna?</h3>
+          <p>Da. Moje Rute je besplatan open-source projekt pod MIT licencom, bez pretplate, oglasa i zaključanih mogućnosti. Karta svih GPX ruta, osobna heatmapa, 3D teren, analiza uspona i osvojeni kvadrati dostupni su za 0 €.</p>
         </div>
-        <div class="shot-card">
-          <img class="shot-img" src="./img/demo-heatmapa.jpg" alt="Osobna toplinska karta ruta na tamnoj podlozi" loading="lazy" />
-          <div class="shot-cap">
-            <h3><svg class="ico" style="color:var(--accent);" aria-hidden="true"><use href="#i-map"/></svg> Osobna Heatmapa &amp; Slojevi</h3>
-            <p>Osobna toplinska karta prolazaka uz dodatne biciklističke, planinarske i javne slojeve staza.</p>
-          </div>
+        <div class="card">
+          <h3>Gdje se spremaju moji GPS podaci i tko ih vidi?</h3>
+          <p>Vaše rute ostaju isključivo u vašem pregledniku (IndexedDB) ili u skrivenoj mapi vašeg osobnog Google Drivea (<code>appDataFolder</code>). Aplikacija nema središnji poslužitelj koji prikuplja vaše tragove, a ugrađene Privacy zone automatski režu kućnu i poslovnu adresu.</p>
         </div>
-        <div class="shot-card">
-          <img class="shot-img" src="./img/demo-3d-kocka.jpg" alt="3D Kocka reljefa terena iznad Karlobaga i Velebita" loading="lazy" />
-          <div class="shot-cap">
-            <h3><svg class="ico" style="color:var(--amber);" aria-hidden="true"><use href="#i-cube"/></svg> 3D Kocka terena &amp; 3D Flyover</h3>
-            <p>Interaktivni 3D prikaz reljefa i nagiba terena te animirani 3D prelet rute s prikazom najviše točke i brzine.</p>
-          </div>
+        <div class="card">
+          <h3>Koje formate podržava i radi li uvoz Garmin / Strava izvoza?</h3>
+          <p>Podržani su pojedinačni GPX, FIT, TCX, KML/KMZ i JSON zapisi, kao i cjeloviti GDPR izvozi iz Garmina i Strave (<code>.zip</code> arhive s ugniježđenim datotekama i <code>activities.csv</code>) uz automatsku deduplikaciju.</p>
         </div>
-        <div class="shot-card">
-          <img class="shot-img" src="./img/demo-usponi.jpg" alt="Visinski profil rute i kategorizacija uspona na Velebitu" loading="lazy" />
-          <div class="shot-cap">
-            <h3><svg class="ico" style="color:var(--green);" aria-hidden="true"><use href="#i-activity"/></svg> Visinski profil &amp; Usponi (ClimbPro)</h3>
-            <p>Automatska kategorizacija uspona, analiza podloge staze te interaktivni pregled profila visine.</p>
-          </div>
+        <div class="card">
+          <h3>Radi li aplikacija bez interneta i na mobitelu?</h3>
+          <p>Da. Moje Rute je Progressive Web App (PWA) prilagođen za računalo i mobitel. Nakon instalacije ili prvog učitavanja spremljene rute i osnovno sučelje rade i offline.</p>
         </div>
-        <div class="shot-card">
-          <img class="shot-img" src="./img/demo-trendovi.jpg" alt="Analiza trendova, sezonalnosti i distribucije duljina" loading="lazy" />
-          <div class="shot-cap">
-            <h3><svg class="ico" style="color:var(--green);" aria-hidden="true"><use href="#i-activity"/></svg> Statistika, Trendovi &amp; Forma</h3>
-            <p>Mjesečni i godišnji trendovi, sezonalnost, zone pulsa, praćenje forme treninga i usporedba rekorda.</p>
-          </div>
-        </div>
-        <div class="shot-card">
-          <img class="shot-img" src="./img/demo-kvadrati.jpg" alt="Osvojeni kvadrati na karti i Max Kvadrat 3x3" loading="lazy" />
-          <div class="shot-cap">
-            <h3><svg class="ico" style="color:var(--hr);" aria-hidden="true"><use href="#i-shield"/></svg> Osvojeni kvadrati, Navigacija &amp; Privatnost</h3>
-            <p>Praćenje osvojenih kvadrata s Max Kvadratom, navigacija na terenu i ugrađene Privacy zone — bez praćenja.</p>
-          </div>
+        <div class="card">
+          <h3>Po čemu se razlikuje kao besplatna alternativa za Stravin heatmap?</h3>
+          <p>Osim osobne heatmape biciklističkih i planinarskih ruta bez mjesečne naknade, Moje Rute nudi 3D Kocku reljefa, animirani 3D Flyover, analizu uspona (ClimbPro), praćenje osvojenih kvadrata i potpunu kontrolu nad vašim podacima.</p>
         </div>
       </div>
     </section>
 
     <footer>
       <div class="foot-in">
-        <span>Moje Rute v0.9.1 · Open-source projekt pod MIT licencom · Autor: Igor Mihevc (<a href="https://www.linkedin.com/in/igor-m-233625a/" target="_blank" rel="noopener noreferrer">LinkedIn</a> · <a href="https://github.com/igormihevc" target="_blank" rel="noopener noreferrer">GitHub</a>)</span>
+        <span>Moje Rute v0.9.1 · Open-source projekt pod MIT licencom · Autor: Igor Mihevc (<a href="https://www.linkedin.com/in/igor-m-233625a/" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn profil autora Igora Mihevca">LinkedIn</a> · <a href="https://github.com/igormihevc" target="_blank" rel="noopener noreferrer" aria-label="GitHub profil autora Igora Mihevca">GitHub</a>)</span>
         <div class="foot-links">
           <a href="./app/?app=1">Otvori aplikaciju</a>
           <a href="./app/?demo=1">Demo</a>
@@ -502,245 +579,16 @@
   </main>
   <script>
     (() => {
-      const HR_TITLE = document.title;
-      const META_DESC = document.querySelector('meta[name="description"]');
-      const HR_DESC = META_DESC ? META_DESC.getAttribute("content") : "";
-      const EN = {
-        title: "My Routes — All your routes on one map · Free & Private PWA",
-        desc: "Open-source PWA map for all your cycling, walking and hiking routes, 3D terrain & Flyover, personal heatmap and training analytics without subscriptions.",
-        nav: ["No Subscription", "How It Works", "Features", "Docs", "Privacy", "Open App"],
-        pill: "Free & Open Source · No Ads, No Tracking · Your GPS Data Stays Yours",
-        h1: "All your routes on one map.<br/>Pro analytics without subscriptions.",
-        heroSub: "Every cycling, walking and hiking track plus planned routes visible at once on one fast map — with instant filtering by sport, year, place or commute. Personal heatmap, 3D terrain & Flyover, climb grading, explorer squares and training load — free and private in your browser.",
-        ctaApp: "Open App",
-        ctaAppSub: "sign in with Google or local in browser",
-        ctaDemo: "Try Demo (no sign-in)",
-        ctaDocs: "Documentation",
-        ctaPriv: "Privacy & $0 forever",
-        showHead: ['<strong style="color:var(--accent);">Built-in Demo</strong> · 12 demo activities + 2 planned routes + import your GPX/FIT/ZIP files', 'Runs in browser · No registration or subscription'],
-        showTitle: "All routes at once on one map + smart filtering",
-        showDesc: "Instead of opening activities one by one, see your entire archive at once on one map and filter it in seconds — by sport, date, radius around a place, or excluding commutes. Click any route for elevation profile & climbs, trail surface (paved, gravel, forest), 3D terrain and animated 3D Flyover.",
-        kpis: [
-          ["In Browser", "Routes stay on your device"],
-          ["Google Drive", "Sync without a third-party server"],
-          ["3D & Heatmap", "Terrain relief, Flyover & heatmap"],
-          ["Form & Climbs", "Training load, HR & climb grading"]
-        ],
-        valTag: "What other platforms put behind a paywall",
-        valTitle: "All pro features for $0 — without selling your GPS tracks",
-        valDesc: "Commercial platforms charge monthly fees for personal heatmaps, 3D video flyovers, fitness curves and tile hunting while storing your movement history on their servers. My Routes never sends your routes to our server: save locally in your browser or sync with your own Google Drive, with built-in Privacy Zones.",
-        badges: [
-          ["$0", "All routes at once on one map + filters"],
-          ["$0", "Personal heatmap & explorer squares"],
-          ["$0", "3D terrain & video Flyover"],
-          ["$0", "Climb grading, surface & fitness load"],
-          ["100%", "Private — browser or your Google Drive"]
-        ],
-        modesHead: "Three ways to use it — tailored to you",
-        modesSub: "Start in your browser in seconds, or host your own server for automated Garmin sync.",
-        modes: [
-          {
-            tag: "1. Instant in browser",
-            h3: "Demo + Local Storage",
-            p: "The fastest way with zero sign-in and zero setup.",
-            li: [
-              "12 demo routes + 2 planned tracks (road, gravel, MTB, hiking)",
-              "Drag & drop GPX, FIT, TCX, KML or Garmin/Strava <code>.zip</code>",
-              "Data stays strictly on your own device",
-              "Works offline as an installed PWA on phone or desktop"
-            ]
-          },
-          {
-            tag: "2. Personal Cloud (optional)",
-            h3: "Your Google Drive",
-            p: "Sync routes between phone and desktop without any middleman.",
-            li: [
-              "Stored in a hidden app folder in your Google Drive",
-              "The app cannot see any other file in your Google Drive",
-              "One-click sign-in, no passwords stored by us",
-              "Automatic multi-device merge without duplicates"
-            ]
-          },
-          {
-            tag: "3. For power users",
-            h3: "Self-Hosted Server",
-            p: "Full control and automated archive sync for technical users.",
-            li: [
-              "Easy Docker deployment on a home server or NAS",
-              "Automated sync with your Garmin Connect account",
-              "Basic Auth + API token access protection",
-              "Step-by-step setup guide in the documentation"
-            ]
-          }
-        ],
-        featHead: "Key app features",
-        featSub: "Dark and light theme, adapted for desktop and mobile — screenshots from the built-in demo.",
-        shots: [
-          { alt: "All cycling and hiking routes on one map", h3: "All routes on one map", p: "Your entire archive visible at once with fast filters by sport, year, location and commutes." },
-          { alt: "Personal route heatmap on a dark basemap", h3: "Personal Heatmap & Layers", p: "Personal route density heatmap alongside cycling, hiking and public GPS trail overlays." },
-          { alt: "3D terrain cube showing elevation and steepness", h3: "3D Terrain Cube & 3D Flyover", p: "Interactive 3D terrain relief and slope angles plus an animated 3D route flyover with peak & speed markers." },
-          { alt: "Route elevation profile and climb grading", h3: "Elevation Profile & Climbs (ClimbPro)", p: "Automatic climb categorization, trail surface breakdown and interactive elevation scrubbing." },
-          { alt: "Trends, seasonality and distance distribution charts", h3: "Stats, Trends & Training Form", p: "Monthly and yearly trends, seasonality, heart rate zones, fitness/fatigue curve and personal records." },
-          { alt: "Explorer tiles grid and Max Square 3x3 on map", h3: "Explorer Squares, Navigation & Privacy", p: "Explorer Tiles & Max Square tracking, live turn-by-turn navigation and built-in Privacy Zones — zero tracking." }
-        ],
-        footAuthor: 'My Routes v0.9.1 · Open-source project under MIT license · Author: Igor Mihevc (<a href="https://www.linkedin.com/in/igor-m-233625a/" target="_blank" rel="noopener noreferrer">LinkedIn</a> · <a href="https://github.com/igormihevc" target="_blank" rel="noopener noreferrer">GitHub</a>)',
-        footLinks: ["Open App", "Demo", "Documentation", "Self-Hosted", "Privacy & Google Drive", "GitHub", "Report a bug", "Support the project (Revolut)"]
-      };
-      const storeOrig = (el) => { if (el && !el.dataset.hr) el.dataset.hr = el.innerHTML; };
-      const setHtml = (el, txt, isEn) => {
-        if (!el) return;
-        storeOrig(el);
-        el.innerHTML = isEn ? txt : el.dataset.hr;
-      };
-      const applySiteLang = (lang, persist = false) => {
-        const isEn = lang === "en";
-        try {
-          if (persist) localStorage.setItem("moje_rute_lang", lang);
-          document.documentElement.lang = lang;
-        } catch (_) {}
-        document.title = isEn ? EN.title : HR_TITLE;
-        if (META_DESC) META_DESC.setAttribute("content", isEn ? EN.desc : HR_DESC);
-        const lbtn = document.getElementById("siteLangBtn");
-        if (lbtn) lbtn.textContent = lang.toUpperCase();
-
-        const navLinks = Array.from(document.querySelectorAll(".nav-links .nav-link"));
-        navLinks.slice(0, 5).forEach((el, i) => setHtml(el, EN.nav[i], isEn));
-        if (navLinks[3]) navLinks[3].href = isEn ? "./docs/en/" : "./docs/";
-        if (navLinks[4]) navLinks[4].href = isEn ? "./docs/en/privatni-podaci-i-google-drive/" : "./docs/privatni-podaci-i-google-drive/";
-        const navMenuBtn = document.getElementById("navMenuBtn");
-        if (navMenuBtn) navMenuBtn.setAttribute("aria-label", isEn ? "Menu" : "Izbornik");
-        const navSupport = document.getElementById("navSupportLink");
-        if (navSupport) {
-          const label = navSupport.querySelector(".support-label");
-          if (label) label.textContent = isEn ? "Support the author" : "Podrži autora";
-          navSupport.title = isEn ? "Support the author via Revolut (recipient: Igor M)" : "Podrži autora preko Revoluta (primatelj: Igor M)";
-        }
-
-        const navApp = document.getElementById("navAppBtn");
-        const navDemo = document.getElementById("navDemoBtn");
-        if (navApp) {
-          storeOrig(navApp);
-          navApp.innerHTML = isEn ? `<svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> ${EN.nav[5]}` : navApp.dataset.hr;
-          navApp.href = isEn ? "./app/?app=1&lang=en" : "./app/?app=1";
-        }
-        if (navDemo) navDemo.href = isEn ? "./app/?demo=1&lang=en" : "./app/?demo=1";
-
-        [
-          [".hero .pill", EN.pill],
-          [".hero h1", EN.h1],
-          [".hero > p", EN.heroSub],
-          [".showcase-grid h3", EN.showTitle],
-          [".showcase-grid p", EN.showDesc],
-          ["#bez-pretplate .mode-tag", EN.valTag],
-          ["#bez-pretplate h2", EN.valTitle],
-          ["#bez-pretplate p", EN.valDesc],
-          ["#nacini-rada .sec-head h2", EN.modesHead],
-          ["#nacini-rada .sec-head p", EN.modesSub],
-          ["#mogucnosti .sec-head h2", EN.featHead],
-          ["#mogucnosti .sec-head p", EN.featSub],
-          ["footer .foot-in > span", EN.footAuthor]
-        ].forEach(([sel, txt]) => setHtml(document.querySelector(sel), txt, isEn));
-
-        document.querySelectorAll(".showcase-head > span").forEach((el, i) => setHtml(el, EN.showHead[i], isEn));
-        document.querySelectorAll(".showcase .kpi-grid .kpi").forEach((el, i) => {
-          const st = el.querySelector("strong"), sp = el.querySelector("span");
-          if (EN.kpis[i]) { setHtml(st, EN.kpis[i][0], isEn); setHtml(sp, EN.kpis[i][1], isEn); }
-        });
-
-        document.querySelectorAll("#bez-pretplate .free-badge").forEach((el, i) => {
-          storeOrig(el);
-          el.innerHTML = (isEn && EN.badges[i]) ? `<em>${EN.badges[i][0]}</em> ${EN.badges[i][1]}` : el.dataset.hr;
-        });
-
-        const ctaRows = document.querySelectorAll(".hero .cta-row a");
-        if (ctaRows[0]) {
-          ctaRows[0].href = isEn ? "./app/?app=1&lang=en" : "./app/?app=1";
-          setHtml(ctaRows[0].querySelector("span"), `<svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> ${EN.ctaApp}`, isEn);
-          setHtml(ctaRows[0].querySelector("small"), EN.ctaAppSub, isEn);
-        }
-        if (ctaRows[1]) {
-          ctaRows[1].href = isEn ? "./app/?demo=1&lang=en" : "./app/?demo=1";
-          setHtml(ctaRows[1], `<svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> ${EN.ctaDemo}`, isEn);
-        }
-        if (ctaRows[2]) {
-          ctaRows[2].href = isEn ? "./docs/en/" : "./docs/";
-          setHtml(ctaRows[2], `<svg class="ico" aria-hidden="true"><use href="#i-book"/></svg> ${EN.ctaDocs}`, isEn);
-        }
-        if (ctaRows[3]) {
-          setHtml(ctaRows[3], `<svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg> ${EN.ctaPriv}`, isEn);
-        }
-
-        document.querySelectorAll("#nacini-rada .mode-card").forEach((card, i) => {
-          const m = EN.modes[i];
-          if (!m) return;
-          setHtml(card.querySelector(".mode-tag"), m.tag, isEn);
-          setHtml(card.querySelector("h3"), m.h3, isEn);
-          setHtml(card.querySelector("p"), m.p, isEn);
-          card.querySelectorAll("ul.clean li").forEach((li, liIdx) => {
-            if (m.li[liIdx]) setHtml(li, m.li[liIdx], isEn);
-          });
-        });
-
-        document.querySelectorAll("#mogucnosti .shot-card").forEach((card, i) => {
-          const s = EN.shots[i];
-          if (!s) return;
-          const img = card.querySelector("img");
-          if (img) {
-            if (!img.dataset.hrAlt) img.dataset.hrAlt = img.getAttribute("alt") || "";
-            img.setAttribute("alt", isEn ? s.alt : img.dataset.hrAlt);
-          }
-          const h3 = card.querySelector(".shot-cap h3");
-          if (h3) {
-            storeOrig(h3);
-            const ico = h3.querySelector("svg");
-            h3.innerHTML = isEn && ico ? `${ico.outerHTML} ${s.h3}` : (isEn ? s.h3 : h3.dataset.hr);
-          }
-          setHtml(card.querySelector(".shot-cap p"), s.p, isEn);
-        });
-
-        const footLinks = document.querySelectorAll("footer .foot-links a");
-        footLinks.forEach((a, i) => {
-          if (EN.footLinks[i]) setHtml(a, EN.footLinks[i], isEn);
-        });
-        if (footLinks[0]) footLinks[0].href = isEn ? "./app/?app=1&lang=en" : "./app/?app=1";
-        if (footLinks[1]) footLinks[1].href = isEn ? "./app/?demo=1&lang=en" : "./app/?demo=1";
-        if (footLinks[2]) footLinks[2].href = isEn ? "./docs/en/" : "./docs/";
-        if (footLinks[3]) footLinks[3].href = isEn ? "./docs/en/self-hosted/" : "./docs/self-hosted/";
-        if (footLinks[4]) footLinks[4].href = isEn ? "./docs/en/privatni-podaci-i-google-drive/" : "./docs/privatni-podaci-i-google-drive/";
-      };
-
-      // ?lang=hr|en u URL-u ima prednost (Google i dijeljeni linkovi dobiju točan jezik).
-      // Bez parametra: spremljeni izbor, pa jezik preglednika (x-default ponašanje).
-      let urlLang = null;
       try {
-        const q = new URLSearchParams(location.search).get("lang");
-        if (q === "hr" || q === "en") urlLang = q;
+        if (new URLSearchParams(location.search).get("lang") === "en") {
+          location.replace("./en/" + location.hash);
+          return;
+        }
       } catch (_) {}
-      let lang = "hr";
-      try {
-        const saved = localStorage.getItem("moje_rute_lang");
-        const navL = String(navigator.language || "").toLowerCase();
-        if (urlLang) lang = urlLang;
-        else if (saved === "en" || saved === "hr") lang = saved;
-        else if (navL && !navL.startsWith("hr")) lang = "en";
-      } catch (_) {}
-      // Canonical: svaka jezična varijanta je kanonska sama sebi.
-      const canon = document.createElement("link");
-      canon.rel = "canonical";
-      canon.href = "https://moje-rute-app.github.io/moje-rute/" + (urlLang ? "?lang=" + urlLang : "");
-      document.head.appendChild(canon);
       const btn = document.getElementById("siteLangBtn");
-      if (btn) btn.onclick = () => {
-        const cur = document.documentElement.lang === "en" ? "en" : "hr";
-        const next = cur === "en" ? "hr" : "en";
-        applySiteLang(next, true);
-        if (urlLang) {
-          try { history.replaceState(null, "", "?lang=" + next + location.hash); } catch (_) {}
-          urlLang = next;
-          canon.href = "https://moje-rute-app.github.io/moje-rute/?lang=" + next;
-        }
-      };
-      applySiteLang(lang, false);
+      if (btn) btn.addEventListener("click", () => {
+        try { localStorage.setItem("moje_rute_lang", "en"); } catch (_) {}
+      });
       const navMenuBtn = document.getElementById("navMenuBtn");
       const navLinksEl = document.getElementById("navLinks");
       const closeNavMenu = () => {
