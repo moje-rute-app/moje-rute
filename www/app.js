@@ -6066,7 +6066,8 @@
       const isServer = serverApiAvailable && uploadTargetSel.value === "server_planned";
       uploadGarminRow.style.display = isServer ? "flex" : "none";
     }
-    uploadTargetSel.addEventListener("change", syncUploadTargetUi);
+    let uploadTargetUserChanged = false;
+    uploadTargetSel.addEventListener("change", () => { uploadTargetUserChanged = true; syncUploadTargetUi(); });
     syncUploadTargetUi();
 
     function detectUploadTypeFromXml(doc, ext) {
@@ -6102,6 +6103,7 @@
       if (DEMO_ONLY) { showDemoOnlyNotice(); return; }
       uploadStatus.textContent = "";
       uploadTypeUserChanged = false;
+      uploadTargetUserChanged = Boolean(defaultTarget);
       const dRow = document.getElementById("uploadDateRow");
       const dInp = document.getElementById("uploadDateInp");
       const sStrip = document.getElementById("uploadSamplesStrip");
@@ -6162,9 +6164,13 @@
                 const detected = detectUploadTypeFromXml(doc, ext);
                 if (detected) uploadTypeEl.value = detected;
               }
-              if (dRow && (ext === ".gpx" || ext === ".kml")) {
+              if (ext === ".gpx" || ext === ".kml") {
                 const hasTime = !!doc.querySelector("trkpt > time, rtept > time, when, TimeStamp > when");
-                dRow.style.display = hasTime ? "none" : "block";
+                if (!hasTime && !uploadTargetUserChanged && uploadTargetSel && uploadTargetSel.value === "idb_completed") {
+                  uploadTargetSel.value = "idb_planned";
+                  syncUploadTargetUi();
+                }
+                if (dRow) dRow.style.display = (hasTime || (uploadTargetSel && uploadTargetSel.value === "idb_planned")) ? "none" : "block";
               }
             } catch (_) {}
           }).catch(() => {});
@@ -6706,8 +6712,15 @@
 
     function buildEditedLocalTrack(rec, { name, activityType = "", cm = undefined } = {}) {
       const out = { ...rec, n: String(name || rec.n || "").trim(), updated_at: new Date().toISOString(), local: true };
-      if (rec.c !== "planned") {
-        const mapped = mapSportToCat(activityType || rec.ty || "", Number(rec.km || 0), Number(rec.spd || 0), "completed");
+      const targetType = String(activityType || "").trim();
+      if (targetType === "planned" || (!targetType && rec.c === "planned")) {
+        out.c = "planned";
+        out.ty = "planned";
+        out.cm = 0;
+        out.cm_src = "manual";
+      } else {
+        const fallbackTy = rec.c === "planned" ? "cycling" : (rec.ty || "");
+        const mapped = mapSportToCat(targetType || fallbackTy, Number(rec.km || 0), Number(rec.spd || 0), "completed");
         const norm = normalizeCategory(mapped.c, mapped.ty, cm, "manual");
         out.ty = mapped.ty;
         out.c = norm.c;
@@ -6730,20 +6743,27 @@
       if (!selectedTrack || isDemoTrack(selectedTrack)) return;
       const t = selectedTrack;
       const isPlan = t.c === "planned";
+      const isLocalTarget = isLocalEditTarget(t);
       const isGarminAct = canSyncEditToGarmin(t);
       document.getElementById("editTrackSub").textContent = isPlan
         ? `${tr("Planirana ruta", "Planned route")} · ${fmtDist(t.km, 1)}`
         : `${t.d} ${tr("u", "at")} ${t.t} · ${fmtDist(t.km, 1)} · ID ${t.id}`;
       editNameInput.value = t.n || "";
-      editTypeWrap.style.display = isPlan ? "none" : "";
-      if (!isPlan) editTypeSel.value = defaultTypeForTrack(t);
+      const planOpt = Array.from(editTypeSel.options || []).find(o => o.value === "planned");
+      if (planOpt) {
+        planOpt.disabled = !isLocalTarget;
+        planOpt.hidden = !isLocalTarget;
+      }
+      editTypeWrap.style.display = (isPlan && !isLocalTarget) ? "none" : "";
+      if (!isPlan || isLocalTarget) editTypeSel.value = isPlan ? "planned" : defaultTypeForTrack(t);
       if (editCommuteWrap && editCommuteChk) {
-        const showCm = !isPlan && isBikeEditType(editTypeSel.value);
+        const showCommute = () => isBikeEditType(editTypeSel.value) && editTypeSel.value !== "planned";
+        const showCm = (!isPlan || isLocalTarget) && showCommute();
         editCommuteWrap.style.display = showCm ? "flex" : "none";
         editCommuteChk.checked = showCm && Boolean(t.cm);
         if (editTypeSel) {
           editTypeSel.onchange = () => {
-            editCommuteWrap.style.display = (!isPlan && isBikeEditType(editTypeSel.value)) ? "flex" : "none";
+            editCommuteWrap.style.display = showCommute() ? "flex" : "none";
           };
         }
       }
@@ -6783,11 +6803,15 @@
         if (isLocalTarget) {
           const allLocal = await MojeRuteDB.getAll();
           const existing = allLocal.find(r => r && r.id === t.id) || { ...t, local: true };
+          const selType = editTypeSel.value;
           const updated = buildEditedLocalTrack(existing, {
             name: newName,
-            activityType: isPlan ? "" : editTypeSel.value,
-            cm: (isPlan || !editCommuteChk || !isBikeEditType(editTypeSel.value)) ? 0 : (editCommuteChk.checked ? 1 : 0)
+            activityType: selType,
+            cm: (selType === "planned" || !editCommuteChk || !isBikeEditType(selType)) ? 0 : (editCommuteChk.checked ? 1 : 0)
           });
+          if (updated.c && updated.c !== "planned" && typeof activeCats !== "undefined" && !activeCats.has(updated.c)) {
+            activeCats.add(updated.c);
+          }
           await MojeRuteDB.putMany([updated]);
           await refreshFromLocalDb(updated.id);
           await syncCloudIfSignedIn();

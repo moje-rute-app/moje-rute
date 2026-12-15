@@ -2688,3 +2688,28 @@ test("Google Drive UI nakon refresha: povezani račun prikazuje 'Sinkroniziraj s
   assert.equal(els.gdriveSignInBtn.className, "gdrive-btn");
   assert.equal(gSvg.style.display, "");
 });
+
+test("Uredi rutu: prebacivanje Odrađena <-> Planirana i pametni prijedlog idb_planned za GPX bez vremena", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(html.includes('<option value="planned" data-en="Planned route">Planirana ruta</option>'), "editTypeSel mora imati opciju planned");
+  assert.ok(script.includes('uploadTargetSel.value = "idb_planned";'), "setUploadFiles mora predložiti idb_planned kad GPX/KML nema timestampove");
+
+  const iStart = script.indexOf("function buildEditedLocalTrack(");
+  const iEnd = script.indexOf("const isBikeEditType =", iStart);
+  assert.ok(iStart !== -1 && iEnd !== -1);
+  const ctx = {
+    mapSportToCat: (ty) => ({ c: ty === "mountain_biking" ? "bike_mtb" : "bike_ride", ty: ty || "cycling" }),
+    normalizeCategory: (c, ty, cm) => ({ c, ty, cm: cm ? 1 : 0 }),
+  };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(iStart, iEnd), ctx);
+
+  const toPlan = ctx.buildEditedLocalTrack({ id: "idb_1", n: "Test", c: "bike_mtb", ty: "mountain_biking", km: 20, cm: 1 }, { name: "Test plan", activityType: "planned", cm: 0 });
+  assert.equal(toPlan.c, "planned");
+  assert.equal(toPlan.ty, "planned");
+  assert.equal(toPlan.cm, 0);
+
+  const toDone = ctx.buildEditedLocalTrack(toPlan, { name: "Test odrađena", activityType: "mountain_biking", cm: 0 });
+  assert.equal(toDone.c, "bike_mtb");
+  assert.equal(toDone.ty, "mountain_biking");
+});
