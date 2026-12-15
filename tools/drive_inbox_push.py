@@ -53,12 +53,13 @@ def load_tracks(tracks_js: Path) -> list[dict[str, Any]]:
         raise ValueError(f"{tracks_js} nema očekivani format")
     body = raw[m.end():].rstrip().rstrip(";")
     data = json.loads(body)
-    tracks = data.get("tracks") or []
-    return [t for t in tracks if isinstance(t, dict)]
+    tracks = [t for t in (data.get("tracks") or []) if isinstance(t, dict)]
+    planned = [{**p, "c": "planned", "ty": "planned"} for p in (data.get("planned") or []) if isinstance(p, dict)]
+    return tracks + planned
 
 
 def to_inbox_item(t: dict[str, Any]) -> dict[str, Any] | None:
-    if t.get("c") == "planned" or not t.get("id") or t.get("p") in (None, "", []):
+    if not t.get("id") or t.get("p") in (None, "", []):
         return None
     out = {k: t[k] for k in TRACK_FIELDS if k in t and t[k] is not None}
     out["id"] = str(out["id"])[:80]
@@ -96,7 +97,7 @@ def select_new(tracks: list[dict[str, Any]], state: dict[str, Any], since: str |
         tid = str(t.get("id") or "")
         if not tid or tid in sent:
             continue
-        if first_run and str(t.get("d") or "") < cutoff:
+        if first_run and t.get("c") != "planned" and str(t.get("d") or "") < cutoff:
             sent.add(tid)
             continue
         item = to_inbox_item(t)

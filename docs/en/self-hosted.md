@@ -211,13 +211,13 @@ If needed, trigger a one-time sync (`sudo systemctl start garmin-map-sync.servic
 
 ## 6. Garmin Bridge to the Cloud App (Google Drive)
 
-If you use the cloud app on GitHub Pages with Google sign-in every day, your own server can stay the source of automatic Garmin sync. After every sync, `tools/drive_inbox_push.py` sends **only new** completed activities to the hidden app folder on your Google Drive, as separate `moje_rute_inbox_<time>.json` files. The app merges them into your routes when you sign in or click **Sync**, then deletes them.
+If you use the cloud app on GitHub Pages with Google sign-in every day, your own server can stay the source of automatic Garmin sync. After every sync, `tools/drive_inbox_push.py` sends **only new** completed activities and planned routes to the hidden app folder on your Google Drive, as separate `moje_rute_inbox_<time>.json` files. The app merges them into your routes when you sign in or click **Sync**, then deletes them.
 
 * The server **never reads or changes** your existing routes on Drive; it only writes new inbox files.
 * The permission is only `drive.appdata` (hidden app folder), same as in the browser. The server cannot see the rest of your Drive.
 * Tracks are sent already trimmed by the privacy zones from `routes_config.json`, and the app also applies your browser privacy zones. Raw GPX, the Garmin login and gear never leave the server.
-* The same activity from a Garmin bulk import and from the server is recognised by start time, distance and duration, so it is not duplicated. Routes you deleted in the app do not come back.
-* The first run covers the last 30 days (`--since YYYY-MM-DD` for another range); later runs send only new activities.
+* The same activity from a Garmin bulk import and from the server is recognised by start time, distance and duration (and planned routes by name and distance or polyline), so it is not duplicated. Routes you deleted in the app do not come back.
+* The first run covers the last 30 days of completed activities (`--since YYYY-MM-DD` for another range) and active planned routes; later runs send only new items.
 
 One-time setup:
 

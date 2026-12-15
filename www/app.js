@@ -7722,6 +7722,7 @@
       const slopeBtn = document.getElementById("cubeSlopeBtn");
       const slopeLeg = document.getElementById("cubeSlopeLeg");
       const autoBtn = document.getElementById("cubeAutoBtn");
+      const panBtn = document.getElementById("cubePanBtn");
       const resetBtn = document.getElementById("cubeResetBtn");
 
       const EXAG_LIST = [1.0, 1.5, 2.2, 3.0];
@@ -7734,6 +7735,7 @@
       let exagIdx = 1; // 1.5x (CubeTrek default)
       let slopeOn = false;
       let autoRotOn = true;
+      let panModeOn = false;
       let activeTex = "gsat_places";
       let openGen = 0;
       let fetchAbortCtrl = null;
@@ -7995,6 +7997,8 @@
         if (fetchAbortCtrl) { fetchAbortCtrl.abort(); fetchAbortCtrl = null; }
         bgEl.classList.remove("open", "expanded-bg");
         boxEl.classList.remove("expanded");
+        panModeOn = false;
+        if (panBtn) panBtn.classList.remove("active");
         expandBtn.innerHTML = ic("expand");
         if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
         if (resizeObs) { resizeObs.disconnect(); resizeObs = null; }
@@ -8157,11 +8161,14 @@
           controls = new THREE.OrbitControls(camera, renderer.domElement);
           controls.enableDamping = true;
           controls.dampingFactor = 0.08;
+          controls.screenSpacePanning = false;
+          controls.panSpeed = 0.85;
           controls.maxPolarAngle = Math.PI * 0.495;
           controls.minDistance = 24;
           controls.maxDistance = 320;
           controls.autoRotate = autoRotOn;
           controls.autoRotateSpeed = 0.65;
+          applyCubePanMode();
 
           const isLightCube = document.documentElement.classList.contains("light");
           scene.add(new THREE.HemisphereLight(0xf8fafc, isLightCube ? 0x78716c : 0x27272a, 0.85));
@@ -8199,7 +8206,17 @@
           resizeObs.observe(wrapEl);
 
           controls.addEventListener("start", () => kickCubeRender(60));
-          controls.addEventListener("change", () => kickCubeRender(45));
+          controls.addEventListener("change", () => {
+            if (state) {
+              const limX = state.widthW * 0.55;
+              const limZ = state.depthD * 0.55;
+              const maxY = Math.max(20, (state.maxElev - state.minElev) * state.worldScale * EXAG_LIST[exagIdx] * 1.2);
+              controls.target.x = Math.max(-limX, Math.min(limX, controls.target.x));
+              controls.target.z = Math.max(-limZ, Math.min(limZ, controls.target.z));
+              controls.target.y = Math.max(0, Math.min(maxY, controls.target.y));
+            }
+            kickCubeRender(45);
+          });
 
           loadEl.style.display = "none";
           renderLoopFn = () => {
@@ -8264,6 +8281,19 @@
         slopeLeg.classList.toggle("show", slopeOn);
         refreshDisplayedTexture();
       });
+
+      function applyCubePanMode() {
+        if (panBtn) panBtn.classList.toggle("active", panModeOn);
+        if (!controls || typeof THREE === "undefined") return;
+        if (THREE.MOUSE) controls.mouseButtons.LEFT = panModeOn ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+        if (THREE.TOUCH) controls.touches.ONE = panModeOn ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+      }
+      if (panBtn) {
+        panBtn.addEventListener("click", () => {
+          panModeOn = !panModeOn;
+          applyCubePanMode();
+        });
+      }
 
       autoBtn.addEventListener("click", () => {
         autoRotOn = !autoRotOn;

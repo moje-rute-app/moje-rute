@@ -2482,7 +2482,7 @@ test("podrška: nema Revolut/payment skripti, iframeova ni drugih servisa za don
 // Garmin most: inbox s vlastitog poslužitelja (moje_rute_inbox_*.json)
 // ---------------------------------------------------------------------------
 
-test("Garmin inbox: naziv i shema su strogi, planirane rute i tombstoneovi se ignoriraju", () => {
+test("Garmin inbox: naziv i shema su strogi, planirane rute se prihvaćaju, a tombstoneovi ignoriraju", () => {
   const C = loadCloudAccount();
   assert.equal(C.isInboxName("moje_rute_inbox_20261213T040100Z_00.json"), true);
   assert.equal(C.isInboxName("moje_rute_vault_v1.json"), false);
@@ -2494,7 +2494,7 @@ test("Garmin inbox: naziv i shema su strogi, planirane rute i tombstoneovi se ig
   const items = C.parseInboxPayload(JSON.stringify({ tracks: [
     { id: "1", c: "cycling" }, { id: "2", c: "planned" }, { id: "3", deleted: true }, null, [1]
   ] }));
-  assert.deepEqual(Array.from(items, (x) => x.id), ["1"]);
+  assert.deepEqual(Array.from(items, (x) => x.id), ["1", "2"]);
 });
 
 test("Garmin inbox: ista aktivnost iz FIT bulk uvoza i Garmin API-ja se prepoznaje", () => {
@@ -2509,23 +2509,28 @@ test("Garmin inbox: ista aktivnost iz FIT bulk uvoza i Garmin API-ja se prepozna
   assert.equal(C.isSameActivity({ id: "3", d: "2026-12-12", t: "07:31", km: 35, dur: 3590 }, fit), false);
   assert.equal(C.isSameActivity({ id: "4", d: "2026-12-12", t: "07:31", km: 20.4, dur: 7200 }, fit), false);
   assert.equal(C.isSameActivity({ id: "5", d: "2026-12-12", t: "07:31", km: 20.4, c: "planned" }, fit), false);
+  assert.equal(C.isSameActivity({ id: "p1", n: "Krk", km: 55.0, c: "planned", p: "abc" }, { id: "p2", n: "Krk", km: 55.1, c: "planned", p: "abc" }), true);
+  assert.equal(C.isSameActivity({ id: "p1", n: "Krk", km: 55.0, c: "planned", p: "abc" }, { id: "p3", n: "Papuk", km: 55.0, c: "planned", p: "xyz" }), false);
 });
 
-test("Garmin inbox: splitInboxItems propušta samo nove aktivnosti i poštuje obrisane", () => {
+test("Garmin inbox: splitInboxItems propušta samo nove aktivnosti i planirane rute te poštuje obrisane", () => {
   const C = loadCloudAccount();
   const existing = [
     { id: "fit_1", d: "2026-12-10", t: "07:30", km: 10, dur: 1800, c: "cycling" },
+    { id: "pl_old", n: "Krk Epic", km: 52.0, c: "planned", p: "poly_krk" },
     { id: "999", deleted: true, updated_at: "2026-12-11T10:00:00Z" }
   ];
   const inbox = [
     { id: "111", d: "2026-12-10", t: "08:30", km: 10.1, dur: 1810, c: "cycling" }, // ista kao fit_1 (TZ)
     { id: "999", d: "2026-12-11", t: "07:00", km: 5, dur: 900, c: "cycling" },     // korisnik ju je obrisao
     { id: "222", d: "2026-12-12", t: "07:00", km: 30, dur: 4000, c: "cycling" },
-    { id: "222", d: "2026-12-12", t: "07:00", km: 30, dur: 4000, c: "cycling" }    // dvaput u inboxu
+    { id: "222", d: "2026-12-12", t: "07:00", km: 30, dur: 4000, c: "cycling" },   // dvaput u inboxu
+    { id: "pl_srv_dup", n: "Krk Epic", km: 52.1, c: "planned", p: "poly_krk" },     // ista planirana kao pl_old
+    { id: "pl_new", n: "Papuk", km: 40.0, c: "planned", p: "poly_papuk" }
   ];
   const r = C.splitInboxItems(inbox, existing);
-  assert.deepEqual(Array.from(r.fresh, (x) => x.id), ["222"]);
-  assert.equal(r.duplicates, 3);
+  assert.deepEqual(Array.from(r.fresh, (x) => x.id), ["222", "pl_new"]);
+  assert.equal(r.duplicates, 4);
 });
 
 test("app.js: Garmin inbox se spaja kao nepovjerljiv ulaz i briše tek nakon spremanja vaulta", () => {
@@ -2712,4 +2717,12 @@ test("Uredi rutu: prebacivanje Odrađena <-> Planirana i pametni prijedlog idb_p
   const toDone = ctx.buildEditedLocalTrack(toPlan, { name: "Test odrađena", activityType: "mountain_biking", cm: 0 });
   assert.equal(toDone.c, "bike_mtb");
   assert.equal(toDone.ty, "mountain_biking");
+});
+
+test("3D Kocka: podržava pomicanje (Pan) uz ograničenje granica kocke", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(html.includes('id="cubePanBtn"') && html.includes('data-en="Pan"'), "3D Kocka mora imati gumb #cubePanBtn");
+  assert.ok(script.includes("controls.screenSpacePanning = false;"), "OrbitControls mora koristiti horizontalno pomicanje po karti");
+  assert.ok(script.includes("applyCubePanMode()"), "app.js mora imati applyCubePanMode za prebacivanje lijevog klika/prsta");
+  assert.ok(script.includes("controls.target.x = Math.max(-limX"), "controls.target mora biti ograničen na granice kocke");
 });

@@ -44,11 +44,11 @@ class DriveInboxTest(unittest.TestCase):
 
     def test_first_run_sends_only_recent_then_only_new(self):
         today = dt.date(2026, 12, 13)
-        tracks = [_track(1, "2026-10-01"), _track(2, "2026-12-01"), _track(3, "2026-12-12", c="planned")]
+        tracks = [_track(1, "2026-10-01"), _track(2, "2026-12-01"), _track(3, "", c="planned", ty="planned")]
         items, state = dip.select_new(tracks, {}, None, today)
-        self.assertEqual([x["id"] for x in items], ["2"])
+        self.assertEqual(sorted(x["id"] for x in items), ["2", "3"])
         self.assertIn("1", state["sent_ids"])
-        state["sent_ids"] = sorted(set(state["sent_ids"]) | {"2"})
+        state["sent_ids"] = sorted(set(state["sent_ids"]) | {"2", "3"})
         items2, _ = dip.select_new(tracks + [_track(4, "2026-12-13")], state, None, today)
         self.assertEqual([x["id"] for x in items2], ["4"])
 
@@ -96,7 +96,7 @@ class DriveInboxTest(unittest.TestCase):
         self.assertEqual(len(calls), 1)
         self.assertTrue(calls[0][0].startswith(dip.INBOX_PREFIX) and calls[0][0].endswith(".json"))
         st = json.loads((self.base / dip.STATE_NAME).read_text())
-        self.assertEqual(set(st["sent_ids"]) & {"1", "2"}, {"1", "2"})
+        self.assertEqual(set(st["sent_ids"]) & {"1", "2", "pl1"}, {"1", "2", "pl1"})
         # drugi prolaz: ništa novo
         with mock.patch.object(dip, "access_token") as at, mock.patch.object(dip, "upload_inbox") as up:
             self.assertEqual(dip.main(["--base-dir", str(self.base), "--token", str(tok)]), 0)

@@ -114,9 +114,9 @@
     if (!j || typeof j !== "object" || Array.isArray(j) || !Array.isArray(j.tracks)) {
       throw new Error("Garmin inbox ne odgovara shemi.");
     }
-    // Inbox nosi samo odrađene aktivnosti: bez tombstoneova i planiranih ruta.
+    // Inbox nosi odrađene aktivnosti i planirane rute (bez tombstoneova).
     return j.tracks
-      .filter((x) => x && typeof x === "object" && !Array.isArray(x) && !x.deleted && x.c !== "planned")
+      .filter((x) => x && typeof x === "object" && !Array.isArray(x) && !x.deleted)
       .slice(0, MAX_INBOX_ITEMS);
   }
 
@@ -134,7 +134,14 @@
   // satima, +-2 min), udaljenost (3 %, min 0,2 km) i trajanje (5 %, min 120 s) ako ga obje imaju.
   function isSameActivity(a, b) {
     if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
-    if (a.c === "planned" || b.c === "planned") return false;
+    if (a.c === "planned" || b.c === "planned") {
+      if (a.c !== "planned" || b.c !== "planned") return false;
+      if (typeof a.p === "string" && a.p && a.p === b.p) return true;
+      const na = String(a.n || "").trim().toLowerCase();
+      const nb = String(b.n || "").trim().toLowerCase();
+      const kmA = Number(a.km), kmB = Number(b.km);
+      return Boolean(na && na === nb && Number.isFinite(kmA) && Number.isFinite(kmB) && Math.abs(kmA - kmB) <= Math.max(0.2, 0.03 * Math.max(kmA, kmB)));
+    }
     const dayA = dayNumber(a.d), dayB = dayNumber(b.d);
     const minA = minutesOfDay(a.t), minB = minutesOfDay(b.t);
     if (!Number.isFinite(dayA) || !Number.isFinite(dayB) || !Number.isFinite(minA) || !Number.isFinite(minB)) return false;
@@ -157,9 +164,11 @@
   function splitInboxItems(inboxItems, existingItems) {
     const existing = (existingItems || []).filter((x) => x && typeof x === "object");
     const ids = new Set(existing.map((x) => String(x.id || "")).filter(Boolean));
+    const existingPlanned = [];
     const byDay = new Map();
     for (const x of existing) {
-      if (x.deleted || x.c === "planned") continue;
+      if (x.deleted) continue;
+      if (x.c === "planned") { existingPlanned.push(x); continue; }
       const k = dayNumber(x.d);
       if (!Number.isFinite(k)) continue;
       if (!byDay.has(k)) byDay.set(k, []);
@@ -171,6 +180,13 @@
       if (!raw || typeof raw !== "object") continue;
       const id = String(raw.id || "").slice(0, 80);
       if (!id || ids.has(id)) { duplicates++; continue; }
+      if (raw.c === "planned") {
+        if (existingPlanned.some((x) => isSameActivity(raw, x))) { duplicates++; continue; }
+        ids.add(id);
+        existingPlanned.push(raw);
+        fresh.push(raw);
+        continue;
+      }
       const k = dayNumber(raw.d);
       let dup = false;
       for (const dk of [k - 1, k, k + 1]) {

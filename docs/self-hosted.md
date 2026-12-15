@@ -211,13 +211,13 @@ Po potrebi pokreni jednokratni sync (`sudo systemctl start garmin-map-sync.servi
 
 ## 6. Garmin most prema cloud aplikaciji (Google Drive)
 
-Ako svakodnevno koristiš cloud aplikaciju na GitHub Pagesu s prijavom s Googleom, vlastiti poslužitelj može ostati izvor automatskog Garmin synca. Nakon svakog synca `tools/drive_inbox_push.py` pošalje **samo nove** odrađene aktivnosti u skrivenu mapu aplikacije na tvom Google Driveu, kao zasebne datoteke `moje_rute_inbox_<vrijeme>.json`. Aplikacija ih pri prijavi ili klikom na **Sinkroniziraj** spoji u tvoje rute i obriše.
+Ako svakodnevno koristiš cloud aplikaciju na GitHub Pagesu s prijavom s Googleom, vlastiti poslužitelj može ostati izvor automatskog Garmin synca. Nakon svakog synca `tools/drive_inbox_push.py` pošalje **samo nove** odrađene aktivnosti i planirane rute u skrivenu mapu aplikacije na tvom Google Driveu, kao zasebne datoteke `moje_rute_inbox_<vrijeme>.json`. Aplikacija ih pri prijavi ili klikom na **Sinkroniziraj** spoji u tvoje rute i obriše.
 
 * Poslužitelj **nikad ne čita ni ne mijenja** tvoje postojeće rute na Driveu; piše samo nove inbox datoteke.
 * Dozvola je samo `drive.appdata` (skrivena mapa aplikacije), kao i u pregledniku. Ostatak Drivea poslužitelj ne vidi.
 * Šalju se trase već obrezane privacy zonama iz `routes_config.json`, a aplikacija na njih primijeni i privacy zone iz preglednika. Sirovi GPX, Garmin prijava i oprema ne napuštaju poslužitelj.
-* Ista aktivnost iz Garmin bulk uvoza i s poslužitelja prepoznaje se po početku, udaljenosti i trajanju, pa se ne udvostručuje. Rute koje si obrisao u aplikaciji ne vraćaju se.
-* Prvo slanje obuhvaća zadnjih 30 dana (`--since YYYY-MM-DD` za drugi raspon); kasnije samo nove aktivnosti.
+* Ista aktivnost iz Garmin bulk uvoza i s poslužitelja prepoznaje se po početku, udaljenosti i trajanju (a planirana ruta po nazivu i udaljenosti ili trasi), pa se ne udvostručuje. Rute koje si obrisao u aplikaciji ne vraćaju se.
+* Prvo slanje obuhvaća zadnjih 30 dana odrađenih aktivnosti (`--since YYYY-MM-DD` za drugi raspon) i aktivne planirane rute; kasnije samo nove stavke.
 
 Jednokratno postavljanje:
 
