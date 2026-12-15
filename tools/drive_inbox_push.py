@@ -54,7 +54,7 @@ def load_tracks(tracks_js: Path) -> list[dict[str, Any]]:
     body = raw[m.end():].rstrip().rstrip(";")
     data = json.loads(body)
     tracks = [t for t in (data.get("tracks") or []) if isinstance(t, dict)]
-    planned = [{**p, "c": "planned", "ty": "planned"} for p in (data.get("planned") or []) if isinstance(p, dict)]
+    planned = [{**p, "c": "planned"} for p in (data.get("planned") or []) if isinstance(p, dict)]
     return tracks + planned
 
 
@@ -63,7 +63,8 @@ def to_inbox_item(t: dict[str, Any]) -> dict[str, Any] | None:
         return None
     out = {k: t[k] for k in TRACK_FIELDS if k in t and t[k] is not None}
     out["id"] = str(out["id"])[:80]
-    out["src"] = "Garmin Connect"
+    # Planirane zadržavaju izvor (npr. "Garmin Connect Courses"), odrađene su uvijek "Garmin Connect".
+    out["src"] = str(t.get("src") or "Garmin Connect")[:80] if out.get("c") == "planned" else "Garmin Connect"
     return out
 
 

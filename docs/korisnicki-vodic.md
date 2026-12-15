@@ -40,7 +40,7 @@ Klikom na bilo koju rutu otvara se detaljna kartica (na mobitelu s podrškom za 
 ## 4. 3D Kocka terena i 3D Flyover
 Dostupno za sve biciklističke, planinarske i planirane rute:
 
-* **3D Kocka (CubeTrek stil):** Three.js 3D reljefni blok terena s čistom satelitskom/topografskom teksturom bez ikona smještaja, prilagodljivim reljefom (`1.5×`–`3.0×`), analizom strmina (`>30°` do `50°+`) i rotacijom/zoomom.
+* **3D Kocka (CubeTrek stil):** Three.js 3D reljefni blok terena s čistom satelitskom/topografskom teksturom bez ikona smještaja, prilagodljivim reljefom (`1.5×`–`3.0×`), analizom strmina (`>30°` do `50°+`) te rotacijom, pomicanjem (desni klik ili gumb `Pomakni`) i zoomom.
 * **3D Flyover:** animirana MapLibre GL JS kamera iznad reljefa uz dinamičnu ikonu aktivnosti (bicikl ili pješak), HUD brzine i nagiba, klikabilni visinski profil te oznake najviše točke (`▲ Vrh`) i najveće brzine (`Maks`).
 
 ## 5. Terenska navigacija (`Prati rutu`)

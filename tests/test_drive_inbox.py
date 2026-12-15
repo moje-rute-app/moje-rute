@@ -119,7 +119,9 @@ class DriveInboxTest(unittest.TestCase):
             self.skipTest("posix prava")
         self.write_tracks([])
         tok = self.write_token()
-        dip.main(["--base-dir", str(self.base), "--token", str(tok)])
+        # write_tracks uvijek dodaje planiranu rutu pl1, pa bez mocka test ide na pravi Google token endpoint.
+        with mock.patch.object(dip, "access_token", return_value="at"), mock.patch.object(dip, "upload_inbox"):
+            dip.main(["--base-dir", str(self.base), "--token", str(tok)])
         self.assertEqual(os.stat(self.base / dip.STATE_NAME).st_mode & 0o777, 0o600)
 
 

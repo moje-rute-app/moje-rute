@@ -40,7 +40,7 @@ Clicking any route opens a detailed card (on mobile with *swipe down* support):
 ## 4. 3D Terrain Cube & 3D Flyover
 Available for all cycling, hiking and planned routes:
 
-* **3D Cube (CubeTrek style):** Three.js 3D relief terrain block with a clean satellite/topographic texture without lodging icons, adjustable relief (`1.5×`–`3.0×`), steepness analysis (`>30°` to `50°+`) and rotate/zoom.
+* **3D Cube (CubeTrek style):** Three.js 3D relief terrain block with a clean satellite/topographic texture without lodging icons, adjustable relief (`1.5×`–`3.0×`), steepness analysis (`>30°` to `50°+`) plus rotate, pan (right-click or the `Pan` button) and zoom.
 * **3D Flyover:** animated MapLibre GL JS camera above the terrain with a dynamic activity icon (bike or hiker), speed and gradient HUD, clickable elevation profile, and markers for the highest point (`▲ Summit`) and top speed (`Max`).
 
 ## 5. On-Trail Navigation (`Follow route`)

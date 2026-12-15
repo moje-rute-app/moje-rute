@@ -2724,5 +2724,27 @@ test("3D Kocka: podržava pomicanje (Pan) uz ograničenje granica kocke", () => 
   assert.ok(html.includes('id="cubePanBtn"') && html.includes('data-en="Pan"'), "3D Kocka mora imati gumb #cubePanBtn");
   assert.ok(script.includes("controls.screenSpacePanning = false;"), "OrbitControls mora koristiti horizontalno pomicanje po karti");
   assert.ok(script.includes("applyCubePanMode()"), "app.js mora imati applyCubePanMode za prebacivanje lijevog klika/prsta");
-  assert.ok(script.includes("controls.target.x = Math.max(-limX"), "controls.target mora biti ograničen na granice kocke");
+  assert.ok(script.includes("Math.max(-limX, Math.min(limX, tg.x))"), "controls.target mora biti ograničen na granice kocke");
+  assert.ok(script.includes("camera.position.x += cx"), "kamera se mora pomaknuti zajedno s ograničenim ciljem");
+});
+
+test("Garmin inbox: planirana ruta iz mosta ostaje planirana (ne postaje današnja odrađena vožnja)", () => {
+  const { script } = extractInlineAppScript();
+  const i = script.indexOf("async function pullGarminInbox(");
+  assert.ok(i > 0, "pullGarminInbox mora postojati");
+  const body = script.slice(i, script.indexOf("async function deleteGarminInbox(", i));
+  assert.ok(body.includes('raw.c === "planned" ? "planned" : "completed"'), "pullGarminInbox mora sanitizirati planirane u planned modu");
+  const grab = (name) => {
+    const a = script.indexOf(`function ${name}(`);
+    let d = 0;
+    for (let k = script.indexOf("{", a); ; k++) {
+      if (script[k] === "{") d++;
+      else if (script[k] === "}" && --d === 0) return script.slice(a, k + 1);
+    }
+  };
+  const sanitize = new Function(`${grab("normalizeCategory")}\n${grab("sanitizeImportedTrack")}\nreturn sanitizeImportedTrack;`)();
+  const raw = { id: "course_1", n: "Krk Epic", c: "planned", km: 52, p: "abc", src: "Garmin Connect Courses" };
+  const san = sanitize({ ...raw }, raw.c === "planned" ? "planned" : "completed");
+  assert.equal(san.c, "planned");
+  assert.equal(san.dur, 0);
 });

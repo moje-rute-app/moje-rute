@@ -8211,9 +8211,12 @@
               const limX = state.widthW * 0.55;
               const limZ = state.depthD * 0.55;
               const maxY = Math.max(20, (state.maxElev - state.minElev) * state.worldScale * EXAG_LIST[exagIdx] * 1.2);
-              controls.target.x = Math.max(-limX, Math.min(limX, controls.target.x));
-              controls.target.z = Math.max(-limZ, Math.min(limZ, controls.target.z));
-              controls.target.y = Math.max(0, Math.min(maxY, controls.target.y));
+              const tg = controls.target;
+              const cx = Math.max(-limX, Math.min(limX, tg.x)) - tg.x;
+              const cy = Math.max(0, Math.min(maxY, tg.y)) - tg.y;
+              const cz = Math.max(-limZ, Math.min(limZ, tg.z)) - tg.z;
+              // Kamera se pomiče zajedno s ograničenim ciljem, da se kut ne mijenja na rubu kocke.
+              if (cx || cy || cz) { tg.x += cx; tg.y += cy; tg.z += cz; camera.position.x += cx; camera.position.y += cy; camera.position.z += cz; }
             }
             kickCubeRender(45);
           });
@@ -9639,7 +9642,8 @@
         const clean = [];
         for (const raw of items) {
           if (raw.p === undefined || raw.p === null) continue;
-          const san = sanitizeImportedTrack({ ...raw, src: raw.src || "Garmin Connect" }, "completed");
+          // Planirane rute iz mosta ostaju planirane (inače postaju današnja "vožnja" s 0 s).
+          const san = sanitizeImportedTrack({ ...raw, src: raw.src || "Garmin Connect" }, raw.c === "planned" ? "planned" : "completed");
           if (!san) continue;
           if (zones.length && san.p) san.p = trimPolylineWithZones(san.p, zones);
           san.updated_at = nowIso;

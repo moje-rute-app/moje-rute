@@ -130,7 +130,7 @@ Kartica rute je ono što je na Stravi stranica jedne aktivnosti. Na računalu je
 * **Visinski profil i usponi:** usponi su kategorizirani kao u biciklističkim utrkama (**Kat. 4** najlakši, **Kat. 1** i **HC** najteži). Klik na uspon zumira kartu na njega.
 * **Ponovljene trase:** ako si istu trasu prošao barem dvaput, kartica pokaže koliko puta, najbrži prolaz i gumb **Usporedi sve**.
 * **Prati rutu:** navigacija po ruti na terenu (vidi poglavlje 7).
-* **3D Kocka:** blok terena oko rute koji možeš okretati i zumirati, uz isticanje strmina.
+* **3D Kocka:** blok terena oko rute koji možeš okretati, pomicati (desni klik ili gumb **Pomakni**) i zumirati, uz isticanje strmina.
 * **Flyover:** animirani prelet kamere preko rute, s brzinom, nagibom i oznakama vrha i najveće brzine.
 * **Otkrij mjesta i zanimljivosti** i **Podloga (OSM):** zanimljivosti uz rutu i procjena koliko je rute asfalt, makadam, šumski put ili staza. Rade samo kad ih klikneš.
 * **Zone pulsa:** vrijeme u zonama Z1–Z5, ako ruta ima puls.
