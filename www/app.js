@@ -9790,15 +9790,21 @@
         if (syncing) status = tr("Sinkroniziram…", "Syncing…");
         else if (reauth) status = tr("Prijavi se ponovno", "Sign in again");
         else if (signed) status = lastSyncAt ? `${tr("Sinkronizirano", "Synced")} ${agoText(lastSyncAt)}` : tr("Prijavljen", "Signed in");
-        else if (hasBoundOwner) status = tr("Nastavi s Google Driveom — Prijavi se", "Continue with Google Drive — Sign in");
+        else if (hasBoundOwner) status = tr("Google Drive povezan (lokalni prikaz)", "Google Drive linked (local view)");
         else if (!cid) status = tr("Prijava nije postavljena", "Sign-in not configured");
         if (st) st.textContent = status;
         if (who) {
           who.textContent = signed && account.displayName ? account.displayName : "";
           who.style.display = signed && account.displayName ? "block" : "none";
         }
-        if (inLbl) inLbl.textContent = reauth ? tr("Prijavi se ponovno", "Sign in again") : (hasBoundOwner ? tr("Prijavi se", "Sign in") : tr("Prijavi se s Googleom", "Sign in with Google"));
-        if (inBtn) inBtn.style.display = signed ? "none" : "inline-flex";
+        const linkedOffline = !reauth && hasBoundOwner && !signed;
+        if (inLbl) inLbl.textContent = reauth ? tr("Prijavi se ponovno", "Sign in again") : (hasBoundOwner ? tr("Sinkroniziraj s Driveom", "Sync with Drive") : tr("Prijavi se s Googleom", "Sign in with Google"));
+        if (inBtn) {
+          inBtn.style.display = signed ? "none" : "inline-flex";
+          inBtn.className = linkedOffline ? "mini-btn" : "gdrive-btn";
+          const gSvg = inBtn.querySelector("svg");
+          if (gSvg) gSvg.style.display = linkedOffline ? "none" : "";
+        }
         if (actRow) actRow.style.display = signed ? "flex" : "none";
         if (cfgToggle) cfgToggle.style.display = (embeddedClientId() || signed) ? "none" : "block";
       }

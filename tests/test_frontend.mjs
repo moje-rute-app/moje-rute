@@ -1287,7 +1287,7 @@ test("B1: ?app=1 gasi demo mode i pamti moje_rute_mode, a ?demo=1 zadržava demo
 test("B1/B2: prazno stanje bez NaN/Infinity, manifest start_url ./?app=1 i landing linkovi", () => {
   const { script } = extractInlineAppScript();
   assert.ok(script.includes("Još nemaš ruta"), "Nedostaje prazno stanje u Pregledu");
-  assert.ok(script.includes("Nastavi s Google Driveom"), "Nedostaje one-click reauth traka");
+  assert.ok(script.includes("Google Drive povezan (lokalni prikaz)"), "Nedostaje one-click reauth traka");
 
   const man = JSON.parse(fs.readFileSync(path.join(ROOT, "www", "manifest.webmanifest"), "utf8"));
   assert.equal(man.start_url, "./?app=1");
@@ -2642,4 +2642,49 @@ test("lokalna oprema (GEAR), EN curenja i Strava savjet u prozoru Učitaj", () =
   assert.ok(script.includes("Map updated ("), "Nedostaje EN prijevod za Karta ažurirana");
   assert.ok(script.includes("Enter annual distance goal (km):"), "Nedostaje EN prijevod za godišnji cilj");
   assert.ok(html.includes("Request download"), "Strava savjet u Učitaj mora koristiti novi naziv");
+});
+
+test("Google Drive UI nakon refresha: povezani račun prikazuje 'Sinkroniziraj s Driveom' umjesto 'Prijavi se'", () => {
+  const { script } = extractInlineAppScript();
+  const iStart = script.indexOf("function renderUi() {");
+  const iEnd = script.indexOf("return {", iStart);
+  assert.ok(iStart !== -1 && iEnd !== -1, "Nedostaje renderUi u app.js");
+  const gSvg = { style: { display: "" } };
+  const els = {
+    gdriveBox: { style: {} },
+    gdriveStatus: { textContent: "" },
+    gdriveAccount: { textContent: "", style: {} },
+    gdriveSignInBtn: { style: {}, className: "gdrive-btn", querySelector: (sel) => (sel === "svg" ? gSvg : null) },
+    gdriveSignInLabel: { textContent: "" },
+    gdriveActionsRow: { style: {} },
+    gdriveCfgToggle: { style: {} },
+  };
+  let boundOwner = "owner_123";
+  const ctx = {
+    HAS_LIVE: false, DEMO_ONLY: false,
+    document: { getElementById: (id) => els[id] || null },
+    getClientId: () => "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com",
+    embeddedClientId: () => "123456789012-abcdefghijklmnopqrstuvwxyz012345.apps.googleusercontent.com",
+    isSignedIn: () => false,
+    session: null, account: null, syncing: false, lastSyncAt: 0,
+    gisReady: () => true, loadGsi: async () => {},
+    owner: { get: () => boundOwner },
+    tr: (hr) => hr,
+    agoText: () => "upravo",
+  };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(iStart, iEnd), ctx);
+
+  ctx.renderUi();
+  assert.equal(els.gdriveStatus.textContent, "Google Drive povezan (lokalni prikaz)");
+  assert.equal(els.gdriveSignInLabel.textContent, "Sinkroniziraj s Driveom");
+  assert.equal(els.gdriveSignInBtn.className, "mini-btn");
+  assert.equal(gSvg.style.display, "none");
+
+  boundOwner = "";
+  ctx.renderUi();
+  assert.equal(els.gdriveStatus.textContent, "Samo na ovom uređaju");
+  assert.equal(els.gdriveSignInLabel.textContent, "Prijavi se s Googleom");
+  assert.equal(els.gdriveSignInBtn.className, "gdrive-btn");
+  assert.equal(gSvg.style.display, "");
 });
