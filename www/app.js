@@ -7731,6 +7731,14 @@
       const BASE_H = 6.0;
 
       let renderer = null, scene = null, camera = null, controls = null, rafId = null;
+      let hemiLight = null, sunLight = null, rimLight = null;
+      function applyCubeLighting(kind) {
+        const isLightMap = kind === "etopo" || kind === "otm";
+        if (hemiLight) hemiLight.intensity = isLightMap ? 0.55 : 0.85;
+        if (sunLight) sunLight.intensity = isLightMap ? 0.48 : 0.85;
+        if (rimLight) rimLight.intensity = isLightMap ? 0.10 : 0.25;
+        if (renderer) renderer.toneMappingExposure = isLightMap ? 0.92 : 1.0;
+      }
       let resizeObs = null;
       let exagIdx = 1; // 1.5x (CubeTrek default)
       let slopeOn = false;
@@ -8022,6 +8030,7 @@
           if (renderer.domElement && renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
           renderer = null;
         }
+        hemiLight = null; sunLight = null; rimLight = null;
         state = null;
         errEl.style.display = "none";
         loadEl.style.display = "none";
@@ -8151,6 +8160,7 @@
         try {
           renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          if (THREE.ACESFilmicToneMapping !== undefined) renderer.toneMapping = THREE.ACESFilmicToneMapping;
           topTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
           topTex.needsUpdate = true;
           renderer.setSize(wrapEl.clientWidth, wrapEl.clientHeight);
@@ -8171,13 +8181,15 @@
           applyCubePanMode();
 
           const isLightCube = document.documentElement.classList.contains("light");
-          scene.add(new THREE.HemisphereLight(0xf8fafc, isLightCube ? 0x78716c : 0x27272a, 0.85));
-          const sun = new THREE.DirectionalLight(0xffffff, 0.85);
-          sun.position.set(75, 130, 55);
-          scene.add(sun);
-          const rim = new THREE.DirectionalLight(0x5dcaa5, 0.25);
-          rim.position.set(-70, 55, -80);
-          scene.add(rim);
+          hemiLight = new THREE.HemisphereLight(0xf8fafc, isLightCube ? 0x78716c : 0x27272a, 0.85);
+          scene.add(hemiLight);
+          sunLight = new THREE.DirectionalLight(0xffffff, 0.85);
+          sunLight.position.set(75, 130, 55);
+          scene.add(sunLight);
+          rimLight = new THREE.DirectionalLight(0x5dcaa5, 0.25);
+          rimLight.position.set(-70, 55, -80);
+          scene.add(rimLight);
+          applyCubeLighting(activeTex);
 
           const topGeo = new THREE.PlaneGeometry(widthW, depthD, SEG, SEG);
           topGeo.rotateX(-Math.PI / 2);
@@ -8267,6 +8279,7 @@
         const c = await fetchTextureCanvas(activeTex, fetchAbortCtrl?.signal);
         if (myGen !== openGen || !state) return;
         state.baseTexCanvas = c;
+        applyCubeLighting(activeTex);
         refreshDisplayedTexture();
         loadEl.style.display = "none";
       });

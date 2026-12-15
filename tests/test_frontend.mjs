@@ -2726,6 +2726,7 @@ test("3D Kocka: podržava pomicanje (Pan) uz ograničenje granica kocke", () => 
   assert.ok(script.includes("applyCubePanMode()"), "app.js mora imati applyCubePanMode za prebacivanje lijevog klika/prsta");
   assert.ok(script.includes("Math.max(-limX, Math.min(limX, tg.x))"), "controls.target mora biti ograničen na granice kocke");
   assert.ok(script.includes("camera.position.x += cx"), "kamera se mora pomaknuti zajedno s ograničenim ciljem");
+  assert.ok(script.includes("THREE.ACESFilmicToneMapping") && script.includes("applyCubeLighting(activeTex)"), "3D Kocka mora koristiti ACESFilmicToneMapping i prilagođeno osvjetljenje za topografske podloge");
 });
 
 test("Garmin inbox: planirana ruta iz mosta ostaje planirana (ne postaje današnja odrađena vožnja)", () => {
