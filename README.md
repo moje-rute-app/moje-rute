@@ -1,5 +1,7 @@
 # Moje Rute — GPS Karta, Analitika i 3D Navigacija za Bicikliste i Planinare
 
+[![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
+
 > **English:** full documentation in English is at [moje-rute-app.github.io/moje-rute/docs/en](https://moje-rute-app.github.io/moje-rute/docs/en/) and the app switches languages with the `HR / EN` toggle.
 
 **Moje Rute** je brza **Progressive Web App (PWA)** aplikacija za prikaz svih biciklističkih i planinarskih ruta na jednoj karti, detaljnu analizu vožnji, pješačenja i uspona, 3D vizualizaciju terena i real-time terensku navigaciju.
