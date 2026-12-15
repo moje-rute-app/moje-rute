@@ -6067,7 +6067,20 @@
       uploadGarminRow.style.display = isServer ? "flex" : "none";
     }
     let uploadTargetUserChanged = false;
-    uploadTargetSel.addEventListener("change", () => { uploadTargetUserChanged = true; syncUploadTargetUi(); });
+    // true dok je odredište "Planirana" postavila aplikacija (GPX/KML bez vremena), a ne korisnik.
+    let uploadTargetAuto = false;
+    // Pojedinačna datoteka bez vremenskih oznaka: za odrađenu aktivnost nudimo polje za datum.
+    let uploadNeedsDate = false;
+    function syncUploadDateRow() {
+      const dRow = document.getElementById("uploadDateRow");
+      if (dRow) dRow.style.display = (uploadNeedsDate && uploadTargetSel.value !== "idb_planned") ? "block" : "none";
+    }
+    uploadTargetSel.addEventListener("change", () => {
+      uploadTargetUserChanged = true;
+      uploadTargetAuto = false;
+      syncUploadTargetUi();
+      syncUploadDateRow();
+    });
     syncUploadTargetUi();
 
     function detectUploadTypeFromXml(doc, ext) {
@@ -6104,6 +6117,9 @@
       uploadStatus.textContent = "";
       uploadTypeUserChanged = false;
       uploadTargetUserChanged = Boolean(defaultTarget);
+      if (!defaultTarget && uploadTargetAuto) uploadTargetSel.value = "idb_completed";
+      uploadTargetAuto = false;
+      uploadNeedsDate = false;
       const dRow = document.getElementById("uploadDateRow");
       const dInp = document.getElementById("uploadDateInp");
       const sStrip = document.getElementById("uploadSamplesStrip");
@@ -6123,6 +6139,13 @@
       const dRow = document.getElementById("uploadDateRow");
       const sStrip = document.getElementById("uploadSamplesStrip");
       if (dRow) dRow.style.display = "none";
+      uploadNeedsDate = false;
+      // Novi odabir datoteka: automatski prijedlog iz prethodnog odabira više ne vrijedi.
+      if (uploadTargetAuto) {
+        uploadTargetSel.value = "idb_completed";
+        uploadTargetAuto = false;
+        syncUploadTargetUi();
+      }
       if (sStrip) sStrip.style.display = uploadFiles.length ? "none" : "flex";
       if (!uploadFiles.length) {
         document.getElementById("uploadFileName").textContent = tr("Podržano: .gpx, .tcx, .kml, .kmz, .fit, .zip, .json", "Supported: .gpx, .tcx, .kml, .kmz, .fit, .zip, .json");
@@ -6137,7 +6160,7 @@
         const f0 = uploadFiles[0];
         const stem = f0.name.replace(/\.(gpx|kml|kmz|tcx|fit|zip|json)$/i, "");
         nameInp.placeholder = `${tr("Predloženo:", "Suggested:")} ${stem}`;
-        if (dRow && /\.kmz$/i.test(f0.name)) dRow.style.display = "block";
+        if (/\.kmz$/i.test(f0.name)) { uploadNeedsDate = true; syncUploadDateRow(); }
         if (/\.(gpx|tcx|kml)$/i.test(f0.name) && typeof f0.slice === "function") {
           f0.slice(0, 65536).text().then((txt) => {
             if (uploadFiles[0] !== f0) return;
@@ -6166,11 +6189,13 @@
               }
               if (ext === ".gpx" || ext === ".kml") {
                 const hasTime = !!doc.querySelector("trkpt > time, rtept > time, when, TimeStamp > when");
-                if (!hasTime && !uploadTargetUserChanged && uploadTargetSel && uploadTargetSel.value === "idb_completed") {
+                if (!hasTime && !uploadTargetUserChanged && uploadTargetSel.value === "idb_completed") {
                   uploadTargetSel.value = "idb_planned";
+                  uploadTargetAuto = true;
                   syncUploadTargetUi();
                 }
-                if (dRow) dRow.style.display = (hasTime || (uploadTargetSel && uploadTargetSel.value === "idb_planned")) ? "none" : "block";
+                uploadNeedsDate = !hasTime;
+                syncUploadDateRow();
               }
             } catch (_) {}
           }).catch(() => {});

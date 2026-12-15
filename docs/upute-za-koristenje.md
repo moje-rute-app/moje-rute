@@ -35,7 +35,7 @@ Kad prvi put otvoriš aplikaciju, pita te **Gdje želiš spremati svoje rute?**
 * **Prijavi se s Googleom (preporučeno):** rute se spremaju u skrivenu mapu aplikacije na tvom Google Driveu i vidiš ih na svim uređajima na kojima se prijaviš istim računom. Aplikacija vidi samo tu svoju mapu, ne tvoje ostale datoteke, a ti tu mapu ne vidiš među svojim datotekama na Driveu.
 * **Nastavi bez prijave:** rute ostaju samo u ovom pregledniku na ovom uređaju. Ako obrišeš podatke preglednika ili promijeniš uređaj, rute nestaju, osim ako si napravio kopiju (**Izvoz JSON**, vidi poglavlje 10).
 * **Predomislio si se?** Prijaviti se možeš kad god želiš, u kartici **Baza ruta** klikom na **Prijavi se s Googleom**. Ako u pregledniku već imaš rute, aplikacija pita želiš li ih spremiti na svoj račun (**Spremi postojeće rute na ovaj račun**).
-* **Sljedeći put:** tvoje rute se odmah prikažu iz preglednika. Da bi se uskladile s Google Driveom, u kartici **Baza ruta** klikni **Prijavi se** (piše *Nastavi s Google Driveom — Prijavi se*). Prijava je jedan klik i ne traži lozinku ako si u pregledniku već prijavljen u Google.
+* **Sljedeći put:** tvoje rute se odmah prikažu iz preglednika. Da bi se uskladile s Google Driveom, u kartici **Baza ruta** klikni **Sinkroniziraj s Driveom** (iznad piše *Google Drive povezan (lokalni prikaz)*). To je jedan klik i ne traži lozinku ni ponovno odobrenje ako si u pregledniku već prijavljen u Google.
 * **Samo razgledavaš?** [Demo](../../app/?demo=1) prikazuje ogledne rute bez prijave i ne dira tvoje podatke.
 
 ## 2. Prebaci svoje aktivnosti
@@ -74,7 +74,7 @@ Iz Strava arhive čuvaju se nazivi aktivnosti, sport (cesta, gravel, MTB, planin
 
 ### Što znače polja u prozoru Učitaj
 
-* **Način pohrane:** *Odrađena aktivnost* za nešto što si već prošao, *Planirana ruta* za trasu koju tek planiraš proći (npr. iz Komoota).
+* **Način pohrane:** *Odrađena aktivnost* za nešto što si već prošao, *Planirana ruta* za trasu koju tek planiraš proći (npr. iz Komoota). Kad odabereš jednu `.gpx` ili `.kml` datoteku bez vremenskih oznaka (tipično isplanirana trasa), aplikacija sama predloži *Planirana ruta*. Ako si način pohrane već sam odabrao, prijedlog ga ne mijenja. Želiš je ipak kao odrađenu? Odaberi *Odrađena aktivnost* i upiši datum.
 * **Naziv rute:** upisuješ ga samo kad uvoziš jednu datoteku. Ako ostane prazno, uzima se naziv iz datoteke.
 * **Tip aktivnosti:** aplikacija sama prepozna sport iz datoteke. Ako ga ručno promijeniš, odabrani sport vrijedi za sve datoteke u tom uvozu, zato za cijelu arhivu ostavi ponuđeni.
 * **Nemaš datoteku pri ruci?** Klikni **Učitaj 3 ogledne rute** da isprobaš aplikaciju. Ogledne rute se ne spremaju na Google Drive, a ukloniš ih gumbom **Ukloni ogledne rute** u kartici **Baza ruta**.
@@ -137,14 +137,14 @@ Kartica rute je ono što je na Stravi stranica jedne aktivnosti. Na računalu je
 * **Start:** otvara Google Karte s uputama do početka rute.
 * **Preuzmi GPX:** datoteka za sat, biciklističko računalo ili drugu aplikaciju.
 * **Offline karta:** sprema kartu duž rute za mjesta bez signala.
-* **Uredi:** promjena naziva, vrste aktivnosti i oznake **Vožnja na posao**. Ogledne rute u demo prikazu ne mogu se uređivati.
+* **Uredi:** promjena naziva, vrste aktivnosti i oznake **Vožnja na posao**. Rutu spremljenu u pregledniku ili na Google Driveu možeš prebaciti u *Planirana ruta* (nestaje iz statistike i ide u **Planirano**) i natrag u odrađenu odabirom vrste aktivnosti. Ogledne rute u demo prikazu ne mogu se uređivati.
 * **⇄ Obrni**, **Slične rute** i **Zoom:** obrnuti smjer rute, Google pretraga sličnih ruta i zumiranje karte na rutu.
 * **Obriši:** briše rutu iz preglednika i, ako si prijavljen, s Google Drivea.
 
 ## 7. Planirane rute i navigacija na terenu
 
 1. Trasu isplaniraj u alatu koji voliš (Komoot, RideWithGPS, Strava rute) i izvezi je kao `.gpx`.
-2. U **Učitaj** odaberi način pohrane *Planirana ruta* i uvezi datoteku.
+2. U **Učitaj** odaberi način pohrane *Planirana ruta* i uvezi datoteku. Za `.gpx` ili `.kml` bez vremenskih oznaka aplikacija to predloži sama.
 3. Ruta se pojavi u pogledu **Planirano**, odvojeno od odrađenih aktivnosti.
 4. Dok imaš Wi-Fi, otvori rutu i klikni **Offline karta**, da karta radi i bez signala.
 5. Na terenu otvori rutu i klikni **Prati rutu**. Dopusti pristup lokaciji kad preglednik pita.
@@ -195,7 +195,7 @@ Više o tome što se gdje sprema: [Privatni podaci i Google Drive](privatni-poda
 * **Uvoz je preskočio neke aktivnosti.** Preskaču se trčanje, plivanje i drugi nepodržani sportovi, aktivnosti bez GPS-a (npr. trenažer u zatvorenom) i rute koje već imaš. Broj preskočenih vidiš u poruci nakon uvoza.
 * **Ruta je u krivoj kategoriji.** Otvori je, klikni **Uredi**, odaberi vrstu aktivnosti i **Spremi promjene**.
 * **Nakon uvoza karta ili popis su prazni.** Vjerojatno je uključen neki filtar ili pretraga. Klikni **Sve** i **Očisti**.
-* **Aplikacija opet traži prijavu.** To je namjerno: pristup tvom Driveu ne pamti se trajno. Klikni **Prijavi se** u kartici **Baza ruta**.
+* **Aplikacija opet traži prijavu.** To je namjerno: pristup tvom Driveu ne pamti se trajno. Nakon ponovnog otvaranja stranice klikni **Sinkroniziraj s Driveom** u kartici **Baza ruta**, a ako piše **Prijavi se ponovno**, klikni taj gumb.
 * **Mogu li dobiti automatski Garmin sync?** U ovoj aplikaciji ne, jer bi za to trebao poslužitelj koji drži tvoje Garmin podatke. Novije aktivnosti povremeno uvezi kao datoteke. Tko ima vlastiti poslužitelj, može koristiti [Self-Hosted instalaciju](self-hosted.md).
 * **Je li stvarno besplatno?** Da. Nema reklama, pretplate ni zaključanih funkcija.
 * **Našao sam grešku ili imam prijedlog.** Klikni **?** pa **Prijavi grešku ili prijedlog**.

@@ -35,7 +35,7 @@ The first time you open the app it asks **Where would you like to store your rou
 * **Sign in with Google (recommended):** routes are saved in the app's hidden folder on your Google Drive, and you see them on every device where you sign in with the same account. The app only sees that one folder, never your other files, and the folder doesn't show up among your files on Drive.
 * **Continue without signing in:** routes stay only in this browser on this device. If you clear browser data or switch devices, the routes are gone unless you made a copy (**Export JSON**, see chapter 10).
 * **Changed your mind?** You can sign in any time with **Sign in with Google** in the **Route database** card. If the browser already holds routes, the app asks whether to save them to your account (**Save existing routes to this account**).
-* **Next visit:** your routes show up straight away from the browser. To sync with Google Drive, click **Sign in** in the **Route database** card (it says *Continue with Google Drive — Sign in*). It is one click and asks for no password if your browser is already signed in to Google.
+* **Next visit:** your routes show up straight away from the browser. To sync with Google Drive, click **Sync with Drive** in the **Route database** card (above it says *Google Drive linked (local view)*). It is one click and asks for no password or new consent if your browser is already signed in to Google.
 * **Just looking?** The [Demo](../../../app/?demo=1&lang=en) shows sample routes without signing in and never touches your data.
 
 ## 2. Bring your activities over
@@ -74,7 +74,7 @@ From the Strava archive the app keeps activity names, sport (road, gravel, MTB, 
 
 ### What the fields in the Upload window mean
 
-* **Storage mode:** *Completed activity* for something you have already done, *Planned route* for a route you still plan to do (e.g. from Komoot).
+* **Storage mode:** *Completed activity* for something you have already done, *Planned route* for a route you still plan to do (e.g. from Komoot). When you pick a single `.gpx` or `.kml` file without timestamps (typically a planned route), the app suggests *Planned route* by itself. If you already chose the storage mode yourself, the suggestion does not change it. Want it as completed anyway? Choose *Completed activity* and enter the date.
 * **Route name:** fill it in only when importing a single file. If left empty, the name from the file is used.
 * **Activity type:** the app detects the sport from the file. If you change it by hand, the chosen sport applies to every file in that import, so leave the suggested one for a full archive.
 * **No file on hand?** Click **Load 3 sample routes** to try the app. Sample routes are never saved to Google Drive, and you remove them with **Remove sample routes** in the **Route database** card.
@@ -137,14 +137,14 @@ The route card is what a single activity page is on Strava. On a computer it sit
 * **Start:** opens Google Maps with directions to the start of the route.
 * **Download GPX:** a file for your watch, bike computer or another app.
 * **Offline map:** saves the map along the route for places without signal.
-* **Edit:** change the name, activity type and the **Commute ride** flag. Sample routes in the demo view can't be edited.
+* **Edit:** change the name, activity type and the **Commute ride** flag. A route stored in the browser or on Google Drive can be switched to *Planned route* (it leaves the statistics and moves to **Planned**) and back to completed by choosing an activity type. Sample routes in the demo view can't be edited.
 * **⇄ Reverse**, **Similar routes** and **Zoom:** reverse the route direction, a Google search for similar routes and zooming the map to the route.
 * **Delete:** deletes the route from the browser and, if you are signed in, from Google Drive.
 
 ## 7. Planned routes and navigation on the trail
 
 1. Plan the route in the tool you like (Komoot, RideWithGPS, Strava routes) and export it as `.gpx`.
-2. In **Upload** choose the *Planned route* storage mode and import the file.
+2. In **Upload** choose the *Planned route* storage mode and import the file. For a `.gpx` or `.kml` without timestamps the app suggests it by itself.
 3. The route appears in the **Planned** view, separate from completed activities.
 4. While you are on Wi-Fi, open the route and click **Offline map**, so the map works without signal.
 5. On the trail open the route and click **Follow route**. Allow location access when the browser asks.
@@ -195,7 +195,7 @@ More on what is stored where: [Privacy & Google Drive](privatni-podaci-i-google-
 * **The import skipped some activities.** Running, swimming and other unsupported sports, activities without GPS (e.g. an indoor trainer) and routes you already have are skipped. The message after the import shows how many.
 * **A route is in the wrong category.** Open it, click **Edit**, pick the activity type and **Save changes**.
 * **After importing, the map or list is empty.** A filter or search is probably on. Click **All** and **Clear**.
-* **The app asks me to sign in again.** That is on purpose: access to your Drive is not stored permanently. Click **Sign in** in the **Route database** card.
+* **The app asks me to sign in again.** That is on purpose: access to your Drive is not stored permanently. After reopening the page click **Sync with Drive** in the **Route database** card, and if it says **Sign in again**, click that button.
 * **Can I get automatic Garmin sync?** Not in this app, because it would need a server holding your Garmin data. Import newer activities as files from time to time. If you run your own server, you can use the [Self-Hosted Setup](self-hosted.md).
 * **Is it really free?** Yes. No ads, no subscription, no locked features.
 * **I found a bug or have an idea.** Click **?** and then **Report a bug or idea**.
