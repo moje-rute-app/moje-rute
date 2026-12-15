@@ -7749,7 +7749,14 @@
         if (hemiLight) hemiLight.intensity = isLightMap ? 0.55 : 0.85;
         if (sunLight) sunLight.intensity = isLightMap ? 0.48 : 0.85;
         if (rimLight) rimLight.intensity = isLightMap ? 0.10 : 0.25;
-        if (renderer) renderer.toneMappingExposure = isLightMap ? 0.92 : 1.0;
+        if (!renderer) return;
+        renderer.toneMappingExposure = isLightMap ? 0.92 : 1.0;
+        // ACES samo za svijetle podloge; satelit ostaje bez tone mappinga (inače ispran i blijeđi).
+        const tm = isLightMap && THREE.ACESFilmicToneMapping !== undefined ? THREE.ACESFilmicToneMapping : THREE.NoToneMapping;
+        if (renderer.toneMapping !== tm) {
+          renderer.toneMapping = tm;
+          if (scene) scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { m.needsUpdate = true; }); });
+        }
       }
       let resizeObs = null;
       let exagIdx = 1; // 1.5x (CubeTrek default)
@@ -7915,7 +7922,8 @@
         const { worldScale, minElev, widthW, depthD, uvSegs } = state;
         const yAt = (u, v) => (sampleElevUV(u, v) - minElev) * worldScale * exag + 0.22;
 
-        const matTube = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.45, roughness: 0.35 });
+        const matTube = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.45, roughness: 0.35, toneMapped: false });
+        // Ruta ostaje jednako jarka na svakoj podlozi.
         const matBorder = new THREE.MeshBasicMaterial({ color: 0x020617 });
 
         let firstPt = null, lastPt = null;
@@ -8172,7 +8180,6 @@
         try {
           renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-          if (THREE.ACESFilmicToneMapping !== undefined) renderer.toneMapping = THREE.ACESFilmicToneMapping;
           topTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
           topTex.needsUpdate = true;
           renderer.setSize(wrapEl.clientWidth, wrapEl.clientHeight);
