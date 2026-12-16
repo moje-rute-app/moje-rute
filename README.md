@@ -1,159 +1,159 @@
-# Moje Rute — GPS Karta, Analitika i 3D Navigacija za Bicikliste i Planinare
+# My Routes (Moje Rute) — GPS Map, Analytics & 3D Navigation for Cyclists and Hikers
 
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 
-> **English:** full documentation in English is at [moje-rute-app.github.io/moje-rute/docs/en](https://moje-rute-app.github.io/moje-rute/docs/en/) and the app switches languages with the `HR / EN` toggle.
+> **English:** [README.md](README.md) · **Hrvatski:** [README.hr.md](README.hr.md) · **Docs (EN):** [moje-rute-app.github.io/moje-rute/docs/en](https://moje-rute-app.github.io/moje-rute/docs/en/)
 
-**Moje Rute** je brza **Progressive Web App (PWA)** aplikacija za prikaz svih biciklističkih i planinarskih ruta na jednoj karti, detaljnu analizu vožnji, pješačenja i uspona, 3D vizualizaciju terena i real-time terensku navigaciju.
+**My Routes (Moje Rute)** is a fast **Progressive Web App (PWA)** for viewing all your cycling and hiking tracks on one map, analysing rides, hikes and climbs, rendering 3D terrain and navigating live on the trail.
 
-**Odaberi svoj put:**
-* **Želim samo koristiti aplikaciju:** otvori aplikaciju i klikni **Prijavi se s Googleom**. Rute su na tvom Google Driveu i na svim uređajima, bez postavljanja i bez našeg poslužitelja. Garmin, Strava i Komoot aktivnosti uvoziš kao datoteke.
-* **Želim vlastiti poslužitelj i automatski Garmin sync:** [Self-Hosted](#pokretanje-na-vlastitom-poslužitelju-self-hosted), prijava Basic Auth + API token.
+**Choose your path:**
+* **I just want to use the app:** open the app and click **Sign in with Google**. Your routes stay in your personal Google Drive across all your devices, with zero setup and no server of ours. Import Garmin, Strava and Komoot activities as files.
+* **I want my own server and automatic Garmin sync:** [Self-Hosted](#self-hosted-setup), secured with Basic Auth + API token.
 
-Može raditi na tri načina:
-1. **Bez servera i instalacije (*Zero-Backend* / GitHub Pages Demo):** otvori statičku web aplikaciju, pregledaj ugrađenih **12** demo aktivnosti i **2** planirane rute ili učitaj vlastite `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip` (Garmin/Strava) i `.json` datoteke izravno u svoj preglednik (**IndexedDB** — podaci nikad ne napuštaju tvoj uređaj).
-2. **Prijava s Googleom (`Google Drive appDataFolder`):** jedan klik, rute u skrivenoj mapi tvog Google Drivea na svim uređajima. Službena instalacija ima ugrađen Client ID (vidi [docs/odrzavanje-google-oauth.md](docs/odrzavanje-google-oauth.md)); forkovi mogu upisati vlastiti.
-3. **Samohostano (`Docker Compose` / `systemd` + Garmin Connect Sync):** automatsko preuzimanje arhive aktivnosti s Garmin Connecta, dvosmjerno spremanje planiranih ruta i puna GPX telemetrija (brzina i HR zone po točkama).
+It works in three modes:
+1. **Zero-Backend / GitHub Pages Demo:** open the static web app, browse the built-in **12** demo activities and **2** planned routes, or drop your own `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip` (Garmin/Strava bulk exports) and `.json` files straight into your browser (**IndexedDB** — data never leaves your device).
+2. **Sign in with Google (`Google Drive appDataFolder`):** one click, synced via the hidden app folder on your own Google Drive across all devices. The official deployment includes a built-in Client ID (see [docs/en/odrzavanje-google-oauth.md](docs/en/odrzavanje-google-oauth.md)); forks can enter their own.
+3. **Self-Hosted (`Docker Compose` / `systemd` + Garmin Connect Sync):** automatic archive sync from Garmin Connect, two-way planned route sync and full GPX telemetry (per-point speed and HR zones).
 
-> **Javni portal i Live Demo:** [moje-rute-app.github.io/moje-rute](https://moje-rute-app.github.io/moje-rute/) · **Dokumentacija:** [moje-rute-app.github.io/moje-rute/docs](https://moje-rute-app.github.io/moje-rute/docs/) · **Izvorni kod:** [github.com/moje-rute-app/moje-rute](https://github.com/moje-rute-app/moje-rute) (`site/index.html`, `docs/`, `mkdocs.yml`). · **Prijavi grešku / prijedlog:** [Issues](https://github.com/moje-rute-app/moje-rute/issues) · **Verzije:** [Releases](https://github.com/moje-rute-app/moje-rute/releases)
-
----
-
-## Ključne funkcionalnosti
-
-### 1. Pregled, Feed i 2D Karta svih ruta
-* **Tamna i Svijetla tema:** čista tamnoplava podloga (`#10141a`) s plavim naglaskom (`#007cc3` / `#29a9f8`) i brzim prebacivanjem na svijetlu temu.
-* **Brzo renderiranje tisuća tragova:** prilagođeni Leaflet `Canvas` `L.GridLayer` s `Float32Array` Web Mercator LOD keširanjem i prostornom mrežom.
-* **Prava osobna termalna heatmapa (`Heatmapa`):** aditivni akumulator gustoće na canvas pločicama s 256-stupanjskom paletom (*indigo → plava → cijan → narančasta → crvena → žuto-bijela*), bez šavova među pločicama i uz poštivanje aktivnih filtera.
-* **Podloge i javni slojevi:** Google Karta/Satelit/Teren, **CyclOSM (Bicikl/MTB)**, Esri Tamna/Topografska/Satelit, OpenTopoMap, **Waymarked Trails** (`MTB staze`, `Planinarske`, `Ciklo`) te **Javni GPS tragovi (OpenStreetMap)**.
-* **Pretraga i filteri:** po nazivu, mjestu (radijus 10 km), datumu, opremi, kategoriji i sačuvanoj lokaciji/zoomu karte.
-
-### 2. 3D Kocka terena & 3D Flyover
-* **3D Kocka (CubeTrek stil):** Three.js 3D blok terena s AWS Terrarium DEM reljefom, `2048 px` čistom satelitskom/topografskom teksturom bez POI ikonica smještaja, prilagodljivim naglaskom reljefa (`1.5×`..`3.0×`) i analizom strmina (`>30°`, `35°`, `40°`, `45°`, `50°+`).
-* **3D Flyover:** animirana 3D kamera u MapLibre GL JS s dinamičnom ikonom aktivnosti (bicikl za biciklizam/MTB, pješak za planinarenje/hodanje), HUD-om brzine i nagiba, klikabilnim visinskim profilom i Relive markerima najviše točke (`▲ Vrh`) i najveće brzine (`Maks. km/h`).
-
-### 3. ClimbPro, Analiza podloge & Terenska navigacija
-* **Kategorizacija uspona (`ClimbPro`):** automatsko prepoznavanje i kategorizacija uspona (**`HC`**, **`Kat. 1`–`Kat. 4`**) s obojenim profilom, klikabilnim zoomom i live obavijestima tijekom vožnje.
-* **Analiza podloge duž rute (`Podloga (OSM)`):** on-demand procjena udjela podloge (*Asfalt / Beton*, *Makadam / Šljunak*, *Šumski / Zemljani put*, *Staza / Singletrack*) iz OpenStreetMap podataka.
-* **Live Turn-by-Turn navigacija (`Prati rutu`):** strelice skretanja uživo, smjer kretanja (`heading`), upozorenje pri skretanju s trase (`>50 m`), Wake Lock, okretanje smjera (`⇄ Obrni`) i offline cache pločica duž rute.
-* **Osvojeni kvadrati (`Kvadrati` / Explorer Tiles Z14):** ukupni kvadrati, povezani klaster i *Max kvadrat (`N×N`)* po regijama (s obalnom korekcijom bez penalizacije otvorenog mora).
-
-### 4. Analitika i Statistike (7 tabova)
-1. **Sažetak:** tjedni/mjesečni/godišnji/sveukupni sažetak s **Dinamikom** po danima/mjesecima, raščlambom po tipu i paginacijom.
-2. **Godine & Mjeseci:** složeni godišnji i mjesečni stupčasti grafikoni uz **interaktivno filtriranje klikom na kartice** *Biciklizam* / *Pješačenje*.
-3. **Kalendar:** godišnja matrica aktivnosti s filterom po aktivnosti i brzim pregledom rute.
-4. **Rekordi & YTD:** najdulje/najbrže/najviše aktivnosti, najdulji dnevni niz, **Eddingtonov broj (`E`)** i **YTD usporedba** po godinama s filterom po sportu.
-5. **Analiza & Trendovi:** aktivnost po danima u tjednu, sezonalnost, distribucija duljina, vremenski ekstremi (`Open-Meteo`) i **Top 10 najzahtjevnijih tura**.
-6. **Trening & Puls:** podesivi `HRmax` / `HRrest`, Banister **TRIMP**, krivulja forme **Fitness (CTL)**, **Umor (ATL)**, **Forma (TSB)** i raspodjela u **Z1–Z5** zonama pulsa (na kartici rute čita i točne GPX `<ns3:hr>` / `<gpxtpx:hr>` sekunde).
-7. **Oprema (Gear):** kilometraža po biciklima i obući uz servisne intervale po komponentama u `localStorage`.
+> **Public Portal & Live Demo:** [moje-rute-app.github.io/moje-rute/en/](https://moje-rute-app.github.io/moje-rute/en/) · **Documentation:** [moje-rute-app.github.io/moje-rute/docs/en/](https://moje-rute-app.github.io/moje-rute/docs/en/) · **Source Code:** [github.com/moje-rute-app/moje-rute](https://github.com/moje-rute-app/moje-rute) (`site/`, `docs/`, `mkdocs.yml`). · **Report a bug / idea:** [Issues](https://github.com/moje-rute-app/moje-rute/issues) · **Releases:** [Releases](https://github.com/moje-rute-app/moje-rute/releases)
 
 ---
 
-## Pokretanje bez servera (Demo & GitHub Pages)
+## Key Features
 
-Najbrži način za isprobavanje lokalno:
+### 1. Overview, Feed & 2D Map of All Routes
+* **Dark and Light themes:** clean dark slate palette (`#10141a`) with blue accents (`#007cc3` / `#29a9f8`) and instant theme toggle.
+* **Fast rendering of thousands of tracks:** custom Leaflet `Canvas` `L.GridLayer` with `Float32Array` Web Mercator LOD caching and a spatial grid.
+* **True personal heatmap (`Heatmap`):** additive density accumulator on canvas tiles with a 256-step palette (*indigo → blue → cyan → orange → red → yellow-white*), seamless across tiles and respecting active filters.
+* **Basemaps & public layers:** Google Map/Satellite/Terrain, **CyclOSM (Bike/MTB)**, Esri Dark/Topographic/Satellite, OpenTopoMap, **Waymarked Trails** (`MTB`, `Hiking`, `Cycling`) and **Public GPS tracks (OpenStreetMap)**.
+* **Search & filters:** by name, place (10 km radius), date range, gear, category and saved map viewport.
+
+### 2. 3D Terrain Cube & 3D Flyover
+* **3D Cube (CubeTrek style):** Three.js 3D terrain block with AWS Terrarium DEM elevation, crisp `2048 px` satellite/topographic texture without POI clutter, adjustable vertical exaggeration (`1.5×`–`3.0×`), rotate/pan (**Pan** button or right-click) and slope shading (`>30°`, `35°`, `40°`, `45°`, `50°+`).
+* **3D Flyover:** animated MapLibre GL JS camera over 3D terrain with a dynamic activity icon (bike or hiker), speed and gradient HUD, clickable elevation profile and markers for the highest point (`▲ Summit`) and top speed (`Max`).
+
+### 3. ClimbPro, Surface Breakdown & Trail Navigation
+* **Climb categorisation (`ClimbPro`):** automatic climb detection and grading (**`HC`**, **`Cat. 1`–`Cat. 4`**) with a colour-coded profile, click-to-zoom and live alerts during navigation.
+* **Surface breakdown (`Surface (OSM)`):** on-demand estimate of *Asphalt / Concrete*, *Gravel / Unpaved*, *Forest / Dirt road*, *Trail / Singletrack* from OpenStreetMap data.
+* **Live Turn-by-Turn navigation (`Follow route`):** live turn arrows, heading, off-route alert (`>50 m`), Wake Lock, direction reverse (`⇄ Reverse`) and offline tile caching along the route.
+* **Explorer Tiles (`Squares` Z14):** total tiles, connected cluster and *Max Square (`N×N`)* per region (with coastal correction without open-sea penalties).
+
+### 4. Analytics & Stats (7 Tabs)
+1. **Overview:** weekly/monthly/yearly/all-time summary with **Breakdown** by day/month, sport split and pagination.
+2. **Years & Months:** stacked annual and monthly bar charts with **interactive card filtering** (*Cycling* / *Walking & Hiking*).
+3. **Calendar:** annual activity matrix with sport filter and quick route inspection.
+4. **Records & YTD:** longest/fastest/highest activities, longest daily streak, **Eddington number (`E`)** and **YTD comparison** across years.
+5. **Analysis & Trends:** weekday distribution, seasonality, distance buckets, weather extremes (`Open-Meteo`) and **Top 10 hardest rides/hikes**.
+6. **Training & HR:** configurable `HRmax` / `HRrest`, Banister **TRIMP**, **Fitness (CTL)**, **Fatigue (ATL)**, **Form (TSB)** and **Z1–Z5** heart rate zone distribution (also reads exact GPX `<ns3:hr>` / `<gpxtpx:hr>` seconds on the route card).
+7. **Gear:** distance per bike and shoes with component service intervals stored in `localStorage`.
+
+---
+
+## Running Without a Server (Demo & GitHub Pages)
+
+Fastest way to try locally:
 
 ```bash
-cp www/tracks_data.example.js www/tracks_data.js   # opcionalno, sprječava 404 ako nema vlastitih ruta
+cp www/tracks_data.example.js www/tracks_data.js   # optional, avoids 404 when no server routes exist
 python3 -m http.server 8000 -d www
-# Otvori http://127.0.0.1:8000
+# Open http://127.0.0.1:8000
 ```
 
-Aplikacija automatski učitava sintetičke demo rute iz `www/tracks_data.demo.js` (12 odrađenih + 2 planirane rute), a putem gumba **+ Učitaj** svaki korisnik može spremiti vlastite GPX/FIT/TCX/KML/ZIP (Garmin/Strava izvoz) datoteke lokalno u preglednik (**IndexedDB `moje_rute_local_db`**, uz izvoz preko **Izvoz JSON**) te ih opcionalno sinkronizirati kroz **Google Drive `appDataFolder`**. Frontend je u `www/index.html` + `www/app.js` bez bundlera.
+The app automatically loads synthetic demo routes from `www/tracks_data.demo.js` (12 completed + 2 planned routes). With **+ Upload**, any user can store their own GPX/FIT/TCX/KML/ZIP (Garmin/Strava export) files locally in the browser (**IndexedDB `moje_rute_local_db`**, with **Export JSON**) and optionally sync them via **Google Drive `appDataFolder`**. The frontend lives in `www/index.html` + `www/app.js` with no bundler.
 
-Za objavu vlastitog portala (Landing stranica + Live Demo na `/app/` + MkDocs dokumentacija na `/docs/`) na **GitHub Pages**, repozitorij uključuje spreman workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — dovoljno je uključiti *Settings → Pages → Source: GitHub Actions*.
+To publish your own portal (Landing page + Live App on `/app/` + MkDocs docs on `/docs/`) on **GitHub Pages**, the repository includes [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — enable *Settings → Pages → Source: GitHub Actions*.
 
 ---
 
-## Pokretanje na vlastitom poslužitelju (Self-Hosted)
+## Self-Hosted Setup
 
-> **Sigurnost:** `www/tracks_data.js` sadrži cjelovitu GPS povijest (start/cilj, opremu, puls). U produkciji **uvijek zaštiti cijeli vhost** (`/` i `/tracks_data.js`, ne samo `/api/`) pomoću `Basic Auth` ili forward-autha (Nginx/Caddy/Tailscale/Authelia) te po želji definiraj `privacy_zones` u konfiguraciji ruta.
+> **Security:** `www/tracks_data.js` contains your full GPS history (start/finish, gear, heart rate). In production, **always protect the entire vhost** (`/` and `/tracks_data.js`, not just `/api/`) with `Basic Auth` or forward-auth (Nginx/Caddy/Tailscale/Authelia) and optionally define `privacy_zones`.
 
 ### Python + systemd (`/opt/garmin-map` + `/var/lib/garmin-map`)
 
-`api_server.py` (`127.0.0.1:8089`) poslužuje **isključivo `/api/*`** krajnje točke — za web sučelje (`www/`) u produkciji služe Nginx/Caddy (`deploy/nginx_rute.conf`, `deploy/Caddyfile.example`) ili Docker Compose, a za čisto statičko lokalno isprobavanje bez backend API-ja koristi `python3 -m http.server 8000 -d www` (`http://127.0.0.1:8000/`).
+`api_server.py` (`127.0.0.1:8089`) serves **only `/api/*`** endpoints — static files (`www/`) are served by Nginx/Caddy (`deploy/nginx_rute.conf`, `deploy/Caddyfile.example`) or Docker Compose.
 
 ```bash
-# 1. Pripremi kod i Python okruženje (u produkciji root:root 755)
+# 1. Prepare code and Python virtualenv (in production root:root 755)
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
-# 2. (Opcionalno) Kopiraj predložak konfiguracije poznatih ruta i privacy_zones
+# 2. (Optional) Copy routes and privacy_zones config template
 cp config/routes.example.json config/routes.local.json
 
-# 3. (Opcionalno) Jednokratna prijava na Garmin Connect (bez nje rade lokalne planirane rute)
+# 3. (Optional) One-time Garmin Connect sign-in (local planned routes work without it)
 .venv/bin/python sync_garmin_map.py --login --base-dir .
 .venv/bin/python sync_garmin_map.py --base-dir . --incremental
 
-# 4. Lokalno pokretanje API poslužitelja (obavezan MOJE_RUTE_API_TOKEN >= 32 znaka)
+# 4. Run API server locally (MOJE_RUTE_API_TOKEN >= 32 chars required)
 export MOJE_RUTE_API_TOKEN="$(openssl rand -hex 32)"
 MOJE_RUTE_BASE_DIR=. .venv/bin/python api_server.py
 ```
 
-Za sustavno pokretanje pod korisnikom `garmin-map` koristi jedinice iz `deploy/` (`StateDirectory=garmin-map` za podatke u `/var/lib/garmin-map`, `systemctl enable --now garmin-map-api.service garmin-map-sync.timer`) uz `chmod 600 /opt/garmin-map/.env` i `.htpasswd` zaštitu cijelog vhosta.
+For systemd deployment under `garmin-map`, use the units in `deploy/` (`StateDirectory=garmin-map` for `/var/lib/garmin-map`, `systemctl enable --now garmin-map-api.service garmin-map-sync.timer`) with `chmod 600 /opt/garmin-map/.env` and `.htpasswd` on the entire vhost.
 
 ### Docker Compose
 
 ```bash
 mkdir -p data/www && sudo chown -R 10001:10001 data && sudo chown 10001:101 data/www && sudo chmod 751 data && sudo chmod 2750 data/www
-htpasswd -B -c deploy/.htpasswd korisnik   # ili: docker run --rm httpd:2.4-alpine htpasswd -nbB korisnik 'lozinka' > deploy/.htpasswd
+htpasswd -B -c deploy/.htpasswd user   # or: docker run --rm httpd:2.4-alpine htpasswd -nbB user 'password' > deploy/.htpasswd
 printf 'MOJE_RUTE_API_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env && chmod 600 .env
 ./deploy/preflight.sh && docker compose up --build -d
 
-# Opcionalno jednokratno povezivanje Garmin Connecta i prvi puni sync (traje nekoliko minuta po 100 aktivnosti):
+# Optional one-time Garmin Connect login and initial full sync:
 docker compose run --rm -it api python /app/sync_garmin_map.py --login --base-dir /data
 docker compose run --rm -T api python /app/sync_garmin_map.py --base-dir /data --incremental
-# Kasniji "Sync Connect" i "Sync" (zadnja aktivnost) u UI-ju su brzi. Ako preflight javi grešku nakon krivog starta, očisti s: docker compose down
+# Later "Sync Connect" and "Sync" (latest activity) in the UI are fast. To clean up after a failed start: docker compose down
 ```
 
-Aplikacija se otvara na `http://127.0.0.1:8080/` (ili tvojoj HTTPS domeni iza reverse proxyja) uz obaveznu HTTP Basic autentifikaciju (`deploy/.htpasswd`). Napomena o vidljivosti podataka: **self-hosted instanca je jednokorisnička (*single-tenant*)** — svi prijavljeni korisnici vide zajedničke rute u `tracks_data.js`, dok u App / Google Drive načinu (`?app=1`) svaki korisnik vidi isključivo svoje rute, a demo prikaz (`?demo=1`) samo ugrađene demo rute. Za pristup s LAN-a ili domene u `.env` dodaj `MOJE_RUTE_ALLOWED_HOSTS` s tim hostom (npr. `moje-rute.example.com` ili `<LAN-IP>:8080`, npr. `10.0.1.50:8080`), a port po želji promijeni preko `compose.override.yml`.
+Open `http://127.0.0.1:8080/` (or your HTTPS domain behind a reverse proxy) with HTTP Basic authentication (`deploy/.htpasswd`). **Single-tenant note:** all authenticated users on a self-hosted instance see the shared `tracks_data.js`, whereas in App / Google Drive mode (`?app=1`) every user sees only their own routes, and demo mode (`?demo=1`) shows only built-in demo routes. For LAN or domain access, add the host to `MOJE_RUTE_ALLOWED_HOSTS` in `.env` (e.g. `moje-rute.example.com` or `<LAN-IP>:8080`).
 
-### Redoslijed konfiguracije ruta i varijable okruženja
-Konfiguracija ruta (`routes_config`) učitava se iz prve pronađene datoteke: `MOJE_RUTE_ROUTES_CONFIG` → `<base_dir>/routes_config.json` → `config/routes.local.json`.
+### Route Config Precedence & Environment Variables
+`routes_config` is loaded from the first file found: `MOJE_RUTE_ROUTES_CONFIG` → `<base_dir>/routes_config.json` → `config/routes.local.json`.
 
-* `MOJE_RUTE_BASE_DIR` — bazna mapa podataka (zadano `/opt/garmin-map`; sadrži `planned_gpx/`, `courses_gpx/`, `archive_gpx/`, `.garminconnect/`, `www/`).
-* `MOJE_RUTE_API_TOKEN` — **obavezan** token (`>= 32` znaka, `X-API-Token` ili `Authorization: Bearer`) za sve `/api/*` endpointe (`--insecure-no-auth` dopušten samo na `127.0.0.1`/`::1`).
-* `MOJE_RUTE_ALLOWED_HOSTS` — lista dopuštenih `Host`/`Origin` unosa (`host` ili `host:port`, zadano loopback + bind host).
-* `MOJE_RUTE_TRUSTED_PROXY` — `1` samo iza pouzdanog lokalnog proxyja koji čisti `X-Forwarded-Host`.
-* `MOJE_RUTE_SYNC_TIMEOUT` — maksimalno trajanje sync skripte u sekundama (zadano `900` za puni/--incremental, `180` za `MOJE_RUTE_SHORT_SYNC_TIMEOUT`).
-* `MOJE_RUTE_ROUTES_CONFIG` — eksplicitna putanja do JSON konfiguracije ruta i `privacy_zones`.
-* `MOJE_RUTE_API_HOST` / `MOJE_RUTE_API_PORT` — adresa i port API-ja (zadano `127.0.0.1:8089`).
-* `MOJE_RUTE_PYTHON` / `MOJE_RUTE_SYNC_SCRIPT` — putanje do Python interpretera i `sync_garmin_map.py`.
+* `MOJE_RUTE_BASE_DIR` — base data directory (default `/opt/garmin-map`; holds `planned_gpx/`, `courses_gpx/`, `archive_gpx/`, `.garminconnect/`, `www/`).
+* `MOJE_RUTE_API_TOKEN` — **required** token (`>= 32` chars, `X-API-Token` or `Authorization: Bearer`) for all `/api/*` endpoints (`--insecure-no-auth` allowed only on `127.0.0.1`/`::1`).
+* `MOJE_RUTE_ALLOWED_HOSTS` — allowed `Host`/`Origin` entries (`host` or `host:port`, default loopback + bind host).
+* `MOJE_RUTE_TRUSTED_PROXY` — `1` only behind a trusted local proxy that strips `X-Forwarded-Host`.
+* `MOJE_RUTE_SYNC_TIMEOUT` — sync script timeout in seconds (default `900` for full/--incremental, `180` for `MOJE_RUTE_SHORT_SYNC_TIMEOUT`).
+* `MOJE_RUTE_ROUTES_CONFIG` — explicit path to JSON routes & `privacy_zones` config.
+* `MOJE_RUTE_API_HOST` / `MOJE_RUTE_API_PORT` — API bind address and port (default `127.0.0.1:8089`).
+* `MOJE_RUTE_PYTHON` / `MOJE_RUTE_SYNC_SCRIPT` — paths to Python interpreter and `sync_garmin_map.py`.
 
-### API endpointi (`api_server.py`)
-* `GET /api/health` — provjera stanja servisa
-* `GET /api/sync-status` — stanje i napredak (`running` / `done` / `error`) asinkronog sync posla
-* `GET /api/track-telemetry?id=<id>` — brzina po udaljenosti, vršna brzina i HR distribucija (`hr_dist`) iz GPX zapisa
-* `POST /api/upload-planned` — parsiranje GPX/KML/KMZ/TCX/FIT i spremanje (+ Garmin Course)
-* `POST /api/sync-garmin` / `POST /api/sync-latest` — asinkroni (`202` + `job_id`) Garmin sync ili dohvat zadnje aktivnosti
-* `POST /api/delete-planned` — brisanje lokalnih planiranih ruta (`plan_*`)
-* `POST /api/update-activity` — preimenovanje rute i promjena kategorije uz Garmin Connect sync
-
----
-
-## O projektu
-
-Moje Rute je osobni projekt koji je autor, Igor Mihevc ([LinkedIn](https://www.linkedin.com/in/igor-m-233625a/) · [GitHub](https://github.com/igormihevc)), napravio jer nijedna postojeća aplikacija nije pokazivala sve njegove GPS tragove kroz godine na jednoj karti, a da ih pritom ne šalje na tuđi poslužitelj.
-
-**Arhitektura.** Statička PWA bez backenda (vanilla JS, Leaflet, MapLibre, Three.js), podaci u IndexedDB-u u pregledniku. Sinkronizacija među uređajima ide preko korisnikovog Google Drivea (`appDataFolder`, scope `drive.appdata`), bez našeg poslužitelja. Za napredne korisnike postoji self-hosted varijanta: Python API i Garmin Connect sync iza nginxa, u Dockeru ili kao systemd servis. Landing, demo i dokumentacija deployaju se na GitHub Pages kroz GitHub Actions.
-
-**Privatnost kao zahtjev, ne dodatak.** Privacy zone režu početak i kraj tragova oko zadanih lokacija, OAuth token postoji samo u memoriji (ništa u `localStorage`), stroga CSP sa SRI za vanjske biblioteke, bez analitike u samoj aplikaciji. Detalji u [PRIVACY.md](PRIVACY.md).
-
-**Rad s AI alatima.** Implementacija je rađena uz Antigravity, a Claude je služio kao sigurnosni i code reviewer, za E2E testove (Playwright, Docker) i pisanje uputa po rundama. Autor je vodio arhitekturu, odluke o privatnosti i prihvaćanje svake izmjene. Testovi: Python `unittest`, `node --test` i CI na svakom pushu.
-
-**Podrška.** Moje Rute je besplatan i takav ostaje, bez reklama, pretplate i zaključanih funkcija. Ako ti je koristan, autora možeš častiti preko [Revoluta](https://revolut.me/igorzzvc) (Revolut račun, kartica ili Apple/Google Pay). Primatelj na Revolutovoj stranici mora biti **Igor M**; ako piše drugo ime, ne plaćaj i [javi nam](https://github.com/moje-rute-app/moje-rute/security/advisories/new). Jedina službena adresa je ova u repozitoriju.
+### API Endpoints (`api_server.py`)
+* `GET /api/health` — service health check
+* `GET /api/sync-status` — status and progress (`running` / `done` / `error`) of async sync jobs
+* `GET /api/track-telemetry?id=<id>` — speed-by-distance, peak speed and HR distribution (`hr_dist`) from GPX
+* `POST /api/upload-planned` — parse GPX/KML/KMZ/TCX/FIT and save (+ Garmin Course)
+* `POST /api/sync-garmin` / `POST /api/sync-latest` — async (`202` + `job_id`) Garmin sync or latest activity fetch
+* `POST /api/delete-planned` — delete local planned routes (`plan_*`)
+* `POST /api/update-activity` — rename route and update category with Garmin Connect sync
 
 ---
 
-## Prijava grešaka, prijedlozi i verzije
+## About the Project
 
-* **Greška ili prijedlog:** otvori [Issue](https://github.com/moje-rute-app/moje-rute/issues) (predlošci na HR/EN). Ne prilaži GPX/FIT datoteke s tragovima oko kuće ili posla: odreži ih privacy zonom ili pošalji isječak bez početka i kraja.
-* **Sigurnosni propust:** ne otvaraj javni Issue. Koristi [privatnu prijavu ranjivosti](https://github.com/moje-rute-app/moje-rute/security/advisories/new) (vidi [`SECURITY.md`](SECURITY.md)).
-* **Verzije:** stabilne točke su označene tagom i opisane u [Releases](https://github.com/moje-rute-app/moje-rute/releases). Self-hosted instalacija može se zaključati na verziju s `git checkout <tag>` (vidi [Ažuriranje](https://moje-rute-app.github.io/moje-rute/docs/self-hosted/#5-azuriranje-postojece-instalacije)).
+My Routes (Moje Rute) is a personal project by Igor Mihevc ([LinkedIn](https://www.linkedin.com/in/igor-m-233625a/) · [GitHub](https://github.com/igormihevc)), built because no existing app showed all his GPS tracks across years on one map without sending them to a third-party server.
+
+**Architecture.** Static PWA with no backend (vanilla JS, Leaflet, MapLibre, Three.js), data in browser IndexedDB. Cross-device sync runs directly through the user's Google Drive (`appDataFolder`, `drive.appdata` scope), with no server of ours. For advanced users there is a self-hosted option: Python API and Garmin Connect sync behind nginx, in Docker or systemd. Landing, demo and docs are deployed to GitHub Pages via GitHub Actions.
+
+**Privacy as a requirement, not an add-on.** Privacy zones trim the start and end of tracks around configured locations, the OAuth token exists only in memory (never in `localStorage`), strict CSP with SRI for external libraries, and zero analytics inside the app. Details in [PRIVACY.md](PRIVACY.md) / [PRIVACY.hr.md](PRIVACY.hr.md).
+
+**Working with AI tools.** Implementation was done with Antigravity, and Claude served as security and code reviewer, for E2E tests (Playwright, Docker) and round-by-round specs. The author led the architecture, privacy decisions and acceptance of every change. Tests: Python `unittest`, `node --test` and CI on every push.
+
+**Support.** My Routes is free and will stay free, with no ads, subscription or locked features. If you find it useful, you can buy the author a drink via [Revolut](https://revolut.me/igorzzvc) (Revolut account, card or Apple/Google Pay). The recipient on Revolut's page must be **Igor M**; if it shows another name, do not pay and [report it](https://github.com/moje-rute-app/moje-rute/security/advisories/new). The only official address is the one in this repository.
 
 ---
 
-## Testovi i sigurnost
+## Bugs, Suggestions & Releases
+
+* **Bug or idea:** open an [Issue](https://github.com/moje-rute-app/moje-rute/issues) (HR/EN templates). Never attach GPX/FIT files with tracks around your home or work: trim them with a privacy zone or send a snippet without start/end.
+* **Security vulnerability:** do not open a public Issue. Use [private vulnerability reporting](https://github.com/moje-rute-app/moje-rute/security/advisories/new) (see [`SECURITY.md`](SECURITY.md)).
+* **Releases:** stable milestones are tagged and documented in [Releases](https://github.com/moje-rute-app/moje-rute/releases). Self-hosted setups can pin a version with `git checkout <tag>` (see [Updating](https://moje-rute-app.github.io/moje-rute/docs/en/self-hosted/#5-updating-an-existing-installation)).
+
+---
+
+## Tests & Security
 
 ```bash
 python3 -m py_compile api_server.py sync_garmin_map.py
@@ -161,6 +161,6 @@ python3 -m unittest discover -s tests -v
 node --test tests/test_frontend.mjs
 ```
 
-* Osobni GPS podaci, `.garminconnect/` sesije, `.env`, `routes_config.json` i `www/tracks_data.js` isključeni su u `.gitignore`.
-* Detalji privatnosti opisani su u [`PRIVACY.md`](PRIVACY.md).
-* Licenca: [`LICENSE`](LICENSE) (MIT).
+* Personal GPS data, `.garminconnect/` sessions, `.env`, `routes_config.json` and `www/tracks_data.js` are excluded in `.gitignore`.
+* Privacy details are documented in [`PRIVACY.md`](PRIVACY.md) / [`PRIVACY.hr.md`](PRIVACY.hr.md).
+* License: [`LICENSE`](LICENSE) (MIT).

@@ -1,40 +1,42 @@
-# Politika privatnosti — Moje Rute
+# Privacy Policy — My Routes (Moje Rute)
 
-**Moje Rute** je dizajnirana kao *privacy-first* aplikacija bez praćenja korisnika, analitičkih kolačića i centralnog poslužitelja treće strane.
+> **English:** [PRIVACY.md](PRIVACY.md) · **Hrvatski:** [PRIVACY.hr.md](PRIVACY.hr.md)
 
-## Što ostaje lokalno na vašem uređaju / poslužitelju
-- **Demo prikaz (`?demo=1`):** prikazuje samo ugrađene demo rute i ne čita ni ne piše tvoje podatke (`IndexedDB`, Google Drive, privacy zone, mjesta za posao, spremljeni pogled karte, lokacija uređaja).
-- **Uvoz u pregledniku (GitHub Pages, `?app=1`):** datoteke učitane putem **+ Učitaj** spremaju se lokalno u **IndexedDB (`moje_rute_local_db`)** i nikad se ne šalju na treće poslužitelje; izvoz je moguć preko **Izvoz JSON**.
-- **Prijava s Googleom (opcionalno):** vidi odjeljak *Google prijava i Google Drive* niže.
-- **Geolokacija preglednika:** pri otvaranju i na gumb lokacije aplikacija može zatražiti `navigator.geolocation` (samo uz dozvolu preglednika) za centriranje karte i terensku navigaciju; trenutna pozicija koristi se isključivo lokalno u pregledniku i nikad se ne šalje na naš poslužitelj.
-- **Self-hosted arhiva i rute:** `www/tracks_data.js`, `planned_gpx/`, `courses_gpx/`, `archive_gpx/` nalaze se isključivo na vašem vlastitom poslužitelju (`tracks_data.js` se piše s `0640` po defaultu).
-- **Garmin Connect OAuth tokeni** (`.garminconnect/` s `0700`/`0600` dozvolama) i osobne konfiguracije (`routes_config.json`, `activity_overrides.json`, uključujući opcijske `privacy_zones` za rezanje početka/kraja oko kućne adrese) spremaju se lokalno i isključeni su iz Gita.
-- **Postavke u pregledniku:** oprema, pragovi pulsa (`HRmax`/`HRrest`), zadnji viewport i `MOJE_RUTE_API_TOKEN` spremaju se lokalno u `localStorage` / `sessionStorage`, a offline pločice u `Cache API` (`moje-rute-tiles-v1`).
+**My Routes (Moje Rute)** is designed as a *privacy-first* application with no user tracking, no analytics cookies and no third-party central server.
 
-## Google prijava i Google Drive
+## What stays locally on your device / server
+- **Demo view (`?demo=1`):** shows only the built-in demo routes and never reads or writes your data (`IndexedDB`, Google Drive, privacy zones, work places, saved map viewport, device location).
+- **Browser import (GitHub Pages, `?app=1`):** files imported via **+ Upload** are stored locally in **IndexedDB (`moje_rute_local_db`)** and are never sent to third-party servers; export is available via **Export JSON**.
+- **Google Sign-In (optional):** see the *Google Sign-In and Google Drive* section below.
+- **Browser geolocation:** on open and when clicking the locate button, the app may request `navigator.geolocation` (only with browser permission) to center the map and power trail navigation; your current position is used strictly locally in the browser and never sent to our server.
+- **Self-hosted archive and routes:** `www/tracks_data.js`, `planned_gpx/`, `courses_gpx/`, `archive_gpx/` stay exclusively on your own server (`tracks_data.js` is written with `0640` permissions by default).
+- **Garmin Connect OAuth tokens** (`.garminconnect/` with `0700`/`0600` permissions) and personal configs (`routes_config.json`, `activity_overrides.json`, including optional `privacy_zones` for trimming route starts/ends around your home) are stored locally and excluded from Git.
+- **Browser settings:** gear, heart rate thresholds (`HRmax`/`HRrest`), last viewport and `MOJE_RUTE_API_TOKEN` are stored locally in `localStorage` / `sessionStorage`, and offline map tiles in `Cache API` (`moje-rute-tiles-v1`).
 
-Kratko: tvoje rute idu iz tvog preglednika izravno na **tvoj** Google Drive. Mi nemamo poslužitelj koji ih vidi.
+## Google Sign-In and Google Drive
 
-- **Što se sprema i gdje:** rute u pregledniku (IndexedDB) i u skrivenoj mapi aplikacije na tvom Google Driveu (`moje_rute_vault_v1.json`). Na uređaju pamtimo još samo neprozirni identifikator Google računa (`permissionId`), da lokalne rute ne bi završile na tuđem računu. Ime računa prikazujemo dok si prijavljen, ali ga ne spremamo. E-mail ne tražimo.
-- **Dozvola:** samo `https://www.googleapis.com/auth/drive.appdata`. Aplikacija vidi isključivo vlastitu skrivenu mapu, ne tvoje datoteke, i ne može ništa dijeliti.
-- **Pristupni token** postoji samo u memoriji otvorene stranice. Ne sprema se u preglednik, kolačiće ni URL.
-- **Odjava** opoziva pristup (`revoke`) i nudi brisanje ruta s uređaja.
-- **Brisanje:** gumb **Obriši sve rute s Google Drivea** briše sve što je aplikacija spremila. Pristup možeš opozvati i na [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
-- **Google API Services User Data Policy i Limited Use:** podatke dobivene preko Google API-ja koristimo isključivo za spremanje i sinkronizaciju tvojih ruta na tvoje uređaje. Ne prenosimo ih trećim stranama, ne koristimo ih za oglase, ne prodajemo ih, ne koristimo ih za treniranje modela i nitko ih od nas ne čita. Upotreba je u skladu s [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), uključujući zahtjeve *Limited Use*.
-- **Koje treće strane vide promet:** Google (prijava i Drive) i poslužitelji kartografskih pločica (popis niže). U aplikaciji nema analitike ni telemetrije.
+In short: your routes go directly from your browser to **your** Google Drive. We have no server that sees them.
 
-## Vanjski servisi koji se pozivaju izravno iz preglednika
-- **CDN biblioteke (`unpkg.com`):** JavaScript i CSS biblioteke (`leaflet@1.9.4`, `maplibre-gl@4.7.1`, `three@0.147.0`) učitavaju se s `unpkg.com` uz strogu `sha384` Subresource Integrity (SRI) provjeru.
-- **Cloudflare Web Analytics (isključivo landing stranica i dokumentacija na GitHub Pagesu):** anonimno mjerenje broja posjeta bez kolačića (*cookie-less*), bez praćenja korisnika između stranica i bez prikupljanja osobnih podataka ili GPS tragova (`static.cloudflareinsights.com` / `cloudflareinsights.com`). Beacon se ne učitava izravno unutar `/app/` niti na *self-hosted* instalacijama, ali na `moje-rute-app.github.io` landing (`/`) i dokumentacija (`/docs/`) dijele origin (pa time i `IndexedDB` / `localStorage`) s `/app/`, te bi skripta na istom originu teoretski mogla pokušati i GIS token flow.
-- **Google prijava i Drive (samo ako se prijavite):** `accounts.google.com` (prijava) i `www.googleapis.com` (skrivena Drive mapa aplikacije).
-- **Kartografske pločice i javni slojevi:** zadana podloga je **Google Karta** (`gmap`), a podržani su još Google Satelit/Teren, Esri, OpenTopoMap, CyclOSM (`tile-cyclosm.openstreetmap.fr`), Waymarked Trails i OpenStreetMap javni GPS tragovi (`gps-*.tile.openstreetmap.org`); oni primaju standardne HTTP zahtjeve za pločice unutar trenutnog prikaza.
-- **Visine i reljef (3D Kocka / Flyover / DEM):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).
-- **Povijesno vrijeme (pri sinkronizaciji na poslužitelju):** Open-Meteo (`archive-api.open-meteo.com`, `api.open-meteo.com`) prima isključivo geografsku sredinu rute zaokruženu na 2 decimale (`~1.1 km`) i datum (može se isključiti s `--no-weather` ili `MOJE_RUTE_DISABLE_WEATHER=1`).
-- **Rekonstrukcija GPS prekida (pri sinkronizaciji na poslužitelju):** javni OSRM poslužitelj (`router.project-osrm.org`, zadano uključen) prima par točaka početka/kraja prekida dužeg od 350 m za MTB vožnje; može se zamijeniti vlastitom instancom (`MOJE_RUTE_OSRM_URL`) ili isključiti (`--no-osrm` / `MOJE_RUTE_DISABLE_OSRM=1`).
-- **Zanimljivosti i analiza podloge (na zahtjev korisnika):** Nominatim, Overpass API (`overpass.openstreetmap.fr`, `overpass-api.de`, `overpass.private.coffee`) i Wikipedia GeoSearch primaju uzorkovane koordinate rute tek klikom na pripadni gumb.
+- **What is stored and where:** routes in your browser (`IndexedDB`) and in the app's hidden folder on your Google Drive (`moje_rute_vault_v1.json`). On the device we only remember an opaque Google account identifier (`permissionId`) so local routes never merge onto another account. Your account display name is shown while signed in, never saved. We never request your email address.
+- **Scope:** only `https://www.googleapis.com/auth/drive.appdata`. The app only sees its own hidden folder, never your other files, and cannot share anything.
+- **Access token** exists only in memory while the page is open. It is never stored in browser storage, cookies or the URL.
+- **Sign out** revokes access (`revoke`) and offers to delete local routes from the device.
+- **Deletion:** the **Delete all routes from Google Drive** button deletes everything the app stored. You can also revoke access at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
+- **Google API Services User Data Policy & Limited Use:** data obtained through Google APIs is used solely to store and sync your routes across your devices. We do not transfer it to third parties, use it for advertising, sell it, use it for model training, and nobody on our side reads it. Usage complies with the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including *Limited Use* requirements.
+- **Which third parties see traffic:** Google (sign-in and Drive) and map tile servers (listed below). There is no analytics or telemetry inside the app.
 
-## Napomena za javni GitHub Pages demo
-- Ako koristiš javni demo na `https://moje-rute-app.github.io`, `IndexedDB` (`moje_rute_local_db`) i `localStorage` dijele origin organizacije — stoga unutar iste GitHub organizacije nije dopušteno objavljivati druge nepovezane Pages projekte (ili koristi vlastiti fork/domenu). Cloudflare Web Analytics beacon svjesno se učitava samo na landingu (`/`) i dokumentaciji (`/docs/`), nikad u `/app/`, uz preporuku izdvajanja `/app/` na zasebnu poddomenu/origin za potpunu izolaciju origina.
+## External services called directly from the browser
+- **CDN libraries (`unpkg.com`):** JavaScript and CSS libraries (`leaflet@1.9.4`, `maplibre-gl@4.7.1`, `three@0.147.0`) are loaded from `unpkg.com` with strict `sha384` Subresource Integrity (SRI) checks.
+- **Cloudflare Web Analytics (landing page and docs on GitHub Pages only):** cookie-less aggregate visit counting without cross-site tracking or personal data / GPS collection (`static.cloudflareinsights.com` / `cloudflareinsights.com`). The beacon is never loaded inside `/app/` or self-hosted setups, though on `moje-rute-app.github.io` the landing (`/`) and docs (`/docs/`) share the origin with `/app/`.
+- **Google Sign-In and Drive (only if you sign in):** `accounts.google.com` (sign-in) and `www.googleapis.com` (hidden app Drive folder).
+- **Map tiles and public layers:** default basemap is **Google Map** (`gmap`), alongside Google Satellite/Terrain, Esri, OpenTopoMap, CyclOSM (`tile-cyclosm.openstreetmap.fr`), Waymarked Trails and OpenStreetMap public GPS traces (`gps-*.tile.openstreetmap.org`), receiving standard HTTP tile requests for the current viewport.
+- **Elevation and terrain (3D Cube / Flyover / DEM):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).
+- **Historical weather (during self-hosted server sync):** Open-Meteo (`archive-api.open-meteo.com`, `api.open-meteo.com`) receives only the route midpoint rounded to 2 decimal places (`~1.1 km`) and date (can be disabled with `--no-weather` or `MOJE_RUTE_DISABLE_WEATHER=1`).
+- **GPS gap routing (during self-hosted server sync):** public OSRM server (`router.project-osrm.org`, enabled by default) receives start/end coordinates of gaps longer than 350 m on MTB rides; can be replaced with your own instance (`MOJE_RUTE_OSRM_URL`) or disabled (`--no-osrm` / `MOJE_RUTE_DISABLE_OSRM=1`).
+- **POIs and surface analysis (on user click):** Nominatim, Overpass API (`overpass.openstreetmap.fr`, `overpass-api.de`, `overpass.private.coffee`) and Wikipedia GeoSearch receive sampled route coordinates only when you click the corresponding button.
 
-## Preporuka za javno samohostanje
-Ako izlažete vlastitu instancu na internetu, **obavezno** koristite HTTPS reverse proxy s autentifikacijom na **cijelom vhostu** (uključujući `/` i `tracks_data.js`, ne samo `/api/`), postavite snažan `MOJE_RUTE_API_TOKEN` (`>= 32` znaka) te `MOJE_RUTE_ALLOWED_HOSTS`.
+## Note for the public GitHub Pages deployment
+- When using the public deployment on `https://moje-rute-app.github.io`, `IndexedDB` (`moje_rute_local_db`) and `localStorage` share the organization's origin — therefore no unrelated Pages projects are allowed under the same GitHub organization (or use your own fork/custom domain).
+
+## Recommendation for public self-hosting
+If you expose your own instance on the internet, **always** use an HTTPS reverse proxy with authentication on the **entire vhost** (including `/` and `tracks_data.js`, not just `/api/`), set a strong `MOJE_RUTE_API_TOKEN` (`>= 32` chars) and configure `MOJE_RUTE_ALLOWED_HOSTS`.

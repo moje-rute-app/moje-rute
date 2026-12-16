@@ -1326,8 +1326,14 @@
         }
         return out;
       };
-      const baseTracks = (useDemoBase ? (BASE_DATA.tracks || []) : []).map(normalizeLiveTrack);
-      const basePlanned = useDemoBase ? (BASE_DATA.planned || []) : [];
+      const localizeTrackName = (r) => {
+        if (!r || !r.n_en) return r;
+        const hr = r._n_hr || r.n;
+        const lang = typeof APP_LANG !== "undefined" ? APP_LANG : "hr";
+        return { ...r, _n_hr: hr, n: lang === "en" ? r.n_en : hr };
+      };
+      const baseTracks = (useDemoBase ? (BASE_DATA.tracks || []) : []).map(normalizeLiveTrack).map(localizeTrackName);
+      const basePlanned = (useDemoBase ? (BASE_DATA.planned || []) : []).map(localizeTrackName);
       const localDone = LOCAL_ROUTES.filter(x => x.c !== "planned" && !serverIds.has(x.id)).map(normalizeLiveTrack);
       const localPlan = LOCAL_ROUTES.filter(x => x.c === "planned" && !serverIds.has(x.id));
       TRACKS = [...localDone, ...baseTracks].sort((a, b) => (b.d || "").localeCompare(a.d || "") || (b.t || "").localeCompare(a.t || ""));
@@ -2752,7 +2758,10 @@
         drawPlanOverlay = [];
         rebuildSpatialIndices();
         if (doFit) {
-          extendBoundsFast(filteredTracks, bounds);
+          const fitList = (!effQ && !activePlaceFilter && filteredTracks.length > 1 && filteredTracks.every(isDemoTrack))
+            ? filteredTracks.filter(t => { const bb = getTrackBounds(t); return bb && bb.s >= 35 && bb.n <= 65 && bb.w >= -10 && bb.e <= 30; })
+            : filteredTracks;
+          extendBoundsFast(fitList.length ? fitList : filteredTracks, bounds);
           if (bounds.isValid()) map.fitBounds(bounds, { padding: [36, 36] });
         }
         fastRoutesLayer.forceRedraw();
@@ -2780,7 +2789,10 @@
         drawPlanOverlay = showPlannedOverlay ? PLANNED : [];
         rebuildSpatialIndices();
         if (doFit) {
-          extendBoundsFast(filteredTracks, bounds);
+          const fitList = (!effQ && !activePlaceFilter && filteredTracks.length > 1 && filteredTracks.every(isDemoTrack))
+            ? filteredTracks.filter(t => { const bb = getTrackBounds(t); return bb && bb.s >= 35 && bb.n <= 65 && bb.w >= -10 && bb.e <= 30; })
+            : filteredTracks;
+          extendBoundsFast(fitList.length ? fitList : filteredTracks, bounds);
           if (bounds.isValid()) map.fitBounds(bounds, { padding: [36, 36] });
         }
         fastRoutesLayer.forceRedraw();
@@ -8359,6 +8371,7 @@
         if (sp) sp.textContent = placeRadiusTxt;
       }
       if (!rerender) return;
+      if (typeof applyMergedTracks === "function") applyMergedTracks();
       if (typeof renderCatButtons === "function") renderCatButtons();
       if (typeof renderHomeView === "function") renderHomeView();
       if (typeof applyFilters === "function") applyFilters(false);
@@ -8488,6 +8501,7 @@
       if (typeof syncUploadTargetUi === "function") syncUploadTargetUi();
       if (typeof updateSidebarModeCounts === "function") updateSidebarModeCounts();
       if (!rerender) return;
+      if (typeof applyMergedTracks === "function") applyMergedTracks();
       if (typeof renderCatButtons === "function") renderCatButtons();
       if (typeof renderHomeView === "function") renderHomeView();
       if (typeof applyFilters === "function") applyFilters(false);

@@ -92,7 +92,7 @@ test("decodePolyline dekodira sve demo trase u valjane koordinate", () => {
     const pts = ctx.decodePolyline(t.p);
     assert.ok(pts.length >= 2, `${t.id} premalo točaka`);
     for (const [la, lo] of pts) {
-      assert.ok(la >= 42 && la <= 47 && lo >= 13 && lo <= 19, `Neočekivana koordinata ${la},${lo}`);
+      assert.ok(la >= -85 && la <= 85 && lo >= -180 && lo <= 180, `Neočekivana koordinata ${la},${lo}`);
     }
   }
 });
@@ -1613,7 +1613,7 @@ test("fix/i18n-2: guard za prijevode u index.html, fmtNum bez hardkodiranog hr-H
     assert.ok(siteEnHtml.includes('<html lang="en">'), "site/en/index.html mora imati lang='en'");
     assert.ok(siteEnHtml.includes("Three ways to use it"), "site/en/index.html mora imati EN prijevod za #nacini-rada");
     assert.ok(siteEnHtml.includes("Key app features"), "site/en/index.html mora imati EN prijevod za #mogucnosti");
-    assert.ok(siteEnHtml.includes("My Routes v0.9.1"), "site/en/index.html mora imati EN prijevod za footer");
+    assert.ok(siteEnHtml.includes("My Routes v0.9.2"), "site/en/index.html mora imati EN prijevod za footer");
   }
 
   assert.ok(script.includes("function updateSidebarModeCounts("), "Nedostaje updateSidebarModeCounts u www/app.js");
@@ -2748,4 +2748,14 @@ test("Garmin inbox: planirana ruta iz mosta ostaje planirana (ne postaje današn
   const san = sanitize({ ...raw }, raw.c === "planned" ? "planned" : "completed");
   assert.equal(san.c, "planned");
   assert.equal(san.dur, 0);
+});
+
+test("Demo rute: imaju dvojezične n_en nazive i HR/EN prebacivanje ih ažurira", () => {
+  const demoCode = fs.readFileSync(path.join(ROOT, "www", "tracks_data.demo.js"), "utf8");
+  const wctx = { window: {} };
+  vm.runInNewContext(demoCode, wctx);
+  const all = [...wctx.window.GARMIN_MAP_DEMO_DATA.tracks, ...wctx.window.GARMIN_MAP_DEMO_DATA.planned];
+  assert.ok(all.every((t) => typeof t.n_en === "string" && t.n_en.length > 0), "Sve demo rute moraju imati n_en");
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("localizeTrackName"), "app.js mora lokalizirati nazive demo ruta");
 });
