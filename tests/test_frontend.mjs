@@ -2760,3 +2760,10 @@ test("Demo rute: imaju dvojezične n_en nazive i HR/EN prebacivanje ih ažurira"
   const { script } = extractInlineAppScript();
   assert.ok(script.includes("localizeTrackName"), "app.js mora lokalizirati nazive demo ruta");
 });
+
+test("Demo: ID-jevi demo ruta su jedinstveni (odabir planirane otvara pravu rutu)", () => {
+  const src = fs.readFileSync(new URL("../www/tracks_data.demo.js", import.meta.url), "utf8");
+  const ids = [...src.matchAll(/"id":"(demo_[a-z0-9_]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length >= 13, `očekivano barem 13 demo ruta, nađeno ${ids.length}`);
+  assert.equal(new Set(ids).size, ids.length, `duplicirani demo ID: ${ids.filter((x, i) => ids.indexOf(x) !== i).join(", ")}`);
+});

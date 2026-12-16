@@ -27,7 +27,7 @@ In short: your routes go directly from your browser to **your** Google Drive. We
 
 ## External services called directly from the browser
 - **CDN libraries (`unpkg.com`):** JavaScript and CSS libraries (`leaflet@1.9.4`, `maplibre-gl@4.7.1`, `three@0.147.0`) are loaded from `unpkg.com` with strict `sha384` Subresource Integrity (SRI) checks.
-- **Cloudflare Web Analytics (landing page and docs on GitHub Pages only):** cookie-less aggregate visit counting without cross-site tracking or personal data / GPS collection (`static.cloudflareinsights.com` / `cloudflareinsights.com`). The beacon is never loaded inside `/app/` or self-hosted setups, though on `moje-rute-app.github.io` the landing (`/`) and docs (`/docs/`) share the origin with `/app/`.
+- **Cloudflare Web Analytics (landing page and docs on GitHub Pages only):** cookie-less aggregate visit counting without cross-site tracking or personal data / GPS collection (`static.cloudflareinsights.com` / `cloudflareinsights.com`). The beacon is never loaded inside `/app/` or self-hosted setups, though on `moje-rute-app.github.io` the landing (`/`) and docs (`/docs/`) share the origin (and therefore `IndexedDB` / `localStorage`) with `/app/`, so a script on the same origin could in theory also attempt the GIS token flow.
 - **Google Sign-In and Drive (only if you sign in):** `accounts.google.com` (sign-in) and `www.googleapis.com` (hidden app Drive folder).
 - **Map tiles and public layers:** default basemap is **Google Map** (`gmap`), alongside Google Satellite/Terrain, Esri, OpenTopoMap, CyclOSM (`tile-cyclosm.openstreetmap.fr`), Waymarked Trails and OpenStreetMap public GPS traces (`gps-*.tile.openstreetmap.org`), receiving standard HTTP tile requests for the current viewport.
 - **Elevation and terrain (3D Cube / Flyover / DEM):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).
@@ -36,7 +36,7 @@ In short: your routes go directly from your browser to **your** Google Drive. We
 - **POIs and surface analysis (on user click):** Nominatim, Overpass API (`overpass.openstreetmap.fr`, `overpass-api.de`, `overpass.private.coffee`) and Wikipedia GeoSearch receive sampled route coordinates only when you click the corresponding button.
 
 ## Note for the public GitHub Pages deployment
-- When using the public deployment on `https://moje-rute-app.github.io`, `IndexedDB` (`moje_rute_local_db`) and `localStorage` share the organization's origin — therefore no unrelated Pages projects are allowed under the same GitHub organization (or use your own fork/custom domain).
+- When using the public deployment on `https://moje-rute-app.github.io`, `IndexedDB` (`moje_rute_local_db`) and `localStorage` share the organization's origin — therefore no unrelated Pages projects are allowed under the same GitHub organization (or use your own fork/custom domain). The Cloudflare Web Analytics beacon is deliberately loaded only on the landing (`/`) and docs (`/docs/`), never in `/app/`; moving `/app/` to a separate subdomain/origin is recommended for full origin isolation.
 
 ## Recommendation for public self-hosting
 If you expose your own instance on the internet, **always** use an HTTPS reverse proxy with authentication on the **entire vhost** (including `/` and `tracks_data.js`, not just `/api/`), set a strong `MOJE_RUTE_API_TOKEN` (`>= 32` chars) and configure `MOJE_RUTE_ALLOWED_HOSTS`.

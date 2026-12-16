@@ -71,7 +71,7 @@ To publish your own portal (Landing page + Live App on `/app/` + MkDocs docs on 
 
 ### Python + systemd (`/opt/garmin-map` + `/var/lib/garmin-map`)
 
-`api_server.py` (`127.0.0.1:8089`) serves **only `/api/*`** endpoints — static files (`www/`) are served by Nginx/Caddy (`deploy/nginx_rute.conf`, `deploy/Caddyfile.example`) or Docker Compose.
+`api_server.py` (`127.0.0.1:8089`) serves **only `/api/*`** endpoints — static files (`www/`) are served by Nginx/Caddy (`deploy/nginx_rute.conf`, `deploy/Caddyfile.example`) or Docker Compose, and for a purely static local try-out without the backend API use `python3 -m http.server 8000 -d www` (`http://127.0.0.1:8000/`).
 
 ```bash
 # 1. Prepare code and Python virtualenv (in production root:root 755)
@@ -100,7 +100,7 @@ htpasswd -B -c deploy/.htpasswd user   # or: docker run --rm httpd:2.4-alpine ht
 printf 'MOJE_RUTE_API_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env && chmod 600 .env
 ./deploy/preflight.sh && docker compose up --build -d
 
-# Optional one-time Garmin Connect login and initial full sync:
+# Optional one-time Garmin Connect login and initial full sync (takes a few minutes per 100 activities):
 docker compose run --rm -it api python /app/sync_garmin_map.py --login --base-dir /data
 docker compose run --rm -T api python /app/sync_garmin_map.py --base-dir /data --incremental
 # Later "Sync Connect" and "Sync" (latest activity) in the UI are fast. To clean up after a failed start: docker compose down
