@@ -620,6 +620,30 @@
           if (ev.key === "Escape") closeNavMenu();
         });
       }
+      const EVENT_URL = "https://moje-rute-analytics.moje-rute.workers.dev/event";
+      document.addEventListener("click", (ev) => {
+        try {
+          const a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+          if (!a || !navigator.sendBeacon) return;
+          const href = a.getAttribute("href") || "";
+          let event = "";
+          if (a.id === "siteLangBtn") event = "cta_lang_switch";
+          else if (href.includes("demo=1")) event = "cta_demo";
+          else if (href.includes("/app/")) event = "cta_open_app";
+          else if (href.includes("privatni-podaci")) event = "cta_privacy";
+          else if (href.includes("/docs/")) event = "cta_docs";
+          else if (href.includes("github.com/moje-rute-app")) event = "cta_github";
+          else if (href.includes("revolut.me/")) event = "cta_support";
+          if (!event) return;
+          const payload = JSON.stringify({
+            event,
+            lang: "en",
+            path: location.pathname,
+            target: a.id || (a.closest("header") ? "nav" : a.closest("footer") ? "footer" : "body")
+          });
+          navigator.sendBeacon(EVENT_URL, new Blob([payload], { type: "text/plain;charset=UTF-8" }));
+        } catch (_) {}
+      }, { passive: true });
     })();
   </script>
 </body>

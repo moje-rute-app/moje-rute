@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "moje-rute-analytics",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-16",
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    }
+  },
+  "vars": {
+    "CF_ACCOUNT_ID": "e66833d90e71f2a49cccfb700a3f3d9b",
+    "CF_SITE_TAG": "7674928fe35c4b209943274c8a41dfc1",
+    "ALLOWED_ORIGIN": "https://moje-rute-app.github.io"
+  },
+  "analytics_engine_datasets": [
+    {
+      "binding": "AE",
+      "dataset": "moje_rute_cta"
+    }
+  ]
+}
