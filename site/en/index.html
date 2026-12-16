@@ -630,7 +630,7 @@
           if (a.id === "siteLangBtn") event = "cta_lang_switch";
           else if (href.includes("demo=1")) event = "cta_demo";
           else if (href.includes("/app/")) event = "cta_open_app";
-          else if (href.includes("privatni-podaci")) event = "cta_privacy";
+          else if (href.includes("privatni-podaci") || href.includes("privacy-and-google-drive")) event = "cta_privacy";
           else if (href.includes("/docs/")) event = "cta_docs";
           else if (href.includes("github.com/moje-rute-app")) event = "cta_github";
           else if (href.includes("revolut.me/")) event = "cta_support";

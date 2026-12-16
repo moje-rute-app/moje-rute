@@ -12,7 +12,7 @@
 
 It works in three modes:
 1. **Zero-Backend / GitHub Pages Demo:** open the static web app, browse the built-in **11** demo activities and **2** planned routes, or drop your own `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip` (Garmin/Strava bulk exports) and `.json` files straight into your browser (**IndexedDB** — data never leaves your device).
-2. **Sign in with Google (`Google Drive appDataFolder`):** one click, synced via the hidden app folder on your own Google Drive across all devices. The official deployment includes a built-in Client ID (see [docs/en/odrzavanje-google-oauth.md](docs/en/odrzavanje-google-oauth.md)); forks can enter their own.
+2. **Sign in with Google (`Google Drive appDataFolder`):** one click, synced via the hidden app folder on your own Google Drive across all devices. The official deployment includes a built-in Client ID (see [docs/en/google-oauth-maintenance.md](docs/en/google-oauth-maintenance.md)); forks can enter their own.
 3. **Self-Hosted (`Docker Compose` / `systemd` + Garmin Connect Sync):** automatic archive sync from Garmin Connect, two-way planned route sync and full GPX telemetry (per-point speed and HR zones).
 
 > **Public Portal & Live Demo:** [moje-rute-app.github.io/moje-rute/en/](https://moje-rute-app.github.io/moje-rute/en/) · **Documentation:** [moje-rute-app.github.io/moje-rute/docs/en/](https://moje-rute-app.github.io/moje-rute/docs/en/) · **Source Code:** [github.com/moje-rute-app/moje-rute](https://github.com/moje-rute-app/moje-rute) (`site/`, `docs/`, `mkdocs.yml`). · **Report a bug / idea:** [Issues](https://github.com/moje-rute-app/moje-rute/issues) · **Releases:** [Releases](https://github.com/moje-rute-app/moje-rute/releases)

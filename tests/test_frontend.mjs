@@ -2137,16 +2137,21 @@ function docsSkeleton(md) {
   };
 }
 
+const DOCS_EN_SLUGS = fs.existsSync(path.join(ROOT, "tools", "docs_en_slugs.json"))
+  ? JSON.parse(fs.readFileSync(path.join(ROOT, "tools", "docs_en_slugs.json"), "utf8"))
+  : {};
+
 test("docs: svaka HR stranica ima EN par s istom strukturom (naslovi, liste, tablice, kod)", () => {
   const hrDir = path.join(ROOT, "docs");
   const enDir = path.join(ROOT, "docs", "en");
   if (!fs.existsSync(enDir)) return;
   const hrPages = fs.readdirSync(hrDir).filter((f) => f.endsWith(".md")).sort();
   const enPages = fs.readdirSync(enDir).filter((f) => f.endsWith(".md")).sort();
-  assert.deepEqual(enPages, hrPages, "docs/ i docs/en/ moraju imati iste .md datoteke");
+  const toEn = (f) => (DOCS_EN_SLUGS[f.replace(/\.md$/, "")] || f.replace(/\.md$/, "")) + ".md";
+  assert.deepEqual(enPages, hrPages.map(toEn).sort(), "docs/en/ mora imati EN par (prema tools/docs_en_slugs.json) za svaku docs/ stranicu");
   for (const f of hrPages) {
     const hr = docsSkeleton(fs.readFileSync(path.join(hrDir, f), "utf8"));
-    const en = docsSkeleton(fs.readFileSync(path.join(enDir, f), "utf8"));
+    const en = docsSkeleton(fs.readFileSync(path.join(enDir, toEn(f)), "utf8"));
     assert.deepEqual(en, hr, `docs/en/${f} nije 1:1 s docs/${f}`);
   }
 });
@@ -2162,7 +2167,7 @@ test("docs: mkdocs nav HR i EN imaju iste stranice istim redoslijedom i isti CSS
   const enYml = fs.readFileSync(path.join(ROOT, "mkdocs.en.yml"), "utf8");
   const hrNav = navFiles(hrYml);
   assert.ok(hrNav.length >= 7, "mkdocs.yml nav mora navesti sve stranice");
-  assert.deepEqual(navFiles(enYml), hrNav, "mkdocs.en.yml nav mora odgovarati mkdocs.yml");
+  assert.deepEqual(navFiles(enYml), hrNav.map((f) => (DOCS_EN_SLUGS[f.replace(/\.md$/, "")] || f.replace(/\.md$/, "")) + ".md"), "mkdocs.en.yml nav mora odgovarati mkdocs.yml (EN slugovi prema tools/docs_en_slugs.json)");
   assert.ok(/extra_css:\s*\n\s*-\s*stylesheets\/extra\.css/.test(enYml), "mkdocs.en.yml mora uključiti stylesheets/extra.css");
   assert.equal(
     fs.readFileSync(path.join(ROOT, "docs", "en", "stylesheets", "extra.css"), "utf8"),
@@ -2766,4 +2771,17 @@ test("Demo: ID-jevi demo ruta su jedinstveni (odabir planirane otvara pravu rutu
   const ids = [...src.matchAll(/"id":"(demo_[a-z0-9_]+)"/g)].map((m) => m[1]);
   assert.ok(ids.length >= 13, `očekivano barem 13 demo ruta, nađeno ${ids.length}`);
   assert.equal(new Set(ids).size, ids.length, `duplicirani demo ID: ${ids.filter((x, i) => ids.indexOf(x) !== i).join(", ")}`);
+});
+
+test("docs: stari EN URL-ovi preusmjeravaju na nove slugove, a mapa je ista u main.html i sitemapu", () => {
+  const tpl = fs.readFileSync(path.join(ROOT, "overrides", "main.html"), "utf8");
+  for (const [hr, en] of Object.entries(DOCS_EN_SLUGS)) {
+    assert.ok(fs.existsSync(path.join(ROOT, "docs", "en", `${en}.md`)), `docs/en/${en}.md mora postojati`);
+    const stub = path.join(ROOT, "docs", "en", hr, "index.html");
+    assert.ok(fs.existsSync(stub), `docs/en/${hr}/index.html mora preusmjeravati (stari, već indeksirani URL)`);
+    const html = fs.readFileSync(stub, "utf8");
+    assert.ok(html.includes(`url=../${en}/`) && html.includes(`/docs/en/${en}/"`) && html.includes('content="noindex"'), `preusmjerenje ${hr} -> ${en} nije ispravno`);
+    assert.ok(tpl.includes(`"${hr}/": "${en}/"`) && tpl.includes(`"${en}/": "${hr}/"`), `overrides/main.html hreflang mapa mora imati ${hr} <-> ${en}`);
+  }
+  assert.ok(fs.readFileSync(path.join(ROOT, "tools", "gen_sitemap.py"), "utf8").includes("docs_en_slugs.json"), "gen_sitemap.py mora koristiti istu mapu slugova");
 });

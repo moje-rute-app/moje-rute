@@ -4,12 +4,8 @@
   "main": "worker.js",
   "compatibility_date": "2026-12-16",
   "observability": {
-    "enabled": true,
-    "head_sampling_rate": 1,
-    "traces": {
-      "enabled": true,
-      "head_sampling_rate": 1
-    }
+    // Isključeno: Workers Logs/traces bi bilježili metapodatke svakog zahtjeva (uklj. IP), a brojimo samo agregate.
+    "enabled": false
   },
   "vars": {
     "ALLOWED_ORIGIN": "https://moje-rute-app.github.io"
