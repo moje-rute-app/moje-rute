@@ -11,7 +11,7 @@
 * **I want my own server and automatic Garmin sync:** [Self-Hosted](#self-hosted-setup), secured with Basic Auth + API token.
 
 It works in three modes:
-1. **Zero-Backend / GitHub Pages Demo:** open the static web app, browse the built-in **12** demo activities and **2** planned routes, or drop your own `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip` (Garmin/Strava bulk exports) and `.json` files straight into your browser (**IndexedDB** — data never leaves your device).
+1. **Zero-Backend / GitHub Pages Demo:** open the static web app, browse the built-in **11** demo activities and **2** planned routes, or drop your own `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.zip` (Garmin/Strava bulk exports) and `.json` files straight into your browser (**IndexedDB** — data never leaves your device).
 2. **Sign in with Google (`Google Drive appDataFolder`):** one click, synced via the hidden app folder on your own Google Drive across all devices. The official deployment includes a built-in Client ID (see [docs/en/odrzavanje-google-oauth.md](docs/en/odrzavanje-google-oauth.md)); forks can enter their own.
 3. **Self-Hosted (`Docker Compose` / `systemd` + Garmin Connect Sync):** automatic archive sync from Garmin Connect, two-way planned route sync and full GPX telemetry (per-point speed and HR zones).
 
@@ -59,7 +59,7 @@ python3 -m http.server 8000 -d www
 # Open http://127.0.0.1:8000
 ```
 
-The app automatically loads synthetic demo routes from `www/tracks_data.demo.js` (12 completed + 2 planned routes). With **+ Upload**, any user can store their own GPX/FIT/TCX/KML/ZIP (Garmin/Strava export) files locally in the browser (**IndexedDB `moje_rute_local_db`**, with **Export JSON**) and optionally sync them via **Google Drive `appDataFolder`**. The frontend lives in `www/index.html` + `www/app.js` with no bundler.
+The app automatically loads synthetic demo routes from `www/tracks_data.demo.js` (11 completed + 2 planned routes). With **+ Upload**, any user can store their own GPX/FIT/TCX/KML/ZIP (Garmin/Strava export) files locally in the browser (**IndexedDB `moje_rute_local_db`**, with **Export JSON**) and optionally sync them via **Google Drive `appDataFolder`**. The frontend lives in `www/index.html` + `www/app.js` with no bundler.
 
 To publish your own portal (Landing page + Live App on `/app/` + MkDocs docs on `/docs/`) on **GitHub Pages**, the repository includes [`.github/workflows/pages.yml`](.github/workflows/pages.yml) — enable *Settings → Pages → Source: GitHub Actions*.
 

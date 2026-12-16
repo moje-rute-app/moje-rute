@@ -67,7 +67,7 @@ test("GARMIN_MAP_DEMO_DATA ima ispravne demorute i weather policy (samo MTB i hi
   vm.runInNewContext(demoCode, ctx);
   const demo = ctx.window.GARMIN_MAP_DEMO_DATA;
   assert.ok(demo && demo.demo === true);
-  assert.equal(demo.tracks.length, 12);
+  assert.equal(demo.tracks.length, 11);
   assert.equal(demo.planned.length, 2);
   assert.ok(demo.tracks.some((t) => t.c === "bike_road"), "Demo mora imati barem 1 cestovnu rutu");
   assert.ok(demo.tracks.some((t) => t.c === "bike_gravel"), "Demo mora imati barem 1 gravel rutu");
