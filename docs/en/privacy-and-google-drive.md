@@ -64,7 +64,7 @@ If you run your own copy without built-in sign-in, you can enter your own OAuth 
 3. **Credentials → Create Credentials → OAuth client ID → Web application**, add the origin where you open the app under *Authorized JavaScript origins*.
 4. Copy the `Client ID` (`...apps.googleusercontent.com`) and save it in the app.
 
-Owners of the official deployment: see [Google Sign-In Maintenance](odrzavanje-google-oauth.md).
+Owners of the official deployment: see [Google Sign-In Maintenance](google-oauth-maintenance.md).
 
 ## 3. External Services Called from the Browser
 

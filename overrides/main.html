@@ -32,9 +32,25 @@
     <link rel="next" href="{{ page.next_page.url | url }}">
   {% endif %}
   {% if page and page.url is not none and page.url not in only_hr and not page.url.startswith("404") %}
-    <link rel="alternate" hreflang="hr" href="{{ docs_base }}{{ page.url }}">
-    <link rel="alternate" hreflang="en" href="{{ docs_base }}en/{{ page.url }}">
-    <link rel="alternate" hreflang="x-default" href="{{ docs_base }}en/{{ page.url }}">
+    {%- set hr_to_en = {
+      "upute-za-koristenje/": "how-to-use/",
+      "korisnicki-vodic/": "user-guide/",
+      "privatni-podaci-i-google-drive/": "privacy-and-google-drive/",
+      "arhitektura-i-razvoj/": "architecture-and-development/",
+      "odrzavanje-google-oauth/": "google-oauth-maintenance/"
+    } -%}
+    {%- set en_to_hr = {
+      "how-to-use/": "upute-za-koristenje/",
+      "user-guide/": "korisnicki-vodic/",
+      "privacy-and-google-drive/": "privatni-podaci-i-google-drive/",
+      "architecture-and-development/": "arhitektura-i-razvoj/",
+      "google-oauth-maintenance/": "odrzavanje-google-oauth/"
+    } -%}
+    {%- set hr_url = en_to_hr.get(page.url, page.url) -%}
+    {%- set en_url = hr_to_en.get(page.url, page.url) -%}
+    <link rel="alternate" hreflang="hr" href="{{ docs_base }}{{ hr_url }}">
+    <link rel="alternate" hreflang="en" href="{{ docs_base }}en/{{ en_url }}">
+    <link rel="alternate" hreflang="x-default" href="{{ docs_base }}en/{{ en_url }}">
   {% endif %}
   <link rel="icon" href="{{ config.theme.favicon | url }}">
   <meta name="generator" content="mkdocs-{{ mkdocs_version }}, mkdocs-material-9.8.2">

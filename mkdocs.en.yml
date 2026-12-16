@@ -53,10 +53,10 @@ extra:
 
 nav:
   - Home: index.md
-  - How to Use the App: upute-za-koristenje.md
-  - User Guide: korisnicki-vodic.md
-  - Privacy & Google Drive: privatni-podaci-i-google-drive.md
+  - How to Use the App: how-to-use.md
+  - User Guide: user-guide.md
+  - Privacy & Google Drive: privacy-and-google-drive.md
   - Self-Hosted Setup: self-hosted.md
-  - Architecture & Development: arhitektura-i-razvoj.md
-  - Google Sign-In Maintenance: odrzavanje-google-oauth.md
+  - Architecture & Development: architecture-and-development.md
+  - Google Sign-In Maintenance: google-oauth-maintenance.md
   - Release Roadmap: ROADMAP_PUBLIC_RELEASE.md

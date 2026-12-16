@@ -8494,7 +8494,7 @@
         });
         const privLink = document.getElementById("cloudOnboardPrivLink");
         if (privLink) {
-          privLink.href = APP_LANG === "en" ? "../docs/en/privatni-podaci-i-google-drive/" : "../docs/privatni-podaci-i-google-drive/";
+          privLink.href = APP_LANG === "en" ? "../docs/en/privacy-and-google-drive/" : "../docs/privatni-podaci-i-google-drive/";
         }
         const placeRadiusTxt = isImperial()
           ? tr("Mjesto (6 mi)", "Place (6 mi)")
@@ -8967,7 +8967,7 @@
             <span>${tr("Dodaj svoje rute s Garmin Connecta, Strave, Komoota ili uređaja izravno u preglednik.", "Add your routes from Garmin Connect, Strava, Komoot or your device directly in the browser.")}</span>
             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
               <button type="button" id="emptyUploadBtn" class="pill-btn brand">${tr("Učitaj GPX / FIT / TCX / ZIP", "Upload GPX / FIT / TCX / ZIP")}</button>
-              <a class="pill-btn" href="${APP_LANG === "en" ? "../docs/en/korisnicki-vodic/" : "../docs/korisnicki-vodic/"}" target="_blank" rel="noopener">${tr("Kako izvesti GPX/FIT?", "How to export GPX/FIT?")}</a>
+              <a class="pill-btn" href="${APP_LANG === "en" ? "../docs/en/user-guide/" : "../docs/korisnicki-vodic/"}" target="_blank" rel="noopener">${tr("Kako izvesti GPX/FIT?", "How to export GPX/FIT?")}</a>
             </div>
             <div style="width:100%;border-top:1px dashed var(--border);padding-top:10px;margin-top:4px;display:flex;flex-direction:column;gap:6px;align-items:center;font-size:12px;">
               <span>${tr("Nemaš GPX datoteku pri ruci?", "Don't have a GPX file on hand?")}</span>

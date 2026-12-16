@@ -187,7 +187,7 @@ Like Strava's hiding of activity start and end points, here you set **privacy zo
 * **Backup:** **Export JSON** saves all routes from the browser into one file you can import again later.
 * **Deleting:** **Clear local** deletes routes from the browser only, and **Delete all routes from Google Drive** permanently deletes everything the app saved to your Drive.
 
-More on what is stored where: [Privacy & Google Drive](privatni-podaci-i-google-drive.md).
+More on what is stored where: [Privacy & Google Drive](privacy-and-google-drive.md).
 
 ## 11. Frequently asked questions
 
@@ -200,4 +200,4 @@ More on what is stored where: [Privacy & Google Drive](privatni-podaci-i-google-
 * **Is it really free?** Yes. No ads, no subscription, no locked features.
 * **I found a bug or have an idea.** Click **?** and then **Report a bug or idea**.
 
-For a list of all features in one place see the [User Guide](korisnicki-vodic.md).
+For a list of all features in one place see the [User Guide](user-guide.md).
