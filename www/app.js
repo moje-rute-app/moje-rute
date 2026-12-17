@@ -2335,6 +2335,7 @@
     const activeCats = new Set(COMPLETED_CAT_KEYS);
     let viewMode = "completed"; // "completed" | "planned"
     let showPlannedOverlay = false;
+    let excludeCommuteMap = false;
     let selectedTrack = null;
     let filteredTracks = [];
     let heatMode = false;
@@ -2778,6 +2779,7 @@
       } else {
         filteredTracks = TRACKS.filter(t => {
           if (!activeCats.has(t.c)) return false;
+          if (excludeCommuteMap && t.cm) return false;
           if (!dFrom && !dTo && (t.y < yf || t.y > yt)) return false;
           if (!trackMatchesDates(t, dFrom, dTo)) return false;
           if (!trackMatchesQuery(t, effQ, CATS)) return false;
@@ -9354,15 +9356,27 @@
     });
     document.getElementById("homeSyncBtn").onclick = () => document.getElementById("syncLatestBtn").click();
 
+    function syncHomeMapModeBtns() {
+      const allBtn = document.getElementById("homeMapAllBtn");
+      const noCmBtn = document.getElementById("homeMapMtbHikeBtn");
+      if (allBtn) allBtn.classList.toggle("active", !excludeCommuteMap);
+      if (noCmBtn) noCmBtn.classList.toggle("active", excludeCommuteMap);
+    }
+    syncHomeMapModeBtns();
+
     document.getElementById("homeMapAllBtn").onclick = () => {
+      excludeCommuteMap = false;
       activeCats.clear();
       COMPLETED_CAT_KEYS.forEach(k => activeCats.add(k));
+      syncHomeMapModeBtns();
       if (viewMode !== "completed") setViewMode("completed", false); else { renderCatButtons(); applyFilters(false); }
       renderHomeView();
     };
     document.getElementById("homeMapMtbHikeBtn").onclick = () => {
+      excludeCommuteMap = true;
       activeCats.clear();
       COMPLETED_CAT_KEYS.forEach(k => activeCats.add(k));
+      syncHomeMapModeBtns();
       if (viewMode !== "completed") setViewMode("completed", false); else { renderCatButtons(); applyFilters(false); }
       renderHomeView();
     };

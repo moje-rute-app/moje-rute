@@ -2790,3 +2790,13 @@ test("docs: stari EN URL-ovi preusmjeravaju na nove slugove, a mapa je ista u ma
   }
   assert.ok(fs.readFileSync(path.join(ROOT, "tools", "gen_sitemap.py"), "utf8").includes("docs_en_slugs.json"), "gen_sitemap.py mora koristiti istu mapu slugova");
 });
+
+test("Pregled karta: gumb Bez vožnji na posao (#homeMapMtbHikeBtn) isključuje rute s cm=1", () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("let excludeCommuteMap = false;"), "app.js mora imati stanje excludeCommuteMap");
+  assert.ok(script.includes("if (excludeCommuteMap && t.cm) return false;"), "applyFilters mora skrivati t.cm kad je excludeCommuteMap uključen");
+  const idx = script.indexOf('document.getElementById("homeMapMtbHikeBtn").onclick');
+  assert.ok(idx > 0, "homeMapMtbHikeBtn handler mora postojati");
+  const body = script.slice(idx, idx + 260);
+  assert.ok(body.includes("excludeCommuteMap = true;"), "klik na Bez vožnji na posao mora uključiti excludeCommuteMap");
+});
