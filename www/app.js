@@ -1929,7 +1929,7 @@
         }
         if (!heatMode && drawCompletedMain.length) {
           strokeTileGroup(spatialCompletedMain, (t) => {
-            const color = CATS[t.c].color;
+            const color = t.cm ? "#a855f7" : CATS[t.c].color;
             const weight = (t.c === "hike" ? drawBaseW + 0.5 : drawBaseW);
             return { key: color + "|" + weight + "|" + drawBaseO, color, weight, opacity: drawBaseO };
           }, false, true);
@@ -2336,6 +2336,7 @@
     let viewMode = "completed"; // "completed" | "planned"
     let showPlannedOverlay = false;
     let excludeCommuteMap = false;
+    let onlyCommuteMap = false;
     let selectedTrack = null;
     let filteredTracks = [];
     let heatMode = false;
@@ -2780,6 +2781,7 @@
         filteredTracks = TRACKS.filter(t => {
           if (!activeCats.has(t.c)) return false;
           if (excludeCommuteMap && t.cm) return false;
+          if (onlyCommuteMap && !t.cm) return false;
           if (!dFrom && !dTo && (t.y < yf || t.y > yt)) return false;
           if (!trackMatchesDates(t, dFrom, dTo)) return false;
           if (!trackMatchesQuery(t, effQ, CATS)) return false;
@@ -3231,7 +3233,7 @@
 
       document.getElementById("detTitle").textContent = t.n;
       const mergedBadge = (t.merged && t.merged.length > 1) ? ` · ${tr("spojeno", "merged")} (${t.merged.length})` : "";
-      const commuteBadge = t.cm ? ` · ${tr("Na posao", "Commute")}` : "";
+      const commuteBadge = t.cm ? ` · Commuting` : "";
       document.getElementById("detDate").textContent = isPlan
         ? `${tr("Planirana ruta", "Planned route")} · ${fmtDist(t.km, 1)} · ${fmtEle(t.ele, true)} · ${fmtSourceLabel(t.src || tr("Planirano", "Planned"))}`
         : `${t.d} ${tr("u", "at")} ${t.t} · ${fmtDist(t.km, 1)} · ${fmtEle(t.ele, true)} · ${CATS[t.c].label}${commuteBadge}${mergedBadge}`;
@@ -8808,7 +8810,7 @@
         });
         ctx.stroke();
 
-        ctx.strokeStyle = "#007cc3";
+        ctx.strokeStyle = t.cm ? "#a855f7" : "#007cc3";
         ctx.lineWidth = 4;
         ctx.beginPath();
         lod.segs.forEach(arr => {
@@ -8945,6 +8947,7 @@
         ? PLANNED.slice()
         : TRACKS.filter(t => {
             if (homeFeedFilter === "long") return !t.cm;
+            if (homeFeedFilter === "commute") return Boolean(t.cm);
             if (COMPLETED_CAT_KEYS.includes(homeFeedFilter)) return t.c === homeFeedFilter;
             return true;
           });
@@ -9030,8 +9033,8 @@
                   <div class="feed-badges">
                     <span class="sport-pill ${esc(t.c)}">${ic(sportIcon)} ${esc(CATS[t.c]?.label || t.c)}</span>
                     ${(CATS[t.c]?.group === "bike" && !isDemoTrack(t))
-                      ? `<button type="button" class="src-pill${t.cm ? "" : " neutral"}" data-act="commute" title="${tr("Brza oznaka: vožnja na posao / s posla", "Quick toggle: commute ride")}" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;${t.cm ? "background:rgba(59,130,246,.15);border-color:rgba(59,130,246,.45);color:#60a5fa;" : ""}"><input type="checkbox" ${t.cm ? "checked" : ""} tabindex="-1" aria-hidden="true" style="width:12px;height:12px;margin:0;pointer-events:none;accent-color:var(--accent);" />${tr("Na posao", "Commute")}</button>`
-                      : (t.cm ? `<span class="src-pill" style="background:rgba(59,130,246,.15);border-color:rgba(59,130,246,.45);color:#60a5fa;">${tr("Na posao", "Commute")}</span>` : "")}
+                      ? `<button type="button" class="src-pill${t.cm ? "" : " neutral"}" data-act="commute" title="${tr("Brza oznaka: Commuting", "Quick toggle: Commuting")}" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;${t.cm ? "background:rgba(168,85,247,.16);border-color:rgba(168,85,247,.5);color:#c084fc;" : ""}"><input type="checkbox" ${t.cm ? "checked" : ""} tabindex="-1" aria-hidden="true" style="width:12px;height:12px;margin:0;pointer-events:none;accent-color:#a855f7;" />Commuting</button>`
+                      : (t.cm ? `<span class="src-pill" style="background:rgba(168,85,247,.16);border-color:rgba(168,85,247,.5);color:#c084fc;">Commuting</span>` : "")}
                     <span class="src-pill">${t.local ? "IndexedDB" : "Garmin"}</span>
                     ${wxTag}
                   </div>
@@ -9365,8 +9368,10 @@
     function syncHomeMapModeBtns() {
       const allBtn = document.getElementById("homeMapAllBtn");
       const noCmBtn = document.getElementById("homeMapMtbHikeBtn");
-      if (allBtn) allBtn.classList.toggle("active", !excludeCommuteMap);
+      const cmBtn = document.getElementById("homeMapCommuteBtn");
+      if (allBtn) allBtn.classList.toggle("active", !excludeCommuteMap && !onlyCommuteMap);
       if (noCmBtn) noCmBtn.classList.toggle("active", excludeCommuteMap);
+      if (cmBtn) cmBtn.classList.toggle("active", onlyCommuteMap);
     }
     syncHomeMapModeBtns();
 
@@ -9404,7 +9409,7 @@
           if (!resp.ok || !res.ok) throw new Error(res.error || `HTTP ${resp.status}`);
           await reloadDataScript(null);
         }
-        showSyncToast(nextCm ? tr("Označeno kao vožnja na posao.", "Marked as commute ride.") : tr("Uklonjena oznaka vožnje na posao.", "Removed commute mark."), "ok");
+        showSyncToast(nextCm ? tr("Označeno kao Commuting.", "Marked as Commuting.") : tr("Uklonjena oznaka Commuting.", "Removed Commuting mark."), "ok");
       } catch (err) {
         showSyncToast(`${tr("Greška:", "Error:")} ${err.message}`, "err");
       } finally {
@@ -9414,6 +9419,7 @@
 
     document.getElementById("homeMapAllBtn").onclick = () => {
       excludeCommuteMap = false;
+      onlyCommuteMap = false;
       activeCats.clear();
       COMPLETED_CAT_KEYS.forEach(k => activeCats.add(k));
       syncHomeMapModeBtns();
@@ -9423,6 +9429,7 @@
     };
     document.getElementById("homeMapMtbHikeBtn").onclick = () => {
       excludeCommuteMap = true;
+      onlyCommuteMap = false;
       activeCats.clear();
       COMPLETED_CAT_KEYS.forEach(k => activeCats.add(k));
       syncHomeMapModeBtns();
@@ -9430,6 +9437,19 @@
       if (viewMode !== "completed") setViewMode("completed", false); else { renderCatButtons(); applyFilters(false); }
       renderHomeView();
     };
+    const homeMapCommuteBtn = document.getElementById("homeMapCommuteBtn");
+    if (homeMapCommuteBtn) {
+      homeMapCommuteBtn.onclick = () => {
+        excludeCommuteMap = false;
+        onlyCommuteMap = true;
+        activeCats.clear();
+        COMPLETED_CAT_KEYS.forEach(k => activeCats.add(k));
+        syncHomeMapModeBtns();
+        setHomeFeedPill("commute");
+        if (viewMode !== "completed") setViewMode("completed", false); else { renderCatButtons(); applyFilters(false); }
+        renderHomeView();
+      };
+    }
     document.getElementById("homeStatTabs").querySelectorAll("[data-metric]").forEach(b => {
       b.onclick = () => {
         homeStatMetric = b.dataset.metric;
@@ -9440,8 +9460,9 @@
     document.getElementById("homeFeedPills").querySelectorAll("[data-feed]").forEach(b => {
       b.onclick = () => {
         setHomeFeedPill(b.dataset.feed);
-        if (homeFeedFilter === "long" || homeFeedFilter === "all") {
+        if (homeFeedFilter === "long" || homeFeedFilter === "all" || homeFeedFilter === "commute") {
           excludeCommuteMap = homeFeedFilter === "long";
+          onlyCommuteMap = homeFeedFilter === "commute";
           syncHomeMapModeBtns();
           applyFilters(false);
         }
@@ -9463,10 +9484,11 @@
       } else {
         if (viewMode !== "completed") setViewMode("completed");
         activeCats.clear();
-        if (homeFeedFilter === "long") {
+        if (homeFeedFilter === "long" || homeFeedFilter === "all" || homeFeedFilter === "commute") {
           COMPLETED_CAT_KEYS.forEach(k => activeCats.add(k));
-        } else if (homeFeedFilter === "all") {
-          COMPLETED_CAT_KEYS.forEach(k => activeCats.add(k));
+          excludeCommuteMap = homeFeedFilter === "long";
+          onlyCommuteMap = homeFeedFilter === "commute";
+          syncHomeMapModeBtns();
         } else {
           activeCats.add(homeFeedFilter);
         }
