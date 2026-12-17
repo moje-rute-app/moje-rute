@@ -1,0 +1,33 @@
+# Changelog — Moje Rute
+
+Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
+
+## [v0.9.3] — 2026-12-17
+
+### Novo
+- **1-klik „Podijeli” PNG kartica rute (`#shareCardModal`):** lokalno u pregledniku generira sliku rute (`16:9` ili `1:1`) s kartom (**OSM**, **Topo**, **Satelit**, **Tamna**, ili **3D Kocka** kadar pod vlastitim kutom), ključnim brojkama (`km/h` ili tempo `/km`), bedževima za puls i opremu te visinskim profilom s `HC` / `Kat. 1–3` oznakama uspona. Poštuje *privacy zone* i na mobitelu podržava nativni *Share* izbornik.
+- **Podijeli iz 3D Kocke (`#cubeShareBtn`):** nakon podešavanja kuta, reljefa i podloge u 3D Kocki, jedan klik prenosi 3D prikaz izravno u Share PNG karticu.
+- **Commuting sustav:** ljubičasta boja vožnji na posao (`#a855f7`) na karti i mini-kartama, brza kvačica `Commuting` na karticama biciklističkih ruta (bez promjene vrste aktivnosti), filtri *Sve / Bez vožnji na posao / Commuting* na Pregledu te oznaka `Commute` u prozoru *Uredi*.
+- **Korisničke upute korak po korak (HR/EN 1:1):** nove stranice `docs/upute-za-koristenje.md` i `docs/en/how-to-use.md` s povratkom u aplikaciju iz zaglavlja dokumentacije.
+- **SEO & Landing (EN/HR):** zasebna engleska početna stranica `/en/`, `robots.txt`, `sitemap.xml` bez duplih unosa, FAQPage JSON-LD i nove ikone aplikacije (`icon-192.png`, `icon-512.png`, maskable).
+- **Garmin Drive inbox most:** automatsko spajanje novih i planiranih aktivnosti iz self-hosted Garmin sinkronizacije preko skrivene `appDataFolder` mape na Google Driveu (`tools/drive_inbox_push.py`).
+
+### Popravci
+- Pilule kategorija na Pregledu (`#homeFeedPills`) sada odmah filtriraju i kartu iznad popisa te poništavaju *Commuting* filtar karte.
+- Mini-karte u Nedavnim aktivnostima ponovno ispravno crtaju trasu i start/cilj točke.
+- Izolacija `?demo=1` od korisničkih podataka (IndexedDB, Google Drive i privacy zone nikad se ne miješaju s demo podacima).
+- Mobilni popravci: hamburger izbornik na landingu (`1240px`), donja navigacija u aplikaciji, `40 px` visina gumba za zatvaranje 3D prikaza i ikona gumba aplikacije u uskom zaglavlju docsa (`<380px`).
+- Lokalni tab *Oprema (Gear)* sada se puni i iz uvezenih ruta u pregledniku (npr. Strava ZIP).
+
+---
+
+## [v0.9.2] — 2026-12-13
+- Engleski `README.md` i `PRIVACY.md` (1:1 s hrvatskim).
+- Međunarodne demo rute (11+2 stvarnih GPX/OSRM trasa s dvojezičnim nazivima).
+- 3D Kocka: podrška za pomicanje (*Pan*) i uravnoteženo ACES osvjetljenje za svijetle topografske podloge.
+- Prebacivanje lokalnih ruta između odrađenih i planiranih u prozoru *Uredi*.
+
+---
+
+## [v0.9.0] — 2026-12-12
+- Prvo javno izdanje aplikacije **Moje Rute** (*Zero-Backend* PWA u pregledniku + opcionalni Google Drive `appDataFolder` sync + self-hosted Docker / Python backend s Garmin Connect sinkronizacijom).

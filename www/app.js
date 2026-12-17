@@ -8188,7 +8188,12 @@
         refreshDisplayedTexture();
 
         try {
-          renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+          renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: "high-performance" });
+          window.captureCubeShareSnapshot = () => {
+            if (!renderer || !scene || !camera) return null;
+            renderer.render(scene, camera);
+            return { trackId: activeTrack?.id || "", dataUrl: renderer.domElement.toDataURL("image/png") };
+          };
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
           topTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
           topTex.needsUpdate = true;
@@ -10362,7 +10367,15 @@
       const rr = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
 
       let scState = { bm: "osm", fmt: "16x9" };
+      let lastCubeSnap = null;
       let seq = 0;
+
+      const loadImageUrl = (url) => new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
 
       async function renderShareCardCanvas(track) {
         if (!track) return;
@@ -10389,19 +10402,23 @@
         const allPts = segs.flat();
 
         const mapBox = isSq ? { x: 48, y: 206, w: W - 96, h: 468 } : { x: 548, y: 44, w: 604, h: 468 };
+        const useCubeSnap = scState.bm === "cube" && lastCubeSnap && lastCubeSnap.trackId === track.id && lastCubeSnap.dataUrl;
+        const cubeImg = useCubeSnap ? await loadImageUrl(lastCubeSnap.dataUrl) : null;
+        if (mySeq !== seq) return;
+
         const { z, cx, cy } = fitZoom(allPts, mapBox.w, mapBox.h);
         const topLeftWx = cx - mapBox.w / 2;
         const topLeftWy = cy - mapBox.h / 2;
         const maxT = Math.pow(2, z);
         const tileJobs = [];
-        if (allPts.length) {
+        if (!cubeImg && allPts.length) {
           const tx0 = Math.floor(topLeftWx / 256), tx1 = Math.floor((topLeftWx + mapBox.w) / 256);
           const ty0 = Math.floor(topLeftWy / 256), ty1 = Math.floor((topLeftWy + mapBox.h) / 256);
           for (let tx = tx0; tx <= tx1; tx++) {
             for (let ty = ty0; ty <= ty1; ty++) {
               if (ty < 0 || ty >= maxT) continue;
               const wx = ((tx % maxT) + maxT) % maxT;
-              const url = TILE_URLS[scState.bm](z, wx, ty);
+              const url = TILE_URLS[scState.bm === "cube" ? "osm" : scState.bm](z, wx, ty);
               tileJobs.push(loadTile(url).then(img => ({ img, dx: mapBox.x + tx * 256 - topLeftWx, dy: mapBox.y + ty * 256 - topLeftWy })));
             }
           }
@@ -10414,33 +10431,39 @@
 
         ctx.save();
         rr(ctx, mapBox.x, mapBox.y, mapBox.w, mapBox.h, 20);
-        ctx.fillStyle = "#162235";
+        ctx.fillStyle = cubeImg ? "#0b111c" : "#162235";
         ctx.fill();
         ctx.clip();
-        if (scState.bm === "dark") ctx.filter = "invert(92%) hue-rotate(180deg) brightness(95%) contrast(92%)";
-        for (const t of tiles) { if (t.img) ctx.drawImage(t.img, t.dx, t.dy, 256, 256); }
-        ctx.filter = "none";
-        ctx.fillStyle = (scState.bm === "sat" || scState.bm === "dark") ? "rgba(8,14,26,0.10)" : "rgba(8,14,26,0.06)";
-        ctx.fillRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h);
+        if (cubeImg) {
+          const scale = Math.max(mapBox.w / cubeImg.width, mapBox.h / cubeImg.height);
+          const dw = cubeImg.width * scale, dh = cubeImg.height * scale;
+          ctx.drawImage(cubeImg, mapBox.x + (mapBox.w - dw) / 2, mapBox.y + (mapBox.h - dh) / 2, dw, dh);
+        } else {
+          if (scState.bm === "dark") ctx.filter = "invert(92%) hue-rotate(180deg) brightness(95%) contrast(92%)";
+          for (const t of tiles) { if (t.img) ctx.drawImage(t.img, t.dx, t.dy, 256, 256); }
+          ctx.filter = "none";
+          ctx.fillStyle = (scState.bm === "sat" || scState.bm === "dark") ? "rgba(8,14,26,0.10)" : "rgba(8,14,26,0.06)";
+          ctx.fillRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h);
 
-        for (const seg of segs) {
-          if (seg.length < 2) continue;
-          ctx.beginPath();
-          seg.forEach(([la, lo], i) => {
-            const [wx, wy] = latLonToWorldPx(la, lo, z);
-            const px = mapBox.x + (wx - topLeftWx), py = mapBox.y + (wy - topLeftWy);
-            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-          });
-          ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 9; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke();
-          ctx.strokeStyle = catColor; ctx.lineWidth = 5; ctx.shadowColor = catColor; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+          for (const seg of segs) {
+            if (seg.length < 2) continue;
+            ctx.beginPath();
+            seg.forEach(([la, lo], i) => {
+              const [wx, wy] = latLonToWorldPx(la, lo, z);
+              const px = mapBox.x + (wx - topLeftWx), py = mapBox.y + (wy - topLeftWy);
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            });
+            ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 9; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke();
+            ctx.strokeStyle = catColor; ctx.lineWidth = 5; ctx.shadowColor = catColor; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+          }
+          if (allPts.length) {
+            const [swx, swy] = latLonToWorldPx(allPts[0][0], allPts[0][1], z);
+            ctx.beginPath();
+            ctx.arc(mapBox.x + (swx - topLeftWx), mapBox.y + (swy - topLeftWy), 7.5, 0, Math.PI * 2);
+            ctx.fillStyle = "#22c55e"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke();
+          }
         }
-        if (allPts.length) {
-          const [swx, swy] = latLonToWorldPx(allPts[0][0], allPts[0][1], z);
-          ctx.beginPath();
-          ctx.arc(mapBox.x + (swx - topLeftWx), mapBox.y + (swy - topLeftWy), 7.5, 0, Math.PI * 2);
-          ctx.fillStyle = "#22c55e"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke();
-        }
-        const attr = TILE_ATTR[scState.bm];
+        const attr = cubeImg ? tr("3D Teren · AWS Terrarium", "3D Terrain · AWS Terrarium") : TILE_ATTR[scState.bm === "cube" ? "osm" : scState.bm];
         ctx.font = "600 11px system-ui, sans-serif";
         const aw = ctx.measureText(attr).width + 14;
         ctx.fillStyle = "rgba(11,17,28,0.75)";
@@ -10576,13 +10599,40 @@
 
       openBtn.onclick = () => {
         if (!selectedTrack) return;
+        if (scState.bm === "cube" && (!lastCubeSnap || lastCubeSnap.trackId !== selectedTrack.id)) {
+          scState.bm = "osm";
+          modal.querySelectorAll("[data-sc-bm]").forEach(x => x.classList.toggle("active", x.dataset.scBm === "osm"));
+        }
         modal.classList.add("open");
         renderShareCardCanvas(selectedTrack);
       };
+      const cubeShareBtn = document.getElementById("cubeShareBtn");
+      if (cubeShareBtn) {
+        cubeShareBtn.onclick = () => {
+          const snap = typeof window.captureCubeShareSnapshot === "function" ? window.captureCubeShareSnapshot() : null;
+          if (!snap || !snap.dataUrl) {
+            showSyncToast(tr("3D prikaz se još učitava.", "3D view is still loading."), "err");
+            return;
+          }
+          lastCubeSnap = snap;
+          scState.bm = "cube";
+          modal.querySelectorAll("[data-sc-bm]").forEach(x => x.classList.toggle("active", x.dataset.scBm === "cube"));
+          document.getElementById("closeCubeBtn")?.click();
+          if (selectedTrack) {
+            modal.classList.add("open");
+            renderShareCardCanvas(selectedTrack);
+          }
+        };
+      }
       closeBtn.onclick = () => modal.classList.remove("open");
       modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
       modal.querySelectorAll("[data-sc-bm]").forEach(b => {
         b.onclick = () => {
+          if (b.dataset.scBm === "cube" && (!lastCubeSnap || lastCubeSnap.trackId !== selectedTrack?.id)) {
+            modal.classList.remove("open");
+            document.getElementById("openCubeBtn")?.click();
+            return;
+          }
           scState.bm = b.dataset.scBm;
           modal.querySelectorAll("[data-sc-bm]").forEach(x => x.classList.toggle("active", x === b));
           if (selectedTrack) renderShareCardCanvas(selectedTrack);

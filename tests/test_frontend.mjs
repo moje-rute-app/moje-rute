@@ -2866,4 +2866,6 @@ test("Share Card: CSP img-src pokriva sve podloge, uspon bez dvostrukog +, Cat. 
   const sBody = script.slice(sStart, sStart + 1600);
   const elseIdx = sBody.indexOf("activeCats.add(homeFeedFilter);");
   assert.ok(elseIdx > 0 && sBody.slice(elseIdx, elseIdx + 300).includes("onlyCommuteMap = false;"), "pilula kategorije mora poništiti Commuting filtar karte");
+  assert.ok(html.includes('id="cubeShareBtn"') && html.includes('data-sc-bm="cube"'), "3D Kocka i Share modal moraju imati gumb za dijeljenje 3D kadra");
+  assert.ok(script.includes("preserveDrawingBuffer: true") && script.includes("captureCubeShareSnapshot"), "WebGLRenderer mora podržavati snimanje 3D kadra za Share karticu");
 });
