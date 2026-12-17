@@ -8346,7 +8346,7 @@
     // --- Tema, View Router (Pregled / Karta / Planirano / Statistika) i Home Dashboard ---
     let appView = "home"; // Početni ekran je Pregled
     let homeStatMetric = "dist";
-    let homeFeedFilter = "long";
+    let homeFeedFilter = "all";
     const HOME_FEED_PER_PAGE = 6;
     let homeFeedPage = 1;
 
@@ -9366,11 +9366,18 @@
     }
     syncHomeMapModeBtns();
 
+    function setHomeFeedPill(feed) {
+      homeFeedFilter = feed;
+      homeFeedPage = 1;
+      document.getElementById("homeFeedPills").querySelectorAll("[data-feed]").forEach(x => x.classList.toggle("active", x.dataset.feed === feed));
+    }
+
     document.getElementById("homeMapAllBtn").onclick = () => {
       excludeCommuteMap = false;
       activeCats.clear();
       COMPLETED_CAT_KEYS.forEach(k => activeCats.add(k));
       syncHomeMapModeBtns();
+      setHomeFeedPill("all");
       if (viewMode !== "completed") setViewMode("completed", false); else { renderCatButtons(); applyFilters(false); }
       renderHomeView();
     };
@@ -9379,6 +9386,7 @@
       activeCats.clear();
       COMPLETED_CAT_KEYS.forEach(k => activeCats.add(k));
       syncHomeMapModeBtns();
+      setHomeFeedPill("long");
       if (viewMode !== "completed") setViewMode("completed", false); else { renderCatButtons(); applyFilters(false); }
       renderHomeView();
     };
@@ -9391,9 +9399,12 @@
     });
     document.getElementById("homeFeedPills").querySelectorAll("[data-feed]").forEach(b => {
       b.onclick = () => {
-        homeFeedFilter = b.dataset.feed;
-        homeFeedPage = 1;
-        document.getElementById("homeFeedPills").querySelectorAll("[data-feed]").forEach(x => x.classList.toggle("active", x === b));
+        setHomeFeedPill(b.dataset.feed);
+        if (homeFeedFilter === "long" || homeFeedFilter === "all") {
+          excludeCommuteMap = homeFeedFilter === "long";
+          syncHomeMapModeBtns();
+          applyFilters(false);
+        }
         renderHomeFeed();
       };
     });

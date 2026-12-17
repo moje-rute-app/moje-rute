@@ -2801,4 +2801,5 @@ test("Pregled karta: gumb Bez vožnji na posao (#homeMapMtbHikeBtn) isključuje 
   assert.ok(body.includes("excludeCommuteMap = true;"), "klik na Bez vožnji na posao mora uključiti excludeCommuteMap");
   assert.ok(html.includes(".mini-btn.active"), "index.html mora stilizirati .mini-btn.active kako bi se vidjelo koji je gumb aktivan");
   assert.ok(script.includes('tr("Na posao", "Commute")'), "aktivnosti s t.cm moraju prikazati oznaku Na posao / Commute");
+  assert.ok(script.includes('let homeFeedFilter = "all";') && script.includes('setHomeFeedPill("long")'), "Nedavne aktivnosti moraju startati na Sve i sinkronizirati se s gumbima iznad karte");
 });
