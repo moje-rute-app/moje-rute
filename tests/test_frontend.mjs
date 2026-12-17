@@ -2792,11 +2792,12 @@ test("docs: stari EN URL-ovi preusmjeravaju na nove slugove, a mapa je ista u ma
 });
 
 test("Pregled karta: gumb Bez vožnji na posao (#homeMapMtbHikeBtn) isključuje rute s cm=1", () => {
-  const { script } = extractInlineAppScript();
+  const { html, script } = extractInlineAppScript();
   assert.ok(script.includes("let excludeCommuteMap = false;"), "app.js mora imati stanje excludeCommuteMap");
   assert.ok(script.includes("if (excludeCommuteMap && t.cm) return false;"), "applyFilters mora skrivati t.cm kad je excludeCommuteMap uključen");
   const idx = script.indexOf('document.getElementById("homeMapMtbHikeBtn").onclick');
   assert.ok(idx > 0, "homeMapMtbHikeBtn handler mora postojati");
   const body = script.slice(idx, idx + 260);
   assert.ok(body.includes("excludeCommuteMap = true;"), "klik na Bez vožnji na posao mora uključiti excludeCommuteMap");
+  assert.ok(html.includes(".mini-btn.active"), "index.html mora stilizirati .mini-btn.active kako bi se vidjelo koji je gumb aktivan");
 });
