@@ -9491,6 +9491,10 @@
           syncHomeMapModeBtns();
         } else {
           activeCats.add(homeFeedFilter);
+          // Pilula kategorije prikazuje sve rute te vrste, pa karta ne smije zadržati Commuting / Bez vožnji na posao.
+          excludeCommuteMap = false;
+          onlyCommuteMap = false;
+          syncHomeMapModeBtns();
         }
         renderCatButtons();
       }
@@ -10491,7 +10495,7 @@
         const spdValTxt = isFoot ? fmtPace(track.km || 0, track.dur || 0) : (track.spd ? fmtSpd(track.spd, 1) : "–");
         const metrics = [
           [tr("UDALJENOST", "DISTANCE"), fmtDist(track.km || 0, 2), "#38bdf8"],
-          [tr("USPON", "ELEVATION GAIN"), `+${fmtEle(track.ele || 0, true)}`, "#22c55e"],
+          [tr("USPON", "ELEVATION GAIN"), fmtEle(track.ele || 0, true), "#22c55e"],
           [tr("TRAJANJE", "DURATION"), fmtDur(track.dur || 0), "#f8fafc"],
           [isFoot ? tr("TEMPO", "AVG PACE") : tr("PROSJ. BRZINA", "AVG SPEED"), spdValTxt, "#f59e0b"]
         ];
@@ -10518,7 +10522,7 @@
         const ep = Array.isArray(track.ep) && track.ep.length >= 2 ? track.ep : null;
         if (ep) {
           const mn = Math.min(...ep), mx = Math.max(...ep), span = Math.max(1, mx - mn);
-          const rangeTxt = `${fmtEle(mn, false)} – ${fmtEle(mx, true)}`;
+          const rangeTxt = `${fmtEle(mn, false)} – ${fmtEle(mx, false)}`;
           ctx.fillStyle = "#cbd5e1"; ctx.font = "600 11px system-ui, sans-serif";
           ctx.fillText(rangeTxt, ex + ew - ctx.measureText(rangeTxt).width - 14, ey + 17);
           const px0 = ex + 14, py0 = ey + 26, pw = ew - 28, ph = eh - 44;
@@ -10542,12 +10546,13 @@
             ctx.stroke();
           }
           if (typeof detectClimbs === "function") {
-            const climbs = detectClimbs(ep, track.km || 0).filter(cl => cl.cat && cl.cat.num <= 3).slice(0, 3);
+            // detectClimbs vraća cat kao tekst ("HC", "Kat. 1"...) i kraj uspona kao idx1.
+            const climbs = detectClimbs(ep, track.km || 0).filter(cl => ["HC", "Kat. 1", "Kat. 2", "Kat. 3"].includes(cl.cat)).slice(0, 3);
             for (const cl of climbs) {
-              const pXY = ptsXY[cl.endIdx];
+              const pXY = ptsXY[cl.idx1];
               if (!pXY) continue;
               ctx.beginPath(); ctx.arc(pXY[0], pXY[1], 4, 0, Math.PI * 2); ctx.fillStyle = "#f59e0b"; ctx.fill();
-              const cLbl = `Cat. ${cl.cat.num}`;
+              const cLbl = APP_LANG === "en" ? String(cl.cat).replace("Kat.", "Cat.") : String(cl.cat);
               ctx.font = "700 10.5px system-ui, sans-serif";
               const cwP = ctx.measureText(cLbl).width + 10;
               const bxP = Math.min(px0 + pw - cwP, Math.max(px0, pXY[0] - cwP / 2));

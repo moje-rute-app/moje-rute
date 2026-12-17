@@ -107,7 +107,7 @@ On a phone the top bar changes with the view: **Heatmap**, **Squares** and the b
 * **Route database:** how many routes you have and where they are stored, the upload button, Google sign-in and the **Export JSON**, **Clear local** and **Privacy zones & Work** tools.
 * **Activity summary:** this week, this month and this year by activity type. The switch picks **Distance**, **Time** or **Calories**, and **Details** opens Stats.
 * **Map at the top:** all routes at once. **All** shows every route, **No commutes** hides commute rides, **Commuting** shows only them (drawn in purple), and **Full map** opens the **Route Map** view. These buttons and the buttons above the route list always stay in sync.
-* **Route list:** the buttons above the list (**No commutes**, **All**, **Commuting**, **Road**, **Gravel**, **MTB**, **Cycling**, **Hiking**, **Walking**, **Planned**) filter the list, and **All** is selected at the start. In the search box you can type part of a name, place, gear or a date, and use the dates to limit the period.
+* **Route list:** the buttons above the list (**No commutes**, **All**, **Commuting**, **Road**, **Gravel**, **MTB**, **Cycling**, **Hiking**, **Walking**, **Planned**) filter the list and the map above it, and **All** is selected at the start. In the search box you can type part of a name, place, gear or a date, and use the dates to limit the period.
 * **Place (10 km):** type a place in the search box (e.g. *Samobor*) and click the button. Routes passing within 10 km of that place are shown. **On map** shows and zooms the matching routes on the map at the top.
 * **Route card in the list:** name, gear, weather and the key numbers. On cycling routes the **Commuting** checkbox adds or removes the commute tag in one click (it does not change the activity type). The icons on the right open the route on the map, in the **3D Cube** or in the **Flyover**.
 * **My stats:** total number of activities, distance, elevation gain and hours, plus your latest routes.
@@ -132,6 +132,7 @@ The route card is what a single activity page is on Strava. On a computer it sit
 * **Follow route:** navigation along the route out on the trail (see chapter 7).
 * **3D Cube:** a block of terrain around the route that you can rotate, pan (right-click or the **Pan** button) and zoom, with steep slopes highlighted.
 * **Flyover:** an animated camera flight along the route, with speed, gradient and markers for the summit and top speed.
+* **Share:** creates a PNG image of the route in your browser (nothing is sent to a server): a map with the track, the key numbers and an elevation profile with climb labels. You pick the basemap (**OSM**, **Topo**, **Satellite**, **Dark**) and the format (**16:9** or **1:1**), then download or share the image. The start and end of a route inside a privacy zone are not shown on the image.
 * **Discover places & POIs** and **Surface (OSM):** points of interest along the route and an estimate of how much of it is asphalt, gravel, forest road or trail. They only run when you click them.
 * **HR Zones:** time in zones Z1–Z5, if the route has heart rate.
 * **Start:** opens Google Maps with directions to the start of the route.

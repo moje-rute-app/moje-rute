@@ -107,7 +107,7 @@ Na mobitelu se gornja traka mijenja ovisno o pogledu: **Heatmapa**, **Kvadrati**
 * **Baza ruta:** koliko ruta imaš i gdje su spremljene, gumb za uvoz, prijava s Googleom te alati **Izvoz JSON**, **Očisti lokalno** i **Privacy zone & Posao**.
 * **Sažetak aktivnosti:** ovaj tjedan, ovaj mjesec i ova godina po vrsti aktivnosti. Prekidačem biraš **Udaljenost**, **Vrijeme** ili **Kalorije**, a **Detaljnije** otvara Statistiku.
 * **Karta na vrhu:** sve rute odjednom. **Sve** prikazuje sve rute, **Bez vožnji na posao** skriva vožnje na posao, **Commuting** prikazuje samo njih (crtaju se ljubičasto), a **Puna karta** otvara pogled **Karta ruta**. Ovi gumbi i gumbi iznad popisa ruta uvijek su usklađeni.
-* **Popis ruta:** gumbi iznad popisa (**Bez vožnji na posao**, **Sve**, **Commuting**, **Cesta**, **Gravel**, **MTB**, **Biciklizam**, **Planinarenje**, **Hodanje**, **Planirano**) filtriraju popis, a na početku je odabrano **Sve**. U tražilicu možeš upisati dio naziva, mjesta, opreme ili datum, a datumima ograničiti razdoblje.
+* **Popis ruta:** gumbi iznad popisa (**Bez vožnji na posao**, **Sve**, **Commuting**, **Cesta**, **Gravel**, **MTB**, **Biciklizam**, **Planinarenje**, **Hodanje**, **Planirano**) filtriraju popis i kartu iznad njega, a na početku je odabrano **Sve**. U tražilicu možeš upisati dio naziva, mjesta, opreme ili datum, a datumima ograničiti razdoblje.
 * **Mjesto (10 km):** upiši mjesto u tražilicu (npr. *Samobor*) i klikni gumb. Prikažu se rute koje prolaze unutar 10 km od tog mjesta. **Na kartu** prikaže i zumira pronađene rute na karti na vrhu.
 * **Kartica rute u popisu:** naziv, oprema, vrijeme i glavne brojke. Na biciklističkim rutama kvačica **Commuting** jednim klikom dodaje ili uklanja oznaku vožnje na posao (ne mijenja vrstu aktivnosti). Ikone desno otvaraju rutu na karti, u **3D Kocki** ili u **Flyoveru**.
 * **Moja statistika:** ukupan broj aktivnosti, kilometri, uspon i sati te najnovije rute.
@@ -132,6 +132,7 @@ Kartica rute je ono što je na Stravi stranica jedne aktivnosti. Na računalu je
 * **Prati rutu:** navigacija po ruti na terenu (vidi poglavlje 7).
 * **3D Kocka:** blok terena oko rute koji možeš okretati, pomicati (desni klik ili gumb **Pomakni**) i zumirati, uz isticanje strmina.
 * **Flyover:** animirani prelet kamere preko rute, s brzinom, nagibom i oznakama vrha i najveće brzine.
+* **Podijeli:** izrađuje PNG sliku rute u pregledniku (bez slanja na poslužitelj): karta s trasom, glavne brojke i visinski profil s oznakama uspona. Biraš podlogu (**OSM**, **Topo**, **Satelit**, **Tamna**) i format (**16:9** ili **1:1**), pa sliku preuzmeš ili podijeliš. Početak i kraj rute unutar privacy zone ne prikazuju se na slici.
 * **Otkrij mjesta i zanimljivosti** i **Podloga (OSM):** zanimljivosti uz rutu i procjena koliko je rute asfalt, makadam, šumski put ili staza. Rade samo kad ih klikneš.
 * **Zone pulsa:** vrijeme u zonama Z1–Z5, ako ruta ima puls.
 * **Start:** otvara Google Karte s uputama do početka rute.

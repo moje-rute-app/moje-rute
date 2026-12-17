@@ -2843,3 +2843,27 @@ test("Share Card (#shareCardBtn / #shareCardModal): lokalni PNG, privacy zone i 
   assert.ok(scBody.includes('ctx.filter = "invert(92%) hue-rotate(180deg)'), "tamna podloga mora koristiti lokalni canvas filter bez API ključa");
   assert.ok(scBody.includes("detectClimbs"), "visinski profil mora podržavati ClimbPro Cat. oznake");
 });
+
+test("Share Card: CSP img-src pokriva sve podloge, uspon bez dvostrukog +, Cat. oznake se crtaju", () => {
+  const { html, script } = extractInlineAppScript();
+  const csp = (html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || "";
+  const imgSrc = ((csp.match(/img-src ([^;]+)/) || [])[1] || "").split(/\s+/).filter(x => x.startsWith("https://"));
+  const allowed = (host) => imgSrc.some(src => {
+    const h = new URL(src.replace("*.", "wildcard.")).hostname;
+    if (src.includes("://*.")) { const base = h.replace(/^wildcard\./, ""); return host.endsWith("." + base); }
+    return host === h;
+  });
+  const tStart = script.indexOf("const TILE_URLS = {");
+  const tBlock = script.slice(tStart, script.indexOf("};", tStart));
+  const hosts = [...tBlock.matchAll(/https:\/\/([a-z0-9.-]+)\//g)].map(m => m[1]);
+  assert.ok(hosts.length >= 4, "TILE_URLS mora imati 4 podloge");
+  for (const h of hosts) assert.ok(allowed(h), `CSP img-src mora dopustiti ${h} (inače je podloga prazna)`);
+  const scStart = script.indexOf("async function renderShareCardCanvas(track)");
+  const scBody = script.slice(scStart, scStart + 15000);
+  assert.ok(!scBody.includes("`+${fmtEle("), "fmtEle(…, true) već dodaje +, ne smije biti ++");
+  assert.ok(!scBody.includes("cl.cat.num") && !scBody.includes("cl.endIdx"), "detectClimbs vraća cat kao tekst i idx1");
+  const sStart = script.indexOf("function syncHomeFiltersToMap(");
+  const sBody = script.slice(sStart, sStart + 1600);
+  const elseIdx = sBody.indexOf("activeCats.add(homeFeedFilter);");
+  assert.ok(elseIdx > 0 && sBody.slice(elseIdx, elseIdx + 300).includes("onlyCommuteMap = false;"), "pilula kategorije mora poništiti Commuting filtar karte");
+});
