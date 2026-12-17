@@ -1,4 +1,4 @@
-    const APP_VERSION = "v0.9.3";
+    const APP_VERSION = "v0.9.4";
     const CATS = {
       bike_road:   { label: "Cesta",        color: "#0284c7", group: "bike" },
       bike_gravel: { label: "Gravel",       color: "#d97706", group: "bike" },

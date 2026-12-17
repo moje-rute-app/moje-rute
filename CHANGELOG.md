@@ -4,6 +4,15 @@
 
 All notable changes to **Moje Rute** are documented in this file.
 
+## [v0.9.4] — 2026-12-17
+
+### Fixed
+- **3D Cube Share (`#cubeShareBtn`):** fixed `ReferenceError` on undeclared `activeTrack` in `captureCubeShareSnapshot()` using `cubeTrackId`, so sharing directly from the 3D Cube works reliably.
+- **Privacy zones in 3D Cube:** `openCube3D()` now trims route start/end points inside browser privacy zones (except in demo mode) before rendering, matching the 2D card and Share PNG.
+- **Mobile 3D Share & UI:** 3D snapshot in Share PNG uses `contain` instead of `cover` (portrait mobile canvases no longer crop half the route), basemap buttons stay on one line, and the weather badge remains visible on *Commuting* rides.
+
+---
+
 ## [v0.9.3] — 2026-12-17
 
 ### Added

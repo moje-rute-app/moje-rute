@@ -4,6 +4,15 @@
 
 Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
+## [v0.9.4] — 2026-12-17
+
+### Popravci
+- **Podijeli iz 3D Kocke (`#cubeShareBtn`):** ispravljen `ReferenceError` na nepostojeću varijablu `activeTrack` u `captureCubeShareSnapshot()` pomoću `cubeTrackId`, pa dijeljenje izravno iz 3D Kocke radi pouzdano.
+- **Privacy zone u 3D Kocki:** `openCube3D()` sada reže početak i kraj rute unutar privacy zona (osim u demo prikazu) prije crtanja, usklađeno s 2D karticom i Share PNG-om.
+- **Mobilni 3D Share i UI:** 3D kadar u Share PNG-u koristi `contain` umjesto `cover` (uspravno mobilno platno više ne reže pola rute), gumbi podloge ostaju u jednom redu, a ikona vremena ostaje vidljiva i na *Commuting* vožnjama.
+
+---
+
 ## [v0.9.3] — 2026-12-17
 
 ### Novo
