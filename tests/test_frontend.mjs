@@ -2831,3 +2831,15 @@ test("Pregled pilule (#homeFeedPills): klik na bilo koju kategoriju sinkronizira
   const hBody = script.slice(hStart, hStart + 260);
   assert.ok(hBody.includes("syncHomeFiltersToMap(false);"), "svaka pilula u #homeFeedPills mora ažurirati i kartu preko syncHomeFiltersToMap(false)");
 });
+
+test("Share Card (#shareCardBtn / #shareCardModal): lokalni PNG, privacy zone i sve 4 podloge bez API ključa", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(html.includes('id="shareCardBtn"') && html.includes('data-en="Share">Podijeli</span>'), "kartica rute mora imati gumb Podijeli / Share");
+  assert.ok(html.includes('id="shareCardModal"') && html.includes('id="shareCardCanvas"'), "modal #shareCardModal i canvas moraju postojati");
+  const scStart = script.indexOf("async function renderShareCardCanvas(track)");
+  assert.ok(scStart > 0, "renderShareCardCanvas mora postojati u app.js");
+  const scBody = script.slice(scStart, scStart + 15000);
+  assert.ok(scBody.includes("trimPointsWithPrivacyZones"), "Share Card mora poštovati privacy zone korisnika");
+  assert.ok(scBody.includes('ctx.filter = "invert(92%) hue-rotate(180deg)'), "tamna podloga mora koristiti lokalni canvas filter bez API ključa");
+  assert.ok(scBody.includes("detectClimbs"), "visinski profil mora podržavati ClimbPro Cat. oznake");
+});

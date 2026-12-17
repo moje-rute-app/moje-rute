@@ -1076,6 +1076,7 @@
       <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z"/></symbol>
       <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></symbol>
       <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 20.5h16"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></symbol>
       <symbol id="i-database" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v6.5c0 1.66 3.58 3 8 3s8-1.34 8-3V5.5M4 12v6.5c0 1.66 3.58 3 8 3s8-1.34 8-3V12"/></symbol>
       <symbol id="i-award" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M8.5 14.5 7 21.5l5-2.5 5 2.5-1.5-7"/></symbol>
       <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></symbol>
@@ -1435,6 +1436,7 @@
       <button id="liveNavBtn" style="background:linear-gradient(135deg,#059669,#10b981);border-color:#34d399;color:#fff;font-weight:700;"><svg class="ico" aria-hidden="true"><use href="#i-nav"/></svg> <span data-en="Follow route">Prati rutu</span></button>
       <button id="openCubeBtn" style="background:linear-gradient(135deg,#0284c7,#0ea5e9);border-color:#38bdf8;color:#fff;font-weight:700;"><svg class="ico" aria-hidden="true"><use href="#i-cube"/></svg> <span data-en="3D Cube">3D Kocka</span></button>
       <button id="openFlyBtn" style="background:rgba(249,115,22,0.18);border-color:#fb923c;color:#fed7aa;font-weight:700;"><svg class="ico" aria-hidden="true"><use href="#i-film"/></svg> <span>Flyover</span></button>
+      <button id="shareCardBtn" title="Izradi PNG sliku rute za dijeljenje" data-en-title="Create shareable PNG route card"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg> <span data-en="Share">Podijeli</span></button>
       <button id="osmBtn" class="primary" data-en="Discover places & POIs">Otkrij mjesta i zanimljivosti</button>
       <button id="surfaceBtn" title="Procjena udjela asfalta, makadama i staza iz OpenStreetMap podataka" data-en-title="Estimate paved, gravel and trail surface share from OpenStreetMap" data-en="Surface (OSM)">Podloga (OSM)</button>
       <button id="hrZonesBtn" style="display:none;" title="Vrijeme u zonama pulsa (Z1–Z5) i TRIMP opterećenje" data-en-title="Time in heart rate zones (Z1–Z5) and TRIMP load" data-en="HR Zones">Zone pulsa</button>
@@ -1641,6 +1643,39 @@
     </div>
   </div>
 
+  <div id="shareCardModal" class="modal-bg">
+    <div class="modal" style="width:min(760px,96vw);">
+      <div class="modal-head">
+        <div>
+          <strong style="font-size:15px;" data-en="Share">Podijeli</strong>
+          <div id="shareCardSub" style="font-size:11.5px;color:var(--muted);" data-en="PNG route card generated locally in your browser">PNG kartica izrađena lokalno u pregledniku</div>
+        </div>
+        <button id="closeShareCardBtn" class="close-btn" aria-label="Zatvori" data-en-aria="Close">✕</button>
+      </div>
+      <div class="modal-body" style="gap:10px;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;">
+          <div id="shareCardBmGrp" style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="mini-btn active" data-sc-bm="osm">OSM</button>
+            <button type="button" class="mini-btn" data-sc-bm="topo">Topo</button>
+            <button type="button" class="mini-btn" data-sc-bm="sat" data-en="Satellite">Satelit</button>
+            <button type="button" class="mini-btn" data-sc-bm="dark" data-en="Dark">Tamna</button>
+          </div>
+          <div id="shareCardFmtGrp" style="display:flex;gap:5px;">
+            <button type="button" class="mini-btn active" data-sc-fmt="16x9">16:9</button>
+            <button type="button" class="mini-btn" data-sc-fmt="1x1">1:1</button>
+          </div>
+        </div>
+        <div style="background:#070b12;border:1px solid var(--border);border-radius:10px;padding:8px;display:flex;justify-content:center;align-items:center;">
+          <canvas id="shareCardCanvas" width="1200" height="675" style="max-width:100%;max-height:58vh;width:auto;height:auto;border-radius:8px;"></canvas>
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;">
+          <button id="shareCardNativeBtn" class="pill-btn" style="display:none;"><svg class="ico" aria-hidden="true"><use href="#i-share"/></svg> <span data-en="Share…">Podijeli…</span></button>
+          <button id="shareCardDlBtn" class="pill-btn brand"><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg> <span data-en="Download PNG">Preuzmi PNG</span></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="modalCubeBg" role="dialog" aria-modal="true" aria-label="3D Teren (CubeTrek stil)" data-en-aria="3D Terrain (CubeTrek style)">
     <div id="modalCubeBox">
       <div class="m3d-head">
@@ -1773,6 +1808,6 @@
   <script src="tracks_data.demo.js"></script>
   <script src="cloud-config.js"></script>
   <script src="cloud-account.js?v=047f23ae"></script>
-  <script src="app.js?v=25d1741e"></script>
+  <script src="app.js?v=c1189d96"></script>
 </body>
 </html>

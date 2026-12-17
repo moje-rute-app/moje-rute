@@ -10284,6 +10284,339 @@
       deferredPrompt = null;
       installBtn.style.display = "none";
     });
+    (() => {
+      const modal = document.getElementById("shareCardModal");
+      const openBtn = document.getElementById("shareCardBtn");
+      const closeBtn = document.getElementById("closeShareCardBtn");
+      const canvas = document.getElementById("shareCardCanvas");
+      const dlBtn = document.getElementById("shareCardDlBtn");
+      const nativeBtn = document.getElementById("shareCardNativeBtn");
+      if (!modal || !openBtn || !canvas) return;
+
+      const TILE_URLS = {
+        osm: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`,
+        topo: (z, x, y) => `https://a.tile.opentopomap.org/${z}/${x}/${y}.png`,
+        sat: (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
+        dark: (z, x, y) => `https://tile.openstreetmap.org/${z}/${x}/${y}.png`
+      };
+      const TILE_ATTR = {
+        osm: "© OpenStreetMap",
+        topo: "© OpenTopoMap",
+        sat: "© Esri Imagery",
+        dark: "© OpenStreetMap (Dark)"
+      };
+      const tileCache = new Map();
+      const loadTile = (url) => {
+        if (tileCache.has(url)) return tileCache.get(url);
+        const p = new Promise((resolve) => {
+          const img = new Image();
+          img.crossOrigin = "anonymous";
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = url;
+        });
+        tileCache.set(url, p);
+        return p;
+      };
+      const latLonToWorldPx = (lat, lon, z) => {
+        const s = 256 * Math.pow(2, z);
+        const x = ((lon + 180) / 360) * s;
+        const sin = Math.sin((Math.max(-85, Math.min(85, lat)) * Math.PI) / 180);
+        const y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * s;
+        return [x, y];
+      };
+      const fitZoom = (pts, boxW, boxH) => {
+        if (!pts.length) return { z: 10, cx: 0, cy: 0 };
+        let minLat = 90, maxLat = -90, minLon = 180, maxLon = -180;
+        for (const [la, lo] of pts) {
+          if (la < minLat) minLat = la; if (la > maxLat) maxLat = la;
+          if (lo < minLon) minLon = lo; if (lo > maxLon) maxLon = lo;
+        }
+        for (let z = 15; z >= 5; z--) {
+          const [x0, y1] = latLonToWorldPx(minLat, minLon, z);
+          const [x1, y0] = latLonToWorldPx(maxLat, maxLon, z);
+          if ((x1 - x0) <= boxW * 0.78 && (y1 - y0) <= boxH * 0.78) {
+            return { z, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+          }
+        }
+        const [cx, cy] = latLonToWorldPx((minLat + maxLat) / 2, (minLon + maxLon) / 2, 10);
+        return { z: 10, cx, cy };
+      };
+      const wrapLines = (ctx, text, maxW, font) => {
+        ctx.font = font;
+        const words = String(text || "").split(/\s+/).filter(Boolean);
+        const lines = [];
+        let cur = "";
+        for (const w of words) {
+          const test = cur ? `${cur} ${w}` : w;
+          if (ctx.measureText(test).width <= maxW) cur = test;
+          else { if (cur) lines.push(cur); cur = w; }
+        }
+        if (cur) lines.push(cur);
+        return lines.slice(0, 2);
+      };
+      const rr = (ctx, x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); };
+
+      let scState = { bm: "osm", fmt: "16x9" };
+      let seq = 0;
+
+      async function renderShareCardCanvas(track) {
+        if (!track) return;
+        const mySeq = ++seq;
+        const ctx = canvas.getContext("2d");
+        const isSq = scState.fmt === "1x1";
+        const W = isSq ? 1080 : 1200;
+        const H = isSq ? 1080 : 675;
+        canvas.width = W;
+        canvas.height = H;
+
+        const bg = ctx.createLinearGradient(0, 0, W, H);
+        bg.addColorStop(0, "#0b1220");
+        bg.addColorStop(0.55, "#101b30");
+        bg.addColorStop(1, "#0d1626");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+
+        const zones = !isDemoTrack(track) && typeof getEffectiveBrowserPrivacyZones === "function" ? getEffectiveBrowserPrivacyZones() : [];
+        const rawSegs = getSegments(track);
+        const segs = (zones.length && typeof trimPointsWithPrivacyZones === "function")
+          ? rawSegs.map(s => trimPointsWithPrivacyZones(s, zones)).filter(s => s.length >= 2)
+          : rawSegs;
+        const allPts = segs.flat();
+
+        const mapBox = isSq ? { x: 48, y: 206, w: W - 96, h: 468 } : { x: 548, y: 44, w: 604, h: 468 };
+        const { z, cx, cy } = fitZoom(allPts, mapBox.w, mapBox.h);
+        const topLeftWx = cx - mapBox.w / 2;
+        const topLeftWy = cy - mapBox.h / 2;
+        const maxT = Math.pow(2, z);
+        const tileJobs = [];
+        if (allPts.length) {
+          const tx0 = Math.floor(topLeftWx / 256), tx1 = Math.floor((topLeftWx + mapBox.w) / 256);
+          const ty0 = Math.floor(topLeftWy / 256), ty1 = Math.floor((topLeftWy + mapBox.h) / 256);
+          for (let tx = tx0; tx <= tx1; tx++) {
+            for (let ty = ty0; ty <= ty1; ty++) {
+              if (ty < 0 || ty >= maxT) continue;
+              const wx = ((tx % maxT) + maxT) % maxT;
+              const url = TILE_URLS[scState.bm](z, wx, ty);
+              tileJobs.push(loadTile(url).then(img => ({ img, dx: mapBox.x + tx * 256 - topLeftWx, dy: mapBox.y + ty * 256 - topLeftWy })));
+            }
+          }
+        }
+        const tiles = await Promise.all(tileJobs);
+        if (mySeq !== seq) return;
+
+        const catColor = CATS[track.c]?.color || "#38bdf8";
+        const isFoot = track.c === "hike" || track.c === "walk";
+
+        ctx.save();
+        rr(ctx, mapBox.x, mapBox.y, mapBox.w, mapBox.h, 20);
+        ctx.fillStyle = "#162235";
+        ctx.fill();
+        ctx.clip();
+        if (scState.bm === "dark") ctx.filter = "invert(92%) hue-rotate(180deg) brightness(95%) contrast(92%)";
+        for (const t of tiles) { if (t.img) ctx.drawImage(t.img, t.dx, t.dy, 256, 256); }
+        ctx.filter = "none";
+        ctx.fillStyle = (scState.bm === "sat" || scState.bm === "dark") ? "rgba(8,14,26,0.10)" : "rgba(8,14,26,0.06)";
+        ctx.fillRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h);
+
+        for (const seg of segs) {
+          if (seg.length < 2) continue;
+          ctx.beginPath();
+          seg.forEach(([la, lo], i) => {
+            const [wx, wy] = latLonToWorldPx(la, lo, z);
+            const px = mapBox.x + (wx - topLeftWx), py = mapBox.y + (wy - topLeftWy);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          });
+          ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 9; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke();
+          ctx.strokeStyle = catColor; ctx.lineWidth = 5; ctx.shadowColor = catColor; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+        }
+        if (allPts.length) {
+          const [swx, swy] = latLonToWorldPx(allPts[0][0], allPts[0][1], z);
+          ctx.beginPath();
+          ctx.arc(mapBox.x + (swx - topLeftWx), mapBox.y + (swy - topLeftWy), 7.5, 0, Math.PI * 2);
+          ctx.fillStyle = "#22c55e"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke();
+        }
+        const attr = TILE_ATTR[scState.bm];
+        ctx.font = "600 11px system-ui, sans-serif";
+        const aw = ctx.measureText(attr).width + 14;
+        ctx.fillStyle = "rgba(11,17,28,0.75)";
+        rr(ctx, mapBox.x + mapBox.w - aw - 10, mapBox.y + mapBox.h - 28, aw, 20, 6);
+        ctx.fill();
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillText(attr, mapBox.x + mapBox.w - aw - 3, mapBox.y + mapBox.h - 14);
+        ctx.restore();
+
+        rr(ctx, mapBox.x, mapBox.y, mapBox.w, mapBox.h, 20);
+        ctx.strokeStyle = "rgba(56,189,248,0.35)"; ctx.lineWidth = 2; ctx.stroke();
+
+        // Header & title
+        const lx = 48, maxTextW = isSq ? (W - 96) : 472;
+        let ty = 44;
+        const catLbl = typeof catLabel === "function" ? catLabel(track.c) : (CATS[track.c]?.label || track.c || "GPS");
+        ctx.font = "700 14.5px system-ui, sans-serif";
+        const catW = ctx.measureText(catLbl).width + 28;
+        rr(ctx, lx, ty, catW, 30, 15);
+        ctx.fillStyle = isFoot ? "rgba(249,115,22,0.18)" : "rgba(56,189,248,0.18)"; ctx.fill();
+        ctx.strokeStyle = catColor; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = "#f8fafc"; ctx.fillText(catLbl, lx + 14, ty + 20);
+
+        const dateTxt = track.c === "planned"
+          ? fmtSourceLabel(track.src || tr("Planirano", "Planned"))
+          : `${track.d || ""}${track.t ? ` · ${track.t}` : ""}`;
+        ctx.fillStyle = "#94a3b8"; ctx.font = "500 15.5px system-ui, sans-serif";
+        ctx.fillText(dateTxt, lx + catW + 12, ty + 20);
+
+        ty += 48;
+        const titleFont = `800 ${isSq ? 36 : 32}px system-ui, sans-serif`;
+        const titleLines = wrapLines(ctx, track.n || tr("Ruta", "Route"), maxTextW, titleFont);
+        ctx.fillStyle = "#f8fafc"; ctx.font = titleFont;
+        titleLines.forEach((ln, idx) => ctx.fillText(ln, lx, ty + 26 + idx * 38));
+
+        const badges = [];
+        if (track.hr > 0) badges.push([`♥ ${Math.round(track.hr)} bpm`, "#f87171"]);
+        if (track.g) badges.push([`⚙ ${String(track.g).slice(0, 28)}`, "#cbd5e1"]);
+        const badgeY = ty + 26 + (titleLines.length - 1) * 38 + 20;
+        let bx = lx;
+        for (const [bTxt, bCol] of badges) {
+          ctx.font = "600 13.5px system-ui, sans-serif";
+          const bw = ctx.measureText(bTxt).width + 22;
+          if (bx + bw > lx + maxTextW) break;
+          rr(ctx, bx, badgeY, bw, 26, 13);
+          ctx.fillStyle = "rgba(30,41,59,0.85)"; ctx.fill();
+          ctx.strokeStyle = "rgba(148,163,184,0.25)"; ctx.lineWidth = 1; ctx.stroke();
+          ctx.fillStyle = bCol; ctx.fillText(bTxt, bx + 11, badgeY + 18);
+          bx += bw + 10;
+        }
+
+        const spdValTxt = isFoot ? fmtPace(track.km || 0, track.dur || 0) : (track.spd ? fmtSpd(track.spd, 1) : "–");
+        const metrics = [
+          [tr("UDALJENOST", "DISTANCE"), fmtDist(track.km || 0, 2), "#38bdf8"],
+          [tr("USPON", "ELEVATION GAIN"), `+${fmtEle(track.ele || 0, true)}`, "#22c55e"],
+          [tr("TRAJANJE", "DURATION"), fmtDur(track.dur || 0), "#f8fafc"],
+          [isFoot ? tr("TEMPO", "AVG PACE") : tr("PROSJ. BRZINA", "AVG SPEED"), spdValTxt, "#f59e0b"]
+        ];
+        const gx = 48, gy = isSq ? 696 : 244, gap = 14;
+        const cw = isSq ? (W - 96 - gap) / 2 : (472 - gap) / 2;
+        const ch = isSq ? 104 : 112;
+        metrics.forEach(([lbl, val, col], i) => {
+          const mx = gx + (i % 2) * (cw + gap), my = gy + Math.floor(i / 2) * (ch + gap);
+          rr(ctx, mx, my, cw, ch, 14);
+          ctx.fillStyle = "rgba(17,26,43,0.92)"; ctx.fill();
+          ctx.strokeStyle = "rgba(148,163,184,0.2)"; ctx.lineWidth = 1.5; ctx.stroke();
+          ctx.fillStyle = "#94a3b8"; ctx.font = "700 12.5px system-ui, sans-serif"; ctx.fillText(lbl, mx + 16, my + 30);
+          ctx.fillStyle = col; ctx.font = `800 ${isSq ? 31 : 29}px system-ui, sans-serif`; ctx.fillText(val, mx + 16, my + 76);
+        });
+
+        // Detailed Elevation Profile Card
+        const ex = 48, ey = isSq ? 928 : 528, ew = W - 96, eh = isSq ? 92 : 90;
+        rr(ctx, ex, ey, ew, eh, 12);
+        ctx.fillStyle = "rgba(17,26,43,0.92)"; ctx.fill();
+        ctx.strokeStyle = "rgba(148,163,184,0.2)"; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.fillStyle = "#94a3b8"; ctx.font = "700 11px system-ui, sans-serif";
+        ctx.fillText(tr("VISINSKI PROFIL", "ELEVATION PROFILE"), ex + 14, ey + 17);
+
+        const ep = Array.isArray(track.ep) && track.ep.length >= 2 ? track.ep : null;
+        if (ep) {
+          const mn = Math.min(...ep), mx = Math.max(...ep), span = Math.max(1, mx - mn);
+          const rangeTxt = `${fmtEle(mn, false)} – ${fmtEle(mx, true)}`;
+          ctx.fillStyle = "#cbd5e1"; ctx.font = "600 11px system-ui, sans-serif";
+          ctx.fillText(rangeTxt, ex + ew - ctx.measureText(rangeTxt).width - 14, ey + 17);
+          const px0 = ex + 14, py0 = ey + 26, pw = ew - 28, ph = eh - 44;
+          ctx.strokeStyle = "rgba(148,163,184,0.14)"; ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
+          for (const f of [0, 0.5, 1]) { ctx.beginPath(); ctx.moveTo(px0, py0 + f * ph); ctx.lineTo(px0 + pw, py0 + f * ph); ctx.stroke(); }
+          ctx.setLineDash([]);
+          const ptsXY = ep.map((v, i) => [px0 + (i / (ep.length - 1)) * pw, py0 + ph - ((v - mn) / span) * (ph - 6) - 2]);
+          ctx.beginPath();
+          ptsXY.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+          ctx.lineTo(px0 + pw, py0 + ph); ctx.lineTo(px0, py0 + ph); ctx.closePath();
+          const eg = ctx.createLinearGradient(0, py0, 0, py0 + ph);
+          eg.addColorStop(0, isFoot ? "rgba(251,146,60,0.42)" : "rgba(56,189,248,0.42)");
+          eg.addColorStop(1, "rgba(56,189,248,0.03)");
+          ctx.fillStyle = eg; ctx.fill();
+          ctx.lineWidth = 2.5; ctx.lineJoin = "round"; ctx.lineCap = "round";
+          const segKm = (track.km || 1) / Math.max(1, ep.length - 1);
+          for (let i = 1; i < ptsXY.length; i++) {
+            const grade = ((ep[i] - ep[i - 1]) / (segKm * 1000)) * 100;
+            ctx.beginPath(); ctx.moveTo(ptsXY[i - 1][0], ptsXY[i - 1][1]); ctx.lineTo(ptsXY[i][0], ptsXY[i][1]);
+            ctx.strokeStyle = grade >= 6 ? "#f59e0b" : grade >= 3 ? "#22c55e" : catColor;
+            ctx.stroke();
+          }
+          if (typeof detectClimbs === "function") {
+            const climbs = detectClimbs(ep, track.km || 0).filter(cl => cl.cat && cl.cat.num <= 3).slice(0, 3);
+            for (const cl of climbs) {
+              const pXY = ptsXY[cl.endIdx];
+              if (!pXY) continue;
+              ctx.beginPath(); ctx.arc(pXY[0], pXY[1], 4, 0, Math.PI * 2); ctx.fillStyle = "#f59e0b"; ctx.fill();
+              const cLbl = `Cat. ${cl.cat.num}`;
+              ctx.font = "700 10.5px system-ui, sans-serif";
+              const cwP = ctx.measureText(cLbl).width + 10;
+              const bxP = Math.min(px0 + pw - cwP, Math.max(px0, pXY[0] - cwP / 2));
+              const byP = Math.max(ey + 18, pXY[1] - 20);
+              rr(ctx, bxP, byP, cwP, 15, 4);
+              ctx.fillStyle = "rgba(245,158,11,0.92)"; ctx.fill();
+              ctx.fillStyle = "#0b111c"; ctx.fillText(cLbl, bxP + 5, byP + 11);
+            }
+          }
+          ctx.fillStyle = "#64748b"; ctx.font = "600 10.5px system-ui, sans-serif";
+          ctx.fillText("0 " + distUnit(), px0, ey + eh - 5);
+          const midKm = fmtDist((track.km || 0) / 2, 1);
+          ctx.fillText(midKm, px0 + pw / 2 - ctx.measureText(midKm).width / 2, ey + eh - 5);
+          const totKm = fmtDist(track.km || 0, 1);
+          ctx.fillText(totKm, px0 + pw - ctx.measureText(totKm).width, ey + eh - 5);
+        }
+
+        ctx.fillStyle = "#cbd5e1"; ctx.font = "700 17px system-ui, sans-serif";
+        ctx.fillText("Moje Rute · moje-rute-app.github.io", 48, H - 18);
+      }
+
+      openBtn.onclick = () => {
+        if (!selectedTrack) return;
+        modal.classList.add("open");
+        renderShareCardCanvas(selectedTrack);
+      };
+      closeBtn.onclick = () => modal.classList.remove("open");
+      modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("open"); });
+      modal.querySelectorAll("[data-sc-bm]").forEach(b => {
+        b.onclick = () => {
+          scState.bm = b.dataset.scBm;
+          modal.querySelectorAll("[data-sc-bm]").forEach(x => x.classList.toggle("active", x === b));
+          if (selectedTrack) renderShareCardCanvas(selectedTrack);
+        };
+      });
+      modal.querySelectorAll("[data-sc-fmt]").forEach(b => {
+        b.onclick = () => {
+          scState.fmt = b.dataset.scFmt;
+          modal.querySelectorAll("[data-sc-fmt]").forEach(x => x.classList.toggle("active", x === b));
+          if (selectedTrack) renderShareCardCanvas(selectedTrack);
+        };
+      });
+      const fileSlug = () => String(selectedTrack?.n || "moje-rute").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "moje-rute";
+      dlBtn.onclick = () => {
+        try {
+          const a = document.createElement("a");
+          a.download = `${fileSlug()}-${scState.fmt}.png`;
+          a.href = canvas.toDataURL("image/png");
+          a.click();
+        } catch (err) {
+          showSyncToast(tr("Izvoz slike nije uspio.", "Image export failed."), "err");
+        }
+      };
+      if (typeof navigator.share === "function" && typeof navigator.canShare === "function") {
+        nativeBtn.style.display = "inline-flex";
+        nativeBtn.onclick = () => {
+          canvas.toBlob(async (blob) => {
+            if (!blob) return;
+            const file = new File([blob], `${fileSlug()}-${scState.fmt}.png`, { type: "image/png" });
+            if (navigator.canShare({ files: [file] })) {
+              try { await navigator.share({ files: [file], title: selectedTrack?.n || "Moje Rute" }); } catch (_) {}
+            } else {
+              dlBtn.click();
+            }
+          }, "image/png");
+        };
+      }
+    })();
+
     if ("serviceWorker" in navigator) {
       const hadController = !!navigator.serviceWorker.controller;
       let updateToastShown = false;
