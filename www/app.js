@@ -8067,6 +8067,7 @@
         loadEl.style.display = "none";
       }
 
+      let cubeTrackId = "";
       async function openCube3D() {
         if (!selectedTrack) return;
         if (typeof THREE === "undefined" || typeof THREE.OrbitControls === "undefined") {
@@ -8080,7 +8081,10 @@
         fetchAbortCtrl = new AbortController();
         const sig = fetchAbortCtrl.signal;
 
-        let segs = getSegments(selectedTrack).map(s => s.slice()).filter(s => s.length >= 2);
+        // 3D kadar može završiti u Share PNG-u, pa početak/kraj u privacy zoni ne smije biti nacrtan.
+        const cubeZones = !isDemoTrack(selectedTrack) ? getEffectiveBrowserPrivacyZones() : [];
+        let segs = getSegments(selectedTrack).map(s => cubeZones.length ? trimPointsWithPrivacyZones(s.slice(), cubeZones) : s.slice()).filter(s => s.length >= 2);
+        cubeTrackId = selectedTrack.id || "";
         if (isReversed) segs = segs.reverse().map(s => s.slice().reverse());
         if (!segs.length) {
           bgEl.classList.add("open");
@@ -8193,7 +8197,7 @@
           window.captureCubeShareSnapshot = () => {
             if (!renderer || !scene || !camera) return null;
             renderer.render(scene, camera);
-            return { trackId: activeTrack?.id || "", dataUrl: renderer.domElement.toDataURL("image/png") };
+            return { trackId: cubeTrackId, dataUrl: renderer.domElement.toDataURL("image/png") };
           };
           renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
           topTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -10442,7 +10446,8 @@
         ctx.fill();
         ctx.clip();
         if (cubeImg) {
-          const scale = Math.max(mapBox.w / cubeImg.width, mapBox.h / cubeImg.height);
+          // contain, ne cover: na mobitelu je 3D platno uspravno pa bi cover odrezao pola rute.
+          const scale = Math.min(mapBox.w / cubeImg.width, mapBox.h / cubeImg.height);
           const dw = cubeImg.width * scale, dh = cubeImg.height * scale;
           ctx.drawImage(cubeImg, mapBox.x + (mapBox.w - dw) / 2, mapBox.y + (mapBox.h - dh) / 2, dw, dh);
         } else {

@@ -130,9 +130,9 @@ The route card is what a single activity page is on Strava. On a computer it sit
 * **Elevation profile and climbs:** climbs are categorised like in cycling races (**Cat. 4** easiest, **Cat. 1** and **HC** hardest). Clicking a climb zooms the map to it.
 * **Repeated routes:** if you have done the same route at least twice, the card shows how many times, the fastest pass and a **Compare all** button.
 * **Follow route:** navigation along the route out on the trail (see chapter 7).
-* **3D Cube:** a block of terrain around the route that you can rotate, pan (right-click or the **Pan** button) and zoom, with steep slopes highlighted.
+* **3D Cube:** a block of terrain around the route that you can rotate, pan (right-click or the **Pan** button) and zoom, with steep slopes highlighted. The **Share** button in its header sends the current 3D view to the PNG card.
 * **Flyover:** an animated camera flight along the route, with speed, gradient and markers for the summit and top speed.
-* **Share:** creates a PNG image of the route in your browser (nothing is sent to a server): a map with the track, the key numbers and an elevation profile with climb labels. You pick the basemap (**OSM**, **Topo**, **Satellite**, **Dark**) and the format (**16:9** or **1:1**), then download or share the image. The start and end of a route inside a privacy zone are not shown on the image.
+* **Share:** creates a PNG image of the route in your browser (nothing is sent to a server): a map with the track, the key numbers and an elevation profile with climb labels. You pick the basemap (**OSM**, **Topo**, **Satellite**, **Dark** or **3D Cube**; if no 3D view of that route has been captured yet, the 3D Cube opens) and the format (**16:9** or **1:1**), then download or share the image. The start and end of a route inside a privacy zone are not shown on the image.
 * **Discover places & POIs** and **Surface (OSM):** points of interest along the route and an estimate of how much of it is asphalt, gravel, forest road or trail. They only run when you click them.
 * **HR Zones:** time in zones Z1–Z5, if the route has heart rate.
 * **Start:** opens Google Maps with directions to the start of the route.

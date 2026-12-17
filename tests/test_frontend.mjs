@@ -2870,3 +2870,13 @@ test("Share Card: CSP img-src pokriva sve podloge, uspon bez dvostrukog +, Cat. 
   assert.ok(script.includes("preserveDrawingBuffer: true") && script.includes("captureCubeShareSnapshot"), "WebGLRenderer mora podržavati snimanje 3D kadra za Share karticu");
   assert.ok(!script.includes("t.wx && !t.cm"), "vrijeme na kartici i detaljima rute mora se vidjeti i kad je ruta Commuting");
 });
+
+test("3D Share: snimka nosi ID rute iz 3D Kocke, Kocka reže privacy zone, kadar se ne reže (contain)", () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(!/\bactiveTrack\?\./.test(script), "activeTrack ne postoji (ReferenceError ruši Podijeli u 3D Kocki)");
+  assert.ok(script.includes("trackId: cubeTrackId"), "snimka 3D kadra mora nositi ID rute otvorene u 3D Kocki");
+  const oStart = script.indexOf("async function openCube3D()");
+  const oBody = script.slice(oStart, oStart + 2500);
+  assert.ok(oBody.includes("trimPointsWithPrivacyZones") && oBody.includes("isDemoTrack(selectedTrack)"), "3D Kocka mora rezati početak/kraj u privacy zoni prije crtanja (kadar ide u Share PNG)");
+  assert.ok(script.includes("Math.min(mapBox.w / cubeImg.width, mapBox.h / cubeImg.height)"), "3D kadar u kartici mora biti contain, ne cover");
+});

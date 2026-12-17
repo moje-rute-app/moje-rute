@@ -130,9 +130,9 @@ Kartica rute je ono što je na Stravi stranica jedne aktivnosti. Na računalu je
 * **Visinski profil i usponi:** usponi su kategorizirani kao u biciklističkim utrkama (**Kat. 4** najlakši, **Kat. 1** i **HC** najteži). Klik na uspon zumira kartu na njega.
 * **Ponovljene trase:** ako si istu trasu prošao barem dvaput, kartica pokaže koliko puta, najbrži prolaz i gumb **Usporedi sve**.
 * **Prati rutu:** navigacija po ruti na terenu (vidi poglavlje 7).
-* **3D Kocka:** blok terena oko rute koji možeš okretati, pomicati (desni klik ili gumb **Pomakni**) i zumirati, uz isticanje strmina.
+* **3D Kocka:** blok terena oko rute koji možeš okretati, pomicati (desni klik ili gumb **Pomakni**) i zumirati, uz isticanje strmina. Gumb **Podijeli** u zaglavlju šalje trenutni 3D kadar u PNG karticu.
 * **Flyover:** animirani prelet kamere preko rute, s brzinom, nagibom i oznakama vrha i najveće brzine.
-* **Podijeli:** izrađuje PNG sliku rute u pregledniku (bez slanja na poslužitelj): karta s trasom, glavne brojke i visinski profil s oznakama uspona. Biraš podlogu (**OSM**, **Topo**, **Satelit**, **Tamna**) i format (**16:9** ili **1:1**), pa sliku preuzmeš ili podijeliš. Početak i kraj rute unutar privacy zone ne prikazuju se na slici.
+* **Podijeli:** izrađuje PNG sliku rute u pregledniku (bez slanja na poslužitelj): karta s trasom, glavne brojke i visinski profil s oznakama uspona. Biraš podlogu (**OSM**, **Topo**, **Satelit**, **Tamna** ili **3D Kocka**; ako 3D kadar te rute još nije snimljen, otvara se 3D Kocka) i format (**16:9** ili **1:1**), pa sliku preuzmeš ili podijeliš. Početak i kraj rute unutar privacy zone ne prikazuju se na slici.
 * **Otkrij mjesta i zanimljivosti** i **Podloga (OSM):** zanimljivosti uz rutu i procjena koliko je rute asfalt, makadam, šumski put ili staza. Rade samo kad ih klikneš.
 * **Zone pulsa:** vrijeme u zonama Z1–Z5, ako ruta ima puls.
 * **Start:** otvara Google Karte s uputama do početka rute.

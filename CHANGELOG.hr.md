@@ -23,7 +23,7 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
 ---
 
-## [v0.9.2] — 2026-12-13
+## [v0.9.2] — 2026-12-16
 - Engleski `README.md` i `PRIVACY.md` (1:1 s hrvatskim).
 - Međunarodne demo rute (11+2 stvarnih GPX/OSRM trasa s dvojezičnim nazivima).
 - 3D Kocka: podrška za pomicanje (*Pan*) i uravnoteženo ACES osvjetljenje za svijetle topografske podloge.

@@ -23,7 +23,7 @@ All notable changes to **Moje Rute** are documented in this file.
 
 ---
 
-## [v0.9.2] — 2026-12-13
+## [v0.9.2] — 2026-12-16
 - English `README.md` and `PRIVACY.md` (1:1 with Croatian).
 - International demo routes (11+2 real GPX/OSRM tracks with bilingual names).
 - 3D Cube: pan support and balanced ACES lighting for light topographic basemaps.
