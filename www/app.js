@@ -3248,7 +3248,7 @@
         : "";
       document.getElementById("detGear").textContent = [t.g ? `${tr("Oprema:", "Gear:")} ${t.g}` : "", gapTxt].filter(Boolean).join(" · ");
       const wxEl = document.getElementById("detWx");
-      if (t.wx && !t.cm && (CATS[t.c]?.group === "bike" || t.c === "hike")) {
+      if (t.wx && (CATS[t.c]?.group === "bike" || t.c === "hike")) {
         const tTxt = t.wx.t1 === t.wx.t2 ? fmtTemp(t.wx.t1) : `${isImperial() ? Math.round(t.wx.t1 * 9 / 5 + 32) : t.wx.t1}–${fmtTemp(t.wx.t2)}`;
         const rainTxt = t.wx.p > 0 ? ` · ${tr("oborine", "precip")} ${t.wx.p} mm` : "";
         wxEl.innerHTML = `${wxIc(t.wx.ic)} ${tr("Vrijeme", "Weather")}: ${tTxt} · ${esc(fmtWxText(t.wx.txt))} · ${tr("vjetar", "wind")} ${fmtSpd(t.wx.w, 0)}${rainTxt}`;
@@ -4592,7 +4592,7 @@
             const b = bBuckets.find(x => t.km >= x.min && t.km < x.max);
             if (b) { b.cnt++; b.km += t.km; }
           }
-          if (t.wx && !t.cm && (CATS[t.c]?.group === "bike" || t.c === "hike")) {
+          if (t.wx && (CATS[t.c]?.group === "bike" || t.c === "hike")) {
             if (!wxCold || t.wx.t1 < wxCold.wx.t1) wxCold = t;
             if (!wxHot || t.wx.t2 > wxHot.wx.t2) wxHot = t;
             if ((t.wx.p || 0) > 0 && (!wxWet || t.wx.p > wxWet.wx.p)) wxWet = t;
@@ -9023,7 +9023,7 @@
         const hasEle = Array.isArray(t.ep) && t.ep.length >= 2;
         const authorTxt = t.g ? esc(t.g) : (t.local ? tr("Lokalni uvoz", "Local import") : "Garmin Connect");
         const dtTxt = isPlan ? esc(fmtSourceLabel(t.src || tr("Planirano", "Planned"))) : `${esc(t.d || "")}${t.t ? ` · ${esc(t.t)}` : ""}`;
-        const wxTag = (t.wx && !t.cm && (CATS[t.c]?.group === "bike" || t.c === "hike")) ? `<span class="src-pill neutral">${wxIc(t.wx.ic)} ${fmtTemp(t.wx.t1)}</span>` : "";
+        const wxTag = (t.wx && (CATS[t.c]?.group === "bike" || t.c === "hike")) ? `<span class="src-pill neutral">${wxIc(t.wx.ic)} ${fmtTemp(t.wx.t1)}</span>` : "";
 
         const spdValStr = isPlan
           ? `${Number(t.pts || 0) || "–"}`
