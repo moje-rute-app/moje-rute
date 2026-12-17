@@ -3233,7 +3233,15 @@
       const { coords, bounds, gaps } = renderTrackMarkersAndBtns(t);
       if (zoomTo && bounds) {
         clearTimeout(viewportRestoreTimer);
-        map.fitBounds(bounds, { padding: [55, 55] });
+        const fitTarget = bounds;
+        const doFitTrack = () => {
+          restoringViewport = true;
+          try { map.invalidateSize({ animate: false, pan: false }); } finally { restoringViewport = false; }
+          const detW = (window.innerWidth > 900 && !document.getElementById("detailCard")?.classList.contains("minimized")) ? 430 : 55;
+          map.fitBounds(fitTarget, { paddingTopLeft: [55, 55], paddingBottomRight: [detW, 55], animate: false });
+        };
+        doFitTrack();
+        requestAnimationFrame(() => { if (selectedTrack === t && appView === "map") doFitTrack(); });
       }
       const isPlan = t.c === "planned";
 

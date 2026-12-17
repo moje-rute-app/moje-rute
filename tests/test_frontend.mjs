@@ -2881,4 +2881,5 @@ test("3D Share: snimka nosi ID rute iz 3D Kocke, Kocka reže privacy zone, kadar
   assert.ok(script.includes("getOpaqueBounds") && script.includes("Math.min((mapBox.w * 0.92) / cb.sw, (mapBox.h * 0.92) / cb.sh)"), "3D kadar u kartici mora biti contain uz rezanje prozirnog ruba i maksimalni zoom");
   assert.ok(script.includes("boxW * 0.88") && script.includes("Math.min(1.95,"), "2D Share PNG mora koristiti kontinuirani zoom do 88% okvira");
   assert.ok(script.includes('data-act="share"') && script.includes('mode === "share"'), "kartice u Nedavnim aktivnostima moraju imati gumb Podijeli uz map/cube/fly");
+  assert.ok(script.includes("paddingBottomRight: [detW, 55]") && script.includes("requestAnimationFrame(() => { if (selectedTrack === t && appView === \"map\") doFitTrack(); })"), "selectTrack mora centrirati rutu nakon invalidateSize i uzeti u obzir širinu panela detalja");
 });
