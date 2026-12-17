@@ -8602,6 +8602,7 @@
       isReversed = false;
       if (mode === "cube") document.getElementById("openCubeBtn").click();
       else if (mode === "fly") document.getElementById("openFlyBtn").click();
+      else if (mode === "share") document.getElementById("shareCardBtn")?.click();
     }
 
     function computeEddingtonNum() {
@@ -9065,6 +9066,7 @@
               <div class="feed-head-acts">
                 <button class="feed-icon-btn" data-act="map" title="${tr("Otvori na punoj karti", "Open on full map")}">${ic("map")}</button>
                 ${allow3d ? `<button class="feed-icon-btn" data-act="cube" title="${tr("3D Kocka", "3D Cube")}">${ic("cube")}</button><button class="feed-icon-btn" data-act="fly" title="Flyover">${ic("film")}</button>` : ""}
+                <button class="feed-icon-btn" data-act="share" title="${tr("Podijeli PNG karticu", "Share PNG card")}">${ic("share")}</button>
                 ${t.local ? `<button class="feed-icon-btn" data-act="del" style="color:var(--m-hr);" title="${tr("Obriši lokalnu rutu", "Delete local route")}">${ic("trash")}</button>` : ""}
               </div>
             </div>
