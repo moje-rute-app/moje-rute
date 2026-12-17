@@ -106,10 +106,10 @@ On a phone the top bar changes with the view: **Heatmap**, **Squares** and the b
 
 * **Route database:** how many routes you have and where they are stored, the upload button, Google sign-in and the **Export JSON**, **Clear local** and **Privacy zones & Work** tools.
 * **Activity summary:** this week, this month and this year by activity type. The switch picks **Distance**, **Time** or **Calories**, and **Details** opens Stats.
-* **Map at the top:** all routes at once. **All** shows every route, **No commutes** hides everyday commute rides, and **Full map** opens the **Route Map** view.
-* **Route list:** the buttons above the list (**No commutes**, **All**, **Road**, **Gravel**, **MTB**, **Cycling**, **Hiking**, **Walking**, **Planned**) filter the list. In the search box you can type part of a name, place, gear or a date, and use the dates to limit the period.
+* **Map at the top:** all routes at once. **All** shows every route, **No commutes** hides commute rides, **Commuting** shows only them (drawn in purple), and **Full map** opens the **Route Map** view. These buttons and the buttons above the route list always stay in sync.
+* **Route list:** the buttons above the list (**No commutes**, **All**, **Commuting**, **Road**, **Gravel**, **MTB**, **Cycling**, **Hiking**, **Walking**, **Planned**) filter the list, and **All** is selected at the start. In the search box you can type part of a name, place, gear or a date, and use the dates to limit the period.
 * **Place (10 km):** type a place in the search box (e.g. *Samobor*) and click the button. Routes passing within 10 km of that place are shown. **On map** shows and zooms the matching routes on the map at the top.
-* **Route card in the list:** name, gear, weather and the key numbers. The icons on the right open the route on the map, in the **3D Cube** or in the **Flyover**.
+* **Route card in the list:** name, gear, weather and the key numbers. On cycling routes the **Commuting** checkbox adds or removes the commute tag in one click (it does not change the activity type). The icons on the right open the route on the map, in the **3D Cube** or in the **Flyover**.
 * **My stats:** total number of activities, distance, elevation gain and hours, plus your latest routes.
 * **Goals & Gear:** yearly distance goal (change it with the pencil), cycling Eddington number and active gear. An Eddington number of **E8** means you have 8 days with at least 8 km on the bike; the higher it gets, the harder it is to raise.
 
@@ -137,7 +137,7 @@ The route card is what a single activity page is on Strava. On a computer it sit
 * **Start:** opens Google Maps with directions to the start of the route.
 * **Download GPX:** a file for your watch, bike computer or another app.
 * **Offline map:** saves the map along the route for places without signal.
-* **Edit:** change the name, activity type and the **Commute ride** flag. A route stored in the browser or on Google Drive can be switched to *Planned route* (it leaves the statistics and moves to **Planned**) and back to completed by choosing an activity type. Sample routes in the demo view can't be edited.
+* **Edit:** change the name, activity type and the **Commute** flag (commute ride). A route stored in the browser or on Google Drive can be switched to *Planned route* (it leaves the statistics and moves to **Planned**) and back to completed by choosing an activity type. Sample routes in the demo view can't be edited.
 * **⇄ Reverse**, **Similar routes** and **Zoom:** reverse the route direction, a Google search for similar routes and zooming the map to the route.
 * **Delete:** deletes the route from the browser and, if you are signed in, from Google Drive.
 
@@ -175,7 +175,7 @@ Like Strava's hiding of activity start and end points, here you set **privacy zo
 4. Enter a name, change the radius if you like (default 300 m) and click **Add location**.
 5. For routes imported before that, click **Apply privacy zones** in the **Route database** card. New routes are trimmed automatically.
 
-* A **Work place** is also a privacy zone and automatically marks rides that start or end there as a **Commute ride**.
+* A **Work place** is also a privacy zone and automatically marks rides that start or end there as **Commuting**.
 * Zones are remembered only in this browser. On another device set them up again before importing.
 * Only you see your routes anyway. Zones are extra protection, e.g. when you share a screenshot.
 

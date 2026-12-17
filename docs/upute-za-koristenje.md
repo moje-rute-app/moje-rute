@@ -106,10 +106,10 @@ Na mobitelu se gornja traka mijenja ovisno o pogledu: **Heatmapa**, **Kvadrati**
 
 * **Baza ruta:** koliko ruta imaš i gdje su spremljene, gumb za uvoz, prijava s Googleom te alati **Izvoz JSON**, **Očisti lokalno** i **Privacy zone & Posao**.
 * **Sažetak aktivnosti:** ovaj tjedan, ovaj mjesec i ova godina po vrsti aktivnosti. Prekidačem biraš **Udaljenost**, **Vrijeme** ili **Kalorije**, a **Detaljnije** otvara Statistiku.
-* **Karta na vrhu:** sve rute odjednom. **Sve** prikazuje sve rute, **Bez vožnji na posao** skriva svakodnevne vožnje na posao, a **Puna karta** otvara pogled **Karta ruta**.
-* **Popis ruta:** gumbi iznad popisa (**Bez vožnji na posao**, **Sve**, **Cesta**, **Gravel**, **MTB**, **Biciklizam**, **Planinarenje**, **Hodanje**, **Planirano**) filtriraju popis. U tražilicu možeš upisati dio naziva, mjesta, opreme ili datum, a datumima ograničiti razdoblje.
+* **Karta na vrhu:** sve rute odjednom. **Sve** prikazuje sve rute, **Bez vožnji na posao** skriva vožnje na posao, **Commuting** prikazuje samo njih (crtaju se ljubičasto), a **Puna karta** otvara pogled **Karta ruta**. Ovi gumbi i gumbi iznad popisa ruta uvijek su usklađeni.
+* **Popis ruta:** gumbi iznad popisa (**Bez vožnji na posao**, **Sve**, **Commuting**, **Cesta**, **Gravel**, **MTB**, **Biciklizam**, **Planinarenje**, **Hodanje**, **Planirano**) filtriraju popis, a na početku je odabrano **Sve**. U tražilicu možeš upisati dio naziva, mjesta, opreme ili datum, a datumima ograničiti razdoblje.
 * **Mjesto (10 km):** upiši mjesto u tražilicu (npr. *Samobor*) i klikni gumb. Prikažu se rute koje prolaze unutar 10 km od tog mjesta. **Na kartu** prikaže i zumira pronađene rute na karti na vrhu.
-* **Kartica rute u popisu:** naziv, oprema, vrijeme i glavne brojke. Ikone desno otvaraju rutu na karti, u **3D Kocki** ili u **Flyoveru**.
+* **Kartica rute u popisu:** naziv, oprema, vrijeme i glavne brojke. Na biciklističkim rutama kvačica **Commuting** jednim klikom dodaje ili uklanja oznaku vožnje na posao (ne mijenja vrstu aktivnosti). Ikone desno otvaraju rutu na karti, u **3D Kocki** ili u **Flyoveru**.
 * **Moja statistika:** ukupan broj aktivnosti, kilometri, uspon i sati te najnovije rute.
 * **Ciljevi & Oprema:** godišnji cilj kilometara (olovkom ga mijenjaš), biciklistički Eddingtonov broj i aktivna oprema. Eddingtonov broj **E8** znači da imaš 8 dana s barem 8 km na biciklu; što je veći, teže ga je podići.
 
@@ -137,7 +137,7 @@ Kartica rute je ono što je na Stravi stranica jedne aktivnosti. Na računalu je
 * **Start:** otvara Google Karte s uputama do početka rute.
 * **Preuzmi GPX:** datoteka za sat, biciklističko računalo ili drugu aplikaciju.
 * **Offline karta:** sprema kartu duž rute za mjesta bez signala.
-* **Uredi:** promjena naziva, vrste aktivnosti i oznake **Vožnja na posao**. Rutu spremljenu u pregledniku ili na Google Driveu možeš prebaciti u *Planirana ruta* (nestaje iz statistike i ide u **Planirano**) i natrag u odrađenu odabirom vrste aktivnosti. Ogledne rute u demo prikazu ne mogu se uređivati.
+* **Uredi:** promjena naziva, vrste aktivnosti i oznake **Commute** (vožnja na posao). Rutu spremljenu u pregledniku ili na Google Driveu možeš prebaciti u *Planirana ruta* (nestaje iz statistike i ide u **Planirano**) i natrag u odrađenu odabirom vrste aktivnosti. Ogledne rute u demo prikazu ne mogu se uređivati.
 * **⇄ Obrni**, **Slične rute** i **Zoom:** obrnuti smjer rute, Google pretraga sličnih ruta i zumiranje karte na rutu.
 * **Obriši:** briše rutu iz preglednika i, ako si prijavljen, s Google Drivea.
 
@@ -175,7 +175,7 @@ Kao Stravino skrivanje početka i kraja aktivnosti, ovdje postavljaš **privacy 
 4. Upiši naziv, po želji promijeni radijus (zadano 300 m) i klikni **Dodaj lokaciju**.
 5. Za rute koje si uvezao prije toga klikni **Primijeni privacy zone** u kartici **Baza ruta**. Nove rute se režu same.
 
-* **Mjesto za posao** je ujedno privacy zona i automatski označava vožnje koje tamo počinju ili završavaju kao **Vožnja na posao**.
+* **Mjesto za posao** je ujedno privacy zona i automatski označava vožnje koje tamo počinju ili završavaju kao **Commuting**.
 * Zone se pamte samo u ovom pregledniku. Na drugom uređaju postavi ih ponovno prije uvoza.
 * Tvoje rute ionako vidiš samo ti. Zone su dodatna zaštita, npr. kad snimku zaslona dijeliš s drugima.
 

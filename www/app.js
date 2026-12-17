@@ -2577,6 +2577,11 @@
 
     document.querySelectorAll("[data-preset]").forEach(btn => {
       btn.onclick = () => {
+        // Izbor skupine u bočnoj traci poništava filtar Commuting / Bez vožnji na posao s Pregleda.
+        excludeCommuteMap = false;
+        onlyCommuteMap = false;
+        syncHomeMapModeBtns();
+        if (homeFeedFilter === "long" || homeFeedFilter === "commute") setHomeFeedPill("all");
         applyCatGroupPreset(btn.dataset.preset);
         applyFilters(false);
       };
@@ -8810,7 +8815,7 @@
         });
         ctx.stroke();
 
-        ctx.strokeStyle = t.cm ? "#a855f7" : "#007cc3";
+        ctx.strokeStyle = track.cm ? "#a855f7" : "#007cc3";
         ctx.lineWidth = 4;
         ctx.beginPath();
         lod.segs.forEach(arr => {
@@ -9389,7 +9394,8 @@
         if (isLocalEditTarget(track)) {
           const allLocal = await MojeRuteDB.getAll();
           const existing = allLocal.find(r => r && r.id === track.id) || { ...track, local: true };
-          const updated = buildEditedLocalTrack(existing, { cm: nextCm });
+          // Brza oznaka mijenja samo cm: vrsta (c/ty) ostaje kakva jest, i kad ty ne odgovara c (npr. Garmin "cycling" razvrstan u Gravel).
+          const updated = { ...existing, cm: nextCm, cm_src: "manual", updated_at: new Date().toISOString(), local: true };
           await MojeRuteDB.putMany([updated]);
           await refreshFromLocalDb(null);
           await syncCloudIfSignedIn();
@@ -9400,7 +9406,6 @@
             body: JSON.stringify({
               id: track.id,
               name: track.n,
-              activity_type: defaultTypeForTrack(track),
               cm: nextCm,
               sync_garmin: false
             })

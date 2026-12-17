@@ -2806,3 +2806,20 @@ test("Pregled karta: gumb Bez vožnji na posao (#homeMapMtbHikeBtn) isključuje 
   assert.ok(script.includes("homeMapCommuteBtn") && script.includes("onlyCommuteMap") && script.includes("#a855f7"), "Commuting filter i ljubičasta boja #a855f7 moraju biti ugrađeni");
   assert.ok(script.includes('const compCnt = state.activeRoutes.filter(r => r && r.c !== "planned").length;'), "Drive sync popup mora odvojeno prikazati odrađene i planirane rute");
 });
+
+test("Commuting: mini-karta kartice koristi track.cm, brza oznaka ne mijenja vrstu, bočna traka poništava filtar", () => {
+  const { script } = extractInlineAppScript();
+  const fStart = script.indexOf("async function renderFeedCardMap(canvas, track)");
+  assert.ok(fStart > 0, "renderFeedCardMap mora postojati");
+  const fBody = script.slice(fStart, script.indexOf("\n    }\n", fStart));
+  assert.ok(fBody.includes('track.cm ? "#a855f7"'), "mini-karta mora bojati po track.cm");
+  assert.ok(!/\bt\.cm\b/.test(fBody), "renderFeedCardMap nema varijablu t (ReferenceError ruši crtanje rute)");
+  const tStart = script.indexOf("async function toggleCommuteOnTrack(");
+  const tBody = script.slice(tStart, script.indexOf("\n    }\n", tStart));
+  assert.ok(!tBody.includes("buildEditedLocalTrack("), "brza oznaka ne smije prerazvrstati rutu preko buildEditedLocalTrack");
+  assert.ok(!tBody.includes("activity_type"), "brza oznaka ne smije slati activity_type poslužitelju (mijenja c)");
+  assert.ok(tBody.includes('cm: nextCm, cm_src: "manual"'), "brza oznaka mijenja samo cm i cm_src");
+  const pStart = script.indexOf('document.querySelectorAll("[data-preset]").forEach');
+  const pBody = script.slice(pStart, pStart + 600);
+  assert.ok(pBody.includes("excludeCommuteMap = false;") && pBody.includes("onlyCommuteMap = false;"), "izbor skupine u bočnoj traci mora poništiti commute filtar");
+});
