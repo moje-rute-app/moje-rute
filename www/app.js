@@ -1,3 +1,4 @@
+    const APP_VERSION = "v0.9.3";
     const CATS = {
       bike_road:   { label: "Cesta",        color: "#0284c7", group: "bike" },
       bike_gravel: { label: "Gravel",       color: "#d97706", group: "bike" },
@@ -8556,11 +8557,17 @@
           <span style="font-size:12.5px;color:var(--muted);line-height:1.45;">${esc(desc)}</span>
         </div>`
       ).join("") +
-      `<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;padding-top:4px;">
+      `<div style="display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;padding-top:4px;">
+        <a href="https://github.com/moje-rute-app/moje-rute/releases/tag/${APP_VERSION}" target="_blank" rel="noopener noreferrer" style="margin-right:auto;font-size:11.5px;color:var(--muted);text-decoration:underline;text-underline-offset:2px;">${tr("Verzija", "Version")} ${APP_VERSION}</a>
         <a class="pill-btn" href="https://github.com/moje-rute-app/moje-rute/issues" target="_blank" rel="noopener noreferrer">${tr("Prijavi grešku ili prijedlog", "Report a bug or idea")}</a>
         <a class="pill-btn" href="https://revolut.me/igorzzvc" target="_blank" rel="noopener noreferrer">${tr("Podrži projekt (Revolut)", "Support the project (Revolut)")}</a>
         <a class="pill-btn brand" href="${docsUrl}" target="_blank" rel="noopener">${tr("Otvori punu dokumentaciju", "Open full documentation")}</a>
       </div>`;
+    }
+    const appVersionLinkEl = document.getElementById("appVersionLink");
+    if (appVersionLinkEl) {
+      appVersionLinkEl.textContent = APP_VERSION;
+      appVersionLinkEl.href = `https://github.com/moje-rute-app/moje-rute/releases/tag/${APP_VERSION}`;
     }
 
     const langToggleBtn = document.getElementById("langToggleBtn");
