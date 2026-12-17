@@ -9029,7 +9029,9 @@
                   <div class="feed-author-name">${authorTxt}</div>
                   <div class="feed-badges">
                     <span class="sport-pill ${esc(t.c)}">${ic(sportIcon)} ${esc(CATS[t.c]?.label || t.c)}</span>
-                    ${t.cm ? `<span class="src-pill" style="background:rgba(59,130,246,.15);border-color:rgba(59,130,246,.45);color:#60a5fa;">${tr("Na posao", "Commute")}</span>` : ""}
+                    ${(CATS[t.c]?.group === "bike" && !isDemoTrack(t))
+                      ? `<button type="button" class="src-pill${t.cm ? "" : " neutral"}" data-act="commute" title="${tr("Brza oznaka: vožnja na posao / s posla", "Quick toggle: commute ride")}" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;${t.cm ? "background:rgba(59,130,246,.15);border-color:rgba(59,130,246,.45);color:#60a5fa;" : ""}"><input type="checkbox" ${t.cm ? "checked" : ""} tabindex="-1" aria-hidden="true" style="width:12px;height:12px;margin:0;pointer-events:none;accent-color:var(--accent);" />${tr("Na posao", "Commute")}</button>`
+                      : (t.cm ? `<span class="src-pill" style="background:rgba(59,130,246,.15);border-color:rgba(59,130,246,.45);color:#60a5fa;">${tr("Na posao", "Commute")}</span>` : "")}
                     <span class="src-pill">${t.local ? "IndexedDB" : "Garmin"}</span>
                     ${wxTag}
                   </div>
@@ -9069,7 +9071,9 @@
         card.querySelectorAll("[data-act]").forEach(btn => {
           btn.onclick = async () => {
             const act = btn.dataset.act;
-            if (act === "del") {
+            if (act === "commute") {
+              await toggleCommuteOnTrack(track, btn);
+            } else if (act === "del") {
               if (!confirm(tr(`Obrisati lokalnu rutu "${track.n}"?`, `Delete local route "${track.n}"?`))) return;
               recordDriveTombstone(track.id);
               await MojeRuteDB.remove(track.id);
@@ -9370,6 +9374,42 @@
       homeFeedFilter = feed;
       homeFeedPage = 1;
       document.getElementById("homeFeedPills").querySelectorAll("[data-feed]").forEach(x => x.classList.toggle("active", x.dataset.feed === feed));
+    }
+
+    async function toggleCommuteOnTrack(track, btn) {
+      if (!track || isDemoTrack(track) || CATS[track.c]?.group !== "bike") return;
+      const nextCm = track.cm ? 0 : 1;
+      if (btn) btn.disabled = true;
+      try {
+        if (isLocalEditTarget(track)) {
+          const allLocal = await MojeRuteDB.getAll();
+          const existing = allLocal.find(r => r && r.id === track.id) || { ...track, local: true };
+          const updated = buildEditedLocalTrack(existing, { cm: nextCm });
+          await MojeRuteDB.putMany([updated]);
+          await refreshFromLocalDb(null);
+          await syncCloudIfSignedIn();
+        } else {
+          const resp = await apiFetch("/api/update-activity", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: track.id,
+              name: track.n,
+              activity_type: defaultTypeForTrack(track),
+              cm: nextCm,
+              sync_garmin: false
+            })
+          });
+          const res = await readJsonSafe(resp);
+          if (!resp.ok || !res.ok) throw new Error(res.error || `HTTP ${resp.status}`);
+          await reloadDataScript(null);
+        }
+        showSyncToast(nextCm ? tr("Označeno kao vožnja na posao.", "Marked as commute ride.") : tr("Uklonjena oznaka vožnje na posao.", "Removed commute mark."), "ok");
+      } catch (err) {
+        showSyncToast(`${tr("Greška:", "Error:")} ${err.message}`, "err");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     document.getElementById("homeMapAllBtn").onclick = () => {
@@ -9749,11 +9789,14 @@
             await deleteGarminInbox(inbox.fileIds);
           }
           lastSyncAt = Date.now();
+          const compCnt = state.activeRoutes.filter(r => r && r.c !== "planned").length;
+          const planCnt = state.activeRoutes.length - compCnt;
+          const cntTxt = planCnt > 0 ? `${compCnt} + ${planCnt} ${tr("plan.", "planned")}` : `${compCnt}`;
           if (pushed && inboxSplit.fresh.length) {
             const n = inboxSplit.fresh.length;
-            showSyncToast(tr(`Nove aktivnosti iz Garmina: ${n}. Rute su spremljene na tvoj Google Drive (${state.activeRoutes.length}).`, `New Garmin activities: ${n}. Routes saved to your Google Drive (${state.activeRoutes.length}).`), "ok");
+            showSyncToast(tr(`Nove aktivnosti iz Garmina: ${n}. Rute su spremljene na tvoj Google Drive (${cntTxt}).`, `New Garmin activities: ${n}. Routes saved to your Google Drive (${cntTxt}).`), "ok");
           } else {
-            showSyncToast(tr(`Rute su spremljene na tvoj Google Drive (${state.activeRoutes.length}).`, `Routes saved to your Google Drive (${state.activeRoutes.length}).`), "ok");
+            showSyncToast(tr(`Rute su spremljene na tvoj Google Drive (${cntTxt}).`, `Routes saved to your Google Drive (${cntTxt}).`), "ok");
           }
         } finally {
           syncing = false; renderUi();
