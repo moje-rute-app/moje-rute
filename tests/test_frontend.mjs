@@ -2883,3 +2883,12 @@ test("3D Share: snimka nosi ID rute iz 3D Kocke, Kocka reže privacy zone, kadar
   assert.ok(script.includes('data-act="share"') && script.includes('mode === "share"'), "kartice u Nedavnim aktivnostima moraju imati gumb Podijeli uz map/cube/fly");
   assert.ok(script.includes("paddingBottomRight: [detW, 55]") && script.includes("requestAnimationFrame(() => { if (selectedTrack === t && appView === \"map\") doFitTrack(); })"), "selectTrack mora centrirati rutu nakon invalidateSize i uzeti u obzir širinu panela detalja");
 });
+
+test("Usporedba prolazaka: klik na redak/točku otvara oblačić, gumb ↗ otvara kartu, opcija oba smjera", () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("function getMatchedRides(t, includeReverse = false)"), "getMatchedRides mora podržavati opciju obrnutog smjera");
+  assert.ok(script.includes('data-cmppick=') && script.includes('id="cmpPop"'), "Usporedba prolazaka mora imati klikabilne točke/retke i oblačić #cmpPop");
+  assert.ok(script.includes('data-cmpjump=') && script.includes('Otvori na karti'), "otvaranje rute na karti ide preko posebnog gumba u oblačiću/tablici");
+  assert.ok(script.includes('cmpDirSameBtn') && script.includes('cmpDirBothBtn'), "zaglavlje modala mora nuditi prebacivanje Isti smjer / Oba smjera");
+  assert.ok(script.includes('pop.classList.add("hidden")'), "klik izvan oblačića ili Escape mora sakriti oblačić");
+});

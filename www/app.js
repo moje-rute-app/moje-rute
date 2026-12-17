@@ -2868,7 +2868,7 @@
     }
 
     let endpointCache = null;
-    function getMatchedRides(t) {
+    function getMatchedRides(t, includeReverse = false) {
       if (t.c === "planned") return [];
       if (!endpointCache) {
         endpointCache = new Map();
@@ -2881,11 +2881,13 @@
       if (!ep) return [];
       const grp = CATS[t.c].group;
       return TRACKS.filter(x => {
-        if (CATS[x.c].group !== grp) return false;
+        if (x.c === "planned" || CATS[x.c].group !== grp) return false;
         if (Math.abs(x.km - t.km) / Math.max(1, t.km) > 0.22) return false;
         const xep = endpointCache.get(x.id);
         if (!xep) return false;
-        return havM(ep[0], xep[0]) <= 500 && havM(ep[1], xep[1]) <= 500;
+        const sameDir = havM(ep[0], xep[0]) <= 500 && havM(ep[1], xep[1]) <= 500;
+        if (sameDir) return true;
+        return includeReverse && havM(ep[0], xep[1]) <= 500 && havM(ep[1], xep[0]) <= 500;
       });
     }
 
@@ -5813,88 +5815,226 @@
     }
 
     // Modal za usporedbu svih prolazaka iste rute
+    let cmpDocClick = null;
+    let cmpKeyDown = null;
+    function closeCompareModal() {
+      const m = document.getElementById("compareModal");
+      if (m) m.classList.remove("open");
+      if (cmpDocClick) { document.removeEventListener("click", cmpDocClick); cmpDocClick = null; }
+      if (cmpKeyDown) { document.removeEventListener("keydown", cmpKeyDown); cmpKeyDown = null; }
+    }
     function openCompareModal(curTrack, matches) {
-      const sorted = [...matches].sort((a, b) => a.d.localeCompare(b.d));
-      const bestSpdT = [...sorted].sort((a, b) => (b.spd || 0) - (a.spd || 0))[0];
-      const validDur = sorted.filter(x => (x.dur || 0) > 0);
-      const bestDurT = [...validDur].sort((a, b) => a.dur - b.dur)[0];
-      const spds = sorted.filter(x => (x.spd || 0) > 0).map(x => x.spd);
-      const avgSpd = spds.length ? (spds.reduce((s, v) => s + v, 0) / spds.length) : 0;
+      const sameIds = new Set(matches.map(x => x.id));
+      const bothMatches = getMatchedRides(curTrack, true);
+      let includeReverse = false;
+      let selectedId = curTrack.id;
+      let popOpen = true;
 
-      document.getElementById("cmpTitle").textContent = `${tr("Usporedba prolazaka", "Pass comparison")} (${sorted.length}×)`;
-      document.getElementById("cmpSub").textContent = `${curTrack.n} · ~${fmtDist(curTrack.km, 1)}`;
+      const fmtCmpWx = (wx) => {
+        if (!wx) return "–";
+        const c1 = Number(wx.t1), c2 = Number(wx.t2);
+        const v1 = isImperial() ? Math.round(c1 * 9 / 5 + 32) : c1;
+        const v2 = isImperial() ? Math.round(c2 * 9 / 5 + 32) : c2;
+        const u = isImperial() ? "°F" : "°C";
+        return `${wxIc(wx.ic)} ${v1 === v2 ? `${v1}${u}` : `${v1}–${v2}${u}`}`;
+      };
 
-      const W = 680, H = 200;
-      const minSpd = spds.length ? Math.max(0, Math.floor(Math.min(...spds) - 2)) : 0;
-      const maxSpd = spds.length ? Math.ceil(Math.max(...spds) + 2) : 30;
-      const spanSpd = Math.max(2, maxSpd - minSpd);
-      const hrs = sorted.filter(x => (x.hr || 0) > 0).map(x => x.hr);
-      const minHr = hrs.length ? Math.floor(Math.min(...hrs) - 10) : 90;
-      const maxHr = hrs.length ? Math.ceil(Math.max(...hrs) + 10) : 190;
-      const spanHr = Math.max(10, maxHr - minHr);
-
-      const xAt = (idx) => sorted.length === 1 ? W / 2 : (45 + (idx / (sorted.length - 1)) * (W - 75));
-      const spdPts = [], hrPts = [], dots = [];
-      sorted.forEach((x, idx) => {
-        const px = xAt(idx);
-        if (x.spd > 0) {
-          const py = H - 28 - ((x.spd - minSpd) / spanSpd) * (H - 48);
-          spdPts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
-          const isCur = x.id === curTrack.id;
-          dots.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${isCur ? 5.5 : 3.8}" fill="${isCur ? "#facc15" : "#38bdf8"}" stroke="#0f172a" stroke-width="1.5"><title>${esc(x.d)}: ${fmtSpd(x.spd, 1)} (${fmtDur(x.dur)})</title></circle>`);
-        }
-        if (x.hr > 0) {
-          const hy = H - 28 - ((x.hr - minHr) / spanHr) * (H - 48);
-          hrPts.push(`${px.toFixed(1)},${hy.toFixed(1)}`);
-        }
-      });
-
+      const segEl = document.getElementById("cmpDirSeg");
       const body = document.getElementById("cmpBody");
-      body.innerHTML = `
-        <div class="stats-kpi">
-          <div class="sk-card"><b>${sorted.length}×</b><span>${tr("Ukupno ponavljanja", "Total passes")}</span></div>
-          <div class="sk-card"><b>${bestSpdT && bestSpdT.spd ? fmtSpd(bestSpdT.spd, 1) : "–"}</b><span>${tr("PR Brzina", "PR Speed")} (${bestSpdT ? esc(bestSpdT.d) : "–"})</span></div>
-          <div class="sk-card"><b>${bestDurT ? fmtDur(bestDurT.dur) : "–"}</b><span>${tr("Najbrže vrijeme", "Fastest time")} (${bestDurT ? esc(bestDurT.d) : "–"})</span></div>
-          <div class="sk-card"><b>${avgSpd ? fmtSpd(avgSpd, 1) : "–"}</b><span>${tr("Prosječna brzina svih prolazaka", "Average speed across passes")}</span></div>
-        </div>
-        <div class="chart-card">
-          <div class="sec-title"><span>${tr(`Trend brzine (${spdUnit()}) i pulsa (bpm)`, `Speed (${spdUnit()}) and HR (bpm) trend`)}</span><span>${tr("Plava = Brzina · Narančasta = Puls · Žuta točka = Odabrano", "Blue = Speed · Orange = HR · Yellow dot = Selected")}</span></div>
-          <svg viewBox="0 0 ${W} ${H}" width="100%" height="200">
-            <line x1="45" y1="${H-28}" x2="${W-25}" y2="${H-28}" stroke="rgba(148,163,184,0.3)" />
-            <line x1="45" y1="16" x2="45" y2="${H-28}" stroke="rgba(148,163,184,0.3)" />
-            <text x="6" y="24" fill="#94a3b8" font-size="10">${Math.round(spdVal(maxSpd))}</text>
-            <text x="6" y="${H-25}" fill="#94a3b8" font-size="10">${Math.round(spdVal(minSpd))}</text>
-            <text x="45" y="${H-10}" fill="#94a3b8" font-size="10">${sorted[0].d}</text>
-            <text x="${W-95}" y="${H-10}" fill="#94a3b8" font-size="10">${sorted[sorted.length-1].d}</text>
-            ${spdPts.length > 1 ? `<polyline points="${spdPts.join(" ")}" fill="none" stroke="#38bdf8" stroke-width="2.4" />` : ""}
-            ${hrPts.length > 1 ? `<polyline points="${hrPts.join(" ")}" fill="none" stroke="#fb923c" stroke-width="1.8" stroke-dasharray="5 4" />` : ""}
-            ${dots.join("")}
-          </svg>
-        </div>
-        <div class="tbl-wrap" style="max-height:260px;">
-          <table class="stbl">
-            <thead><tr><th>${tr("Datum", "Date")}</th><th>${tr("Naziv", "Name")}</th><th>${distUnit()}</th><th>${tr("Trajanje", "Duration")}</th><th>${tr("Brzina", "Speed")}</th><th>${tr("vs PR", "vs PR")}</th><th>${tr("Puls", "HR")}</th><th>${tr("Vrijeme", "Weather")}</th></tr></thead>
-            <tbody>
-              ${[...sorted].reverse().map(x => {
-                const isCur = x.id === curTrack.id;
-                const diff = (bestSpdT && bestSpdT.spd && x.spd) ? (x.spd - bestSpdT.spd) : null;
-                const diffTxt = diff === null ? "–" : (Math.abs(diff) < 0.05 ? `${ic("star")} PR` : `${diff > 0 ? "+" : ""}${spdVal(diff).toFixed(1)} ${spdUnit()}`);
-                const wxTxt = x.wx ? `${wxIc(x.wx.ic)} ${isImperial() ? `${Math.round(x.wx.t1*9/5+32)}–${Math.round(x.wx.t2*9/5+32)}°F` : `${Number(x.wx.t1)}–${Number(x.wx.t2)}°C`}` : "–";
-                return `<tr class="yr-row ${isCur ? "active" : ""}" data-cmpjump="${esc(x.id)}"><td><b>${esc(x.d)}</b></td><td>${esc(x.n)}</td><td>${distVal(x.km || 0).toFixed(2)}</td><td>${fmtDur(x.dur)}</td><td><b>${x.spd ? fmtSpd(x.spd, 1) : "–"}</b></td><td style="color:${Math.abs(diff||0)<0.05?"#86efac":"#cbd5e1"};">${diffTxt}</td><td>${x.hr ? `${Number(x.hr)}/${Number(x.maxhr)}` : "–"}</td><td>${wxTxt}</td></tr>`;
-              }).join("")}
-            </tbody>
-          </table>
-        </div>`;
-      body.querySelectorAll("[data-cmpjump]").forEach(row => {
-        row.onclick = () => {
-          const target = trackById.get(row.dataset.cmpjump);
-          document.getElementById("compareModal").classList.remove("open");
-          if (target) selectTrack(target, true);
+      const renderDirSeg = () => {
+        if (!segEl) return;
+        if (bothMatches.length <= matches.length) {
+          segEl.style.display = "none";
+          segEl.innerHTML = "";
+          return;
+        }
+        segEl.style.display = "inline-flex";
+        segEl.innerHTML = `
+          <button type="button" id="cmpDirSameBtn" class="${!includeReverse ? "active" : ""}">${tr("Isti smjer", "Same direction")} (${matches.length}×)</button>
+          <button type="button" id="cmpDirBothBtn" class="${includeReverse ? "active" : ""}">${tr("Oba smjera", "Both directions")} (${bothMatches.length}×)</button>
+        `;
+        document.getElementById("cmpDirSameBtn").onclick = (e) => {
+          e.stopPropagation();
+          includeReverse = false;
+          renderDirSeg();
+          renderCompareBody();
         };
-      });
+        document.getElementById("cmpDirBothBtn").onclick = (e) => {
+          e.stopPropagation();
+          includeReverse = true;
+          renderDirSeg();
+          renderCompareBody();
+        };
+      };
+
+      const renderCompareBody = () => {
+        const activeList = includeReverse ? bothMatches : matches;
+        const sorted = [...activeList].sort((a, b) => a.d.localeCompare(b.d));
+        if (!sorted.some(x => x.id === selectedId) && sorted.length) selectedId = sorted[sorted.length - 1].id;
+        const bestSpdT = [...sorted].sort((a, b) => (b.spd || 0) - (a.spd || 0))[0];
+        const validDur = sorted.filter(x => (x.dur || 0) > 0);
+        const bestDurT = [...validDur].sort((a, b) => a.dur - b.dur)[0];
+        const spds = sorted.filter(x => (x.spd || 0) > 0).map(x => x.spd);
+        const avgSpd = spds.length ? (spds.reduce((s, v) => s + v, 0) / spds.length) : 0;
+
+        document.getElementById("cmpTitle").textContent = `${tr("Usporedba prolazaka", "Pass comparison")} (${sorted.length}×)`;
+        document.getElementById("cmpSub").textContent = `${curTrack.n} · ~${fmtDist(curTrack.km, 1)}`;
+
+        const W = 680, H = 205;
+        const minSpd = spds.length ? Math.max(0, Math.floor(Math.min(...spds) - 2)) : 0;
+        const maxSpd = spds.length ? Math.ceil(Math.max(...spds) + 2) : 30;
+        const spanSpd = Math.max(2, maxSpd - minSpd);
+        const hrs = sorted.filter(x => (x.hr || 0) > 0).map(x => x.hr);
+        const minHr = hrs.length ? Math.floor(Math.min(...hrs) - 10) : 90;
+        const maxHr = hrs.length ? Math.ceil(Math.max(...hrs) + 10) : 190;
+        const spanHr = Math.max(10, maxHr - minHr);
+
+        const xAt = (idx) => sorted.length === 1 ? W / 2 : (45 + (idx / (sorted.length - 1)) * (W - 75));
+        const spdPts = [], hrPts = [], dots = [], guides = [];
+        let selCoord = null, selItem = null;
+        sorted.forEach((x, idx) => {
+          const px = xAt(idx);
+          const isCur = x.id === selectedId;
+          let py = H / 2;
+          if (x.spd > 0) {
+            py = H - 28 - ((x.spd - minSpd) / spanSpd) * (H - 48);
+            spdPts.push(`${px.toFixed(1)},${py.toFixed(1)}`);
+            dots.push(`<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${isCur ? 6 : 4}" fill="${isCur ? "#facc15" : "#38bdf8"}" stroke="#0f172a" stroke-width="1.5" style="pointer-events:none;" /><circle class="cmp-dot-hit" data-cmppick="${esc(x.id)}" cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="14" fill="transparent" />`);
+          }
+          if (x.hr > 0) {
+            const hy = H - 28 - ((x.hr - minHr) / spanHr) * (H - 48);
+            hrPts.push(`${px.toFixed(1)},${hy.toFixed(1)}`);
+            if (!(x.spd > 0)) {
+              py = hy;
+              dots.push(`<circle cx="${px.toFixed(1)}" cy="${hy.toFixed(1)}" r="${isCur ? 6 : 4}" fill="${isCur ? "#facc15" : "#fb923c"}" stroke="#0f172a" stroke-width="1.5" style="pointer-events:none;" /><circle class="cmp-dot-hit" data-cmppick="${esc(x.id)}" cx="${px.toFixed(1)}" cy="${hy.toFixed(1)}" r="14" fill="transparent" />`);
+            }
+          }
+          if (isCur) {
+            selCoord = { px, py };
+            selItem = x;
+            guides.push(`<line x1="${px.toFixed(1)}" y1="16" x2="${px.toFixed(1)}" y2="${H-28}" stroke="rgba(250,204,21,0.45)" stroke-dasharray="3 3" />`);
+          }
+        });
+
+        body.innerHTML = `
+          <div class="stats-kpi">
+            <div class="sk-card"><b>${sorted.length}×</b><span>${tr("Ukupno ponavljanja", "Total passes")}</span></div>
+            <div class="sk-card"><b>${bestSpdT && bestSpdT.spd ? fmtSpd(bestSpdT.spd, 1) : "–"}</b><span>${tr("PR Brzina", "PR Speed")} (${bestSpdT ? esc(bestSpdT.d) : "–"})</span></div>
+            <div class="sk-card"><b>${bestDurT ? fmtDur(bestDurT.dur) : "–"}</b><span>${tr("Najbrže vrijeme", "Fastest time")} (${bestDurT ? esc(bestDurT.d) : "–"})</span></div>
+            <div class="sk-card"><b>${avgSpd ? fmtSpd(avgSpd, 1) : "–"}</b><span>${tr("Prosječna brzina svih prolazaka", "Average speed across passes")}</span></div>
+          </div>
+          <div class="chart-card">
+            <div class="sec-title"><span>${tr(`Trend brzine (${spdUnit()}) i pulsa (bpm)`, `Speed (${spdUnit()}) and HR (bpm) trend`)}</span><span>${tr("Plava = Brzina · Narančasta = Puls · Žuta točka = Odabrano", "Blue = Speed · Orange = HR · Yellow dot = Selected")}</span></div>
+            <div class="cmp-chart-wrap">
+              <svg viewBox="0 0 ${W} ${H}" width="100%" height="205">
+                <line x1="45" y1="${H-28}" x2="${W-25}" y2="${H-28}" stroke="rgba(148,163,184,0.3)" />
+                <line x1="45" y1="16" x2="45" y2="${H-28}" stroke="rgba(148,163,184,0.3)" />
+                <text x="6" y="24" fill="#94a3b8" font-size="10">${Math.round(spdVal(maxSpd))}</text>
+                <text x="6" y="${H-25}" fill="#94a3b8" font-size="10">${Math.round(spdVal(minSpd))}</text>
+                <text x="45" y="${H-10}" fill="#94a3b8" font-size="10">${sorted[0].d}</text>
+                <text x="${W-95}" y="${H-10}" fill="#94a3b8" font-size="10">${sorted[sorted.length-1].d}</text>
+                ${guides.join("")}
+                ${spdPts.length > 1 ? `<polyline points="${spdPts.join(" ")}" fill="none" stroke="#38bdf8" stroke-width="2.4" />` : ""}
+                ${hrPts.length > 1 ? `<polyline points="${hrPts.join(" ")}" fill="none" stroke="#fb923c" stroke-width="1.8" stroke-dasharray="5 4" />` : ""}
+                ${dots.join("")}
+              </svg>
+              <div id="cmpPop" class="cmp-pop hidden"></div>
+            </div>
+          </div>
+          <div class="tbl-wrap" style="max-height:260px;">
+            <table class="stbl">
+              <thead><tr><th>${tr("Datum", "Date")}</th><th>${tr("Naziv", "Name")}</th><th>${distUnit()}</th><th>${tr("Trajanje", "Duration")}</th><th>${tr("Brzina", "Speed")}</th><th>${tr("vs PR", "vs PR")}</th><th>${tr("Puls", "HR")}</th><th>${tr("Vrijeme", "Weather")}</th><th>${tr("Karta", "Map")}</th></tr></thead>
+              <tbody>
+                ${[...sorted].reverse().map(x => {
+                  const isCur = x.id === selectedId;
+                  const diff = (bestSpdT && bestSpdT.spd && x.spd) ? (x.spd - bestSpdT.spd) : null;
+                  const diffTxt = diff === null ? "–" : (Math.abs(diff) < 0.05 ? `${ic("star")} PR` : `${diff > 0 ? "+" : ""}${spdVal(diff).toFixed(1)} ${spdUnit()}`);
+                  const dirBadge = includeReverse ? `<span class="cmp-dir-badge ${sameIds.has(x.id) ? "" : "rev"}">${sameIds.has(x.id) ? "A→B" : "B→A"}</span>` : "";
+                  return `<tr class="yr-row ${isCur ? "active" : ""}" data-cmppick="${esc(x.id)}"><td><b>${esc(x.d)}</b></td><td>${esc(x.n)}${dirBadge}</td><td>${distVal(x.km || 0).toFixed(2)}</td><td>${fmtDur(x.dur)}</td><td><b>${x.spd ? fmtSpd(x.spd, 1) : "–"}</b></td><td style="color:${Math.abs(diff||0)<0.05?"#86efac":"#cbd5e1"};">${diffTxt}</td><td>${x.hr ? `${Number(x.hr)}/${Number(x.maxhr)}` : "–"}</td><td>${fmtCmpWx(x.wx)}</td><td><button type="button" class="cmp-map-btn" data-cmpjump="${esc(x.id)}" title="${tr("Otvori na karti", "Open on map")}">↗</button></td></tr>`;
+                }).join("")}
+              </tbody>
+            </table>
+          </div>`;
+
+        const pop = document.getElementById("cmpPop");
+        if (pop) {
+          pop.onclick = (e) => e.stopPropagation();
+          if (popOpen && selCoord && selItem) {
+            const leftPct = Math.max(18, Math.min(82, (selCoord.px / W) * 100));
+            const topPct = (selCoord.py / H) * 100;
+            const placeBelow = selCoord.py < 82;
+            const diff = (bestSpdT && bestSpdT.spd && selItem.spd) ? (selItem.spd - bestSpdT.spd) : null;
+            const diffTxt = diff === null ? "–" : (Math.abs(diff) < 0.05 ? "PR" : `${diff > 0 ? "+" : ""}${spdVal(diff).toFixed(1)} ${spdUnit()}`);
+            const dirLabel = includeReverse ? (sameIds.has(selItem.id) ? "A→B" : "B→A") : "";
+            const metaParts = [dirLabel, selItem.wx ? fmtCmpWx(selItem.wx) : ""].filter(Boolean).join(" · ");
+            pop.className = "cmp-pop" + (placeBelow ? " below" : "");
+            pop.style.left = `${leftPct}%`;
+            pop.style.top = `calc(${topPct}% ${placeBelow ? "+ 4px" : "- 12px"})`;
+            pop.innerHTML = `
+              <div class="cmp-pop-top">
+                <b style="color:#facc15;">${esc(selItem.d)}</b>
+                ${metaParts ? `<span style="font-size:11px;color:#94a3b8;">${metaParts}</span>` : ""}
+              </div>
+              <div class="cmp-pop-grid">
+                <span>${tr("Brzina", "Speed")}: <b>${selItem.spd ? fmtSpd(selItem.spd, 1) : "–"}</b></span>
+                <span>${tr("Trajanje", "Duration")}: <b>${fmtDur(selItem.dur)}</b></span>
+                <span>${tr("Puls", "HR")}: <b>${selItem.hr ? `${Number(selItem.hr)}/${Number(selItem.maxhr)}` : "–"}</b></span>
+                <span>${tr("vs PR", "vs PR")}: <b>${diffTxt}</b></span>
+              </div>
+              <div class="cmp-pop-act">
+                <span style="color:#94a3b8;font-size:11px;">${fmtDist(selItem.km || 0, 2)}</span>
+                <button type="button" class="cmp-map-btn" data-cmpjump="${esc(selItem.id)}">${tr("Otvori na karti", "Open on map")} ↗</button>
+              </div>
+            `;
+          } else {
+            pop.className = "cmp-pop hidden";
+          }
+        }
+
+        body.querySelectorAll("[data-cmppick]").forEach(el => {
+          el.onclick = (e) => {
+            e.stopPropagation();
+            selectedId = el.dataset.cmppick;
+            popOpen = true;
+            renderCompareBody();
+          };
+        });
+        body.querySelectorAll("[data-cmpjump]").forEach(btn => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const target = trackById.get(btn.dataset.cmpjump);
+            closeCompareModal();
+            if (target) selectTrack(target, true);
+          };
+        });
+      };
+
+      if (cmpDocClick) document.removeEventListener("click", cmpDocClick);
+      if (cmpKeyDown) document.removeEventListener("keydown", cmpKeyDown);
+      cmpDocClick = () => {
+        if (!popOpen) return;
+        popOpen = false;
+        const pop = document.getElementById("cmpPop");
+        if (pop) pop.classList.add("hidden");
+      };
+      cmpKeyDown = (e) => {
+        if (e.key !== "Escape") return;
+        if (popOpen) {
+          popOpen = false;
+          const pop = document.getElementById("cmpPop");
+          if (pop) pop.classList.add("hidden");
+        } else {
+          closeCompareModal();
+        }
+      };
+      document.addEventListener("click", cmpDocClick);
+      document.addEventListener("keydown", cmpKeyDown);
+
+      renderDirSeg();
+      renderCompareBody();
       document.getElementById("compareModal").classList.add("open");
     }
-    document.getElementById("closeCompareBtn").onclick = () => document.getElementById("compareModal").classList.remove("open");
+    document.getElementById("closeCompareBtn").onclick = () => closeCompareModal();
 
     // Offline cache pločica karte duž odabrane rute
     function getBasemapTileUrls(bmKey, z, x, y) {

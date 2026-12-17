@@ -575,6 +575,41 @@
     table.stbl tr.sum-has { cursor: pointer; }
     table.stbl tr.sum-has:hover { background: var(--card-hover); }
     .tbl-wrap { max-height: 340px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+    .cmp-chart-wrap { position: relative; width: 100%; }
+    .cmp-dot-hit { cursor: pointer; }
+    .cmp-pop {
+      position: absolute; z-index: 10; background: #0f172a; color: #e2e8f0;
+      border: 1px solid rgba(250,204,21,0.55); border-radius: 10px;
+      padding: 9px 11px; min-width: 210px; max-width: 265px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.65); font-size: 12px;
+      transform: translate(-50%, -100%); transition: left 0.14s ease, top 0.14s ease;
+    }
+    .cmp-pop.hidden { display: none; }
+    .cmp-pop::after {
+      content: ""; position: absolute; left: 50%; bottom: -6px;
+      transform: translateX(-50%) rotate(45deg); width: 10px; height: 10px;
+      background: #0f172a; border-right: 1px solid rgba(250,204,21,0.55);
+      border-bottom: 1px solid rgba(250,204,21,0.55);
+    }
+    .cmp-pop.below { transform: translate(-50%, 14px); }
+    .cmp-pop.below::after {
+      top: -6px; bottom: auto; border-right: none; border-bottom: none;
+      border-left: 1px solid rgba(250,204,21,0.55); border-top: 1px solid rgba(250,204,21,0.55);
+    }
+    .cmp-pop-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
+    .cmp-pop-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 11.5px; color: #cbd5e1; }
+    .cmp-pop-grid b { color: #fff; }
+    .cmp-pop-act { margin-top: 7px; padding-top: 6px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .cmp-map-btn {
+      background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(56,189,248,0.35);
+      border-radius: 6px; font-size: 11px; font-weight: 600; padding: 3px 8px; cursor: pointer; white-space: nowrap;
+    }
+    .cmp-map-btn:hover { filter: brightness(1.15); }
+    .cmp-dir-seg { display: inline-flex; background: var(--panel-inset); border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px; }
+    .cmp-dir-seg button { background: transparent; border: none; color: var(--muted); font-size: 11.5px; font-weight: 600; padding: 4px 9px; border-radius: 6px; cursor: pointer; }
+    .cmp-dir-seg button.active { background: var(--accent-soft); color: var(--accent); }
+    .cmp-dir-badge { display: inline-block; font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(148,163,184,0.16); color: var(--muted); margin-left: 5px; }
+    .cmp-dir-badge.rev { background: rgba(168,85,247,0.2); color: #d8b4fe; }
 
     /* Stats & Summary View (#statsView) */
     #statsView {
@@ -1598,7 +1633,10 @@
           <strong id="cmpTitle" style="font-size:15px;" data-en="Route pass comparison">Usporedba prolazaka rute</strong>
           <div id="cmpSub" style="font-size:11.5px;color:var(--muted);"></div>
         </div>
-        <button id="closeCompareBtn" class="close-btn" aria-label="Zatvori" data-en-aria="Close">✕</button>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div id="cmpDirSeg" class="cmp-dir-seg"></div>
+          <button id="closeCompareBtn" class="close-btn" aria-label="Zatvori" data-en-aria="Close">✕</button>
+        </div>
       </div>
       <div class="modal-body" id="cmpBody"></div>
     </div>
@@ -1811,6 +1849,6 @@
   <script src="tracks_data.demo.js"></script>
   <script src="cloud-config.js"></script>
   <script src="cloud-account.js?v=047f23ae"></script>
-  <script src="app.js?v=f0fcccd2"></script>
+  <script src="app.js?v=c5c4c3d0"></script>
 </body>
 </html>

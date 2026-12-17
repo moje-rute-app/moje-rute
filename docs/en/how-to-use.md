@@ -128,7 +128,7 @@ The route card is what a single activity page is on Strava. On a computer it sit
 
 * **Header and numbers:** date, gear, weather that day, distance, duration, speed (pace for walking and hiking), elevation gain, heart rate and calories.
 * **Elevation profile and climbs:** climbs are categorised like in cycling races (**Cat. 4** easiest, **Cat. 1** and **HC** hardest). Clicking a climb zooms the map to it.
-* **Repeated routes:** if you have done the same route at least twice, the card shows how many times, the fastest pass and a **Compare all** button.
+* **Repeated routes:** if you have done the same route at least twice, the card shows how many times, the fastest pass and a **Compare all** button. Clicking a table row or chart dot highlights the pass and opens a detail popover (clicking outside closes it), **Open on map ↗** jumps back to the map, and when reverse passes exist you can switch to **Both directions** in the header.
 * **Follow route:** navigation along the route out on the trail (see chapter 7).
 * **3D Cube:** a block of terrain around the route that you can rotate, pan (right-click or the **Pan** button) and zoom, with steep slopes highlighted. The **Share** button in its header sends the current 3D view to the PNG card.
 * **Flyover:** an animated camera flight along the route, with speed, gradient and markers for the summit and top speed.
