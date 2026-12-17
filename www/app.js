@@ -10352,15 +10352,17 @@
           if (la < minLat) minLat = la; if (la > maxLat) maxLat = la;
           if (lo < minLon) minLon = lo; if (lo > maxLon) maxLon = lo;
         }
-        for (let z = 15; z >= 5; z--) {
+        for (let z = 17; z >= 5; z--) {
           const [x0, y1] = latLonToWorldPx(minLat, minLon, z);
           const [x1, y0] = latLonToWorldPx(maxLat, maxLon, z);
-          if ((x1 - x0) <= boxW * 0.78 && (y1 - y0) <= boxH * 0.78) {
-            return { z, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+          const spanX = Math.max(1, x1 - x0), spanY = Math.max(1, y1 - y0);
+          if (spanX <= boxW * 0.88 && spanY <= boxH * 0.88) {
+            const scale = Math.min(1.95, Math.min((boxW * 0.88) / spanX, (boxH * 0.88) / spanY));
+            return { z, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, scale };
           }
         }
         const [cx, cy] = latLonToWorldPx((minLat + maxLat) / 2, (minLon + maxLon) / 2, 10);
-        return { z: 10, cx, cy };
+        return { z: 10, cx, cy, scale: 1 };
       };
       const wrapLines = (ctx, text, maxW, font) => {
         ctx.font = font;
@@ -10381,6 +10383,26 @@
       let lastCubeSnap = null;
       let seq = 0;
 
+      const getOpaqueBounds = (img) => {
+        try {
+          const tc = document.createElement("canvas");
+          tc.width = img.width; tc.height = img.height;
+          const tctx = tc.getContext("2d");
+          tctx.drawImage(img, 0, 0);
+          const d = tctx.getImageData(0, 0, tc.width, tc.height).data;
+          let x0 = tc.width, y0 = tc.height, x1 = 0, y1 = 0;
+          for (let y = 0; y < tc.height; y += 2) {
+            for (let x = 0; x < tc.width; x += 2) {
+              if (d[(y * tc.width + x) * 4 + 3] > 12) {
+                if (x < x0) x0 = x; if (x > x1) x1 = x;
+                if (y < y0) y0 = y; if (y > y1) y1 = y;
+              }
+            }
+          }
+          if (x1 > x0 + 20 && y1 > y0 + 20) return { sx: x0, sy: y0, sw: x1 - x0 + 2, sh: y1 - y0 + 2 };
+        } catch (_) {}
+        return { sx: 0, sy: 0, sw: img.width, sh: img.height };
+      };
       const loadImageUrl = (url) => new Promise((resolve) => {
         const img = new Image();
         img.onload = () => resolve(img);
@@ -10417,20 +10439,21 @@
         const cubeImg = useCubeSnap ? await loadImageUrl(lastCubeSnap.dataUrl) : null;
         if (mySeq !== seq) return;
 
-        const { z, cx, cy } = fitZoom(allPts, mapBox.w, mapBox.h);
-        const topLeftWx = cx - mapBox.w / 2;
-        const topLeftWy = cy - mapBox.h / 2;
+        const { z, cx, cy, scale: mapScale } = fitZoom(allPts, mapBox.w, mapBox.h);
+        const viewW = mapBox.w / mapScale, viewH = mapBox.h / mapScale;
+        const topLeftWx = cx - viewW / 2;
+        const topLeftWy = cy - viewH / 2;
         const maxT = Math.pow(2, z);
         const tileJobs = [];
         if (!cubeImg && allPts.length) {
-          const tx0 = Math.floor(topLeftWx / 256), tx1 = Math.floor((topLeftWx + mapBox.w) / 256);
-          const ty0 = Math.floor(topLeftWy / 256), ty1 = Math.floor((topLeftWy + mapBox.h) / 256);
+          const tx0 = Math.floor(topLeftWx / 256), tx1 = Math.floor((topLeftWx + viewW) / 256);
+          const ty0 = Math.floor(topLeftWy / 256), ty1 = Math.floor((topLeftWy + viewH) / 256);
           for (let tx = tx0; tx <= tx1; tx++) {
             for (let ty = ty0; ty <= ty1; ty++) {
               if (ty < 0 || ty >= maxT) continue;
               const wx = ((tx % maxT) + maxT) % maxT;
               const url = TILE_URLS[scState.bm === "cube" ? "osm" : scState.bm](z, wx, ty);
-              tileJobs.push(loadTile(url).then(img => ({ img, dx: mapBox.x + tx * 256 - topLeftWx, dy: mapBox.y + ty * 256 - topLeftWy })));
+              tileJobs.push(loadTile(url).then(img => ({ img, dx: mapBox.x + (tx * 256 - topLeftWx) * mapScale, dy: mapBox.y + (ty * 256 - topLeftWy) * mapScale })));
             }
           }
         }
@@ -10446,13 +10469,15 @@
         ctx.fill();
         ctx.clip();
         if (cubeImg) {
-          // contain, ne cover: na mobitelu je 3D platno uspravno pa bi cover odrezao pola rute.
-          const scale = Math.min(mapBox.w / cubeImg.width, mapBox.h / cubeImg.height);
-          const dw = cubeImg.width * scale, dh = cubeImg.height * scale;
-          ctx.drawImage(cubeImg, mapBox.x + (mapBox.w - dw) / 2, mapBox.y + (mapBox.h - dh) / 2, dw, dh);
+          // contain na 92 % uz rezanje prozirnog ruba oko 3D bloka terena za maksimalni zoom bez rezanja rute.
+          const cb = getOpaqueBounds(cubeImg);
+          const scale = Math.min((mapBox.w * 0.92) / cb.sw, (mapBox.h * 0.92) / cb.sh);
+          const dw = cb.sw * scale, dh = cb.sh * scale;
+          ctx.drawImage(cubeImg, cb.sx, cb.sy, cb.sw, cb.sh, mapBox.x + (mapBox.w - dw) / 2, mapBox.y + (mapBox.h - dh) / 2, dw, dh);
         } else {
           if (scState.bm === "dark") ctx.filter = "invert(92%) hue-rotate(180deg) brightness(95%) contrast(92%)";
-          for (const t of tiles) { if (t.img) ctx.drawImage(t.img, t.dx, t.dy, 256, 256); }
+          const tileSz = 256 * mapScale + 0.5;
+          for (const t of tiles) { if (t.img) ctx.drawImage(t.img, t.dx, t.dy, tileSz, tileSz); }
           ctx.filter = "none";
           ctx.fillStyle = (scState.bm === "sat" || scState.bm === "dark") ? "rgba(8,14,26,0.10)" : "rgba(8,14,26,0.06)";
           ctx.fillRect(mapBox.x, mapBox.y, mapBox.w, mapBox.h);
@@ -10462,7 +10487,7 @@
             ctx.beginPath();
             seg.forEach(([la, lo], i) => {
               const [wx, wy] = latLonToWorldPx(la, lo, z);
-              const px = mapBox.x + (wx - topLeftWx), py = mapBox.y + (wy - topLeftWy);
+              const px = mapBox.x + (wx - topLeftWx) * mapScale, py = mapBox.y + (wy - topLeftWy) * mapScale;
               if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
             });
             ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 9; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke();
@@ -10471,7 +10496,7 @@
           if (allPts.length) {
             const [swx, swy] = latLonToWorldPx(allPts[0][0], allPts[0][1], z);
             ctx.beginPath();
-            ctx.arc(mapBox.x + (swx - topLeftWx), mapBox.y + (swy - topLeftWy), 7.5, 0, Math.PI * 2);
+            ctx.arc(mapBox.x + (swx - topLeftWx) * mapScale, mapBox.y + (swy - topLeftWy) * mapScale, 7.5, 0, Math.PI * 2);
             ctx.fillStyle = "#22c55e"; ctx.fill(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 2.5; ctx.stroke();
           }
         }
