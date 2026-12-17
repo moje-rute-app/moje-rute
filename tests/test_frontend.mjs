@@ -2823,3 +2823,11 @@ test("Commuting: mini-karta kartice koristi track.cm, brza oznaka ne mijenja vrs
   const pBody = script.slice(pStart, pStart + 600);
   assert.ok(pBody.includes("excludeCommuteMap = false;") && pBody.includes("onlyCommuteMap = false;"), "izbor skupine u bočnoj traci mora poništiti commute filtar");
 });
+
+test("Pregled pilule (#homeFeedPills): klik na bilo koju kategoriju sinkronizira i kartu iznad", () => {
+  const { script } = extractInlineAppScript();
+  const hStart = script.indexOf('document.getElementById("homeFeedPills").querySelectorAll("[data-feed]").forEach(b =>');
+  assert.ok(hStart > 0, "homeFeedPills handler mora postojati");
+  const hBody = script.slice(hStart, hStart + 260);
+  assert.ok(hBody.includes("syncHomeFiltersToMap(false);"), "svaka pilula u #homeFeedPills mora ažurirati i kartu preko syncHomeFiltersToMap(false)");
+});

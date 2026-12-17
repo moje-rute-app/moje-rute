@@ -9465,12 +9465,7 @@
     document.getElementById("homeFeedPills").querySelectorAll("[data-feed]").forEach(b => {
       b.onclick = () => {
         setHomeFeedPill(b.dataset.feed);
-        if (homeFeedFilter === "long" || homeFeedFilter === "all" || homeFeedFilter === "commute") {
-          excludeCommuteMap = homeFeedFilter === "long";
-          onlyCommuteMap = homeFeedFilter === "commute";
-          syncHomeMapModeBtns();
-          applyFilters(false);
-        }
+        syncHomeFiltersToMap(false);
         renderHomeFeed();
       };
     });
