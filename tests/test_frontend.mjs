@@ -2191,6 +2191,11 @@ test("docs: gumb Otvori aplikaciju u zaglavlju vodi u aplikaciju, nav ima samo d
     const altHtml = fs.readFileSync(altPath, "utf8");
     assert.ok(altHtml.includes('class="mr-docs-app-btn"'), "Zaglavlje dokumentacije mora imati gumb .mr-docs-app-btn");
     assert.ok(altHtml.includes("https://moje-rute-app.github.io/moje-rute/app/?app=1"), "Gumb mora voditi na /app/?app=1");
+    assert.ok(altHtml.includes("mr-lang-btn") && altHtml.includes("mr-lang-code"), "Izbornik jezika mora imati vidljivu HR/EN oznaku");
+    for (const [hrSlug, enSlug] of Object.entries(DOCS_EN_SLUGS)) {
+      assert.ok(altHtml.includes(`"${hrSlug}/": "${enSlug}/"`), `alternate.html mora mapirati ${hrSlug}/ -> ${enSlug}/`);
+      assert.ok(altHtml.includes(`"${enSlug}/": "${hrSlug}/"`), `alternate.html mora mapirati ${enSlug}/ -> ${hrSlug}/`);
+    }
   }
 });
 

@@ -1,16 +1,34 @@
 {#- Izbornik jezika: vodi na ISTU stranicu u drugom jeziku (ne na početnu docsa). -#}
 {%- set only_hr = [] -%}
 {%- set cur = page.url if (page and page.url and not page.url.startswith("404")) else "" -%}
-{%- set tgt = "" if cur in only_hr else cur -%}
+{%- set hr_to_en = {
+  "upute-za-koristenje/": "how-to-use/",
+  "korisnicki-vodic/": "user-guide/",
+  "privatni-podaci-i-google-drive/": "privacy-and-google-drive/",
+  "arhitektura-i-razvoj/": "architecture-and-development/",
+  "odrzavanje-google-oauth/": "google-oauth-maintenance/"
+} -%}
+{%- set en_to_hr = {
+  "how-to-use/": "upute-za-koristenje/",
+  "user-guide/": "korisnicki-vodic/",
+  "privacy-and-google-drive/": "privatni-podaci-i-google-drive/",
+  "architecture-and-development/": "arhitektura-i-razvoj/",
+  "google-oauth-maintenance/": "odrzavanje-google-oauth/"
+} -%}
+{%- set hr_tgt = "" if cur in only_hr else en_to_hr.get(cur, cur) -%}
+{%- set en_tgt = "" if cur in only_hr else hr_to_en.get(cur, cur) -%}
+{%- set is_en = config.theme.language == "en" -%}
 <div class="md-header__option">
   <div class="md-select">
     {% set icon = config.theme.icon.alternate or "material/translate" %}
-    <button class="md-header__button md-icon" aria-label="Language">
+    <button class="md-header__button md-icon mr-lang-btn" aria-label="{{ 'Language: English' if is_en else 'Jezik: Hrvatski' }}">
       {% include ".icons/" ~ icon ~ ".svg" %}
+      <span class="mr-lang-code">{{ "EN" if is_en else "HR" }}</span>
     </button>
     <div class="md-select__inner">
       <ul class="md-select__list">
         {% for alt in config.extra.alternate %}
+          {%- set tgt = en_tgt if alt.lang == "en" else hr_tgt -%}
           <li class="md-select__item">
             <a href="{{ alt.link }}{{ tgt }}" hreflang="{{ alt.lang }}" class="md-select__link">
               {{ alt.name }}
@@ -21,7 +39,6 @@
     </div>
   </div>
 </div>
-{%- set is_en = config.theme.language == "en" -%}
 <a class="mr-docs-app-btn" href="https://moje-rute-app.github.io/moje-rute/app/?app=1{{ '&lang=en' if is_en else '' }}" aria-label="{{ "Open App" if is_en else "Otvori aplikaciju" }}">
   <span aria-hidden="true">▶</span> <span class="mr-docs-app-lbl">{{ "Open App" if is_en else "Otvori aplikaciju" }}</span>
 </a>

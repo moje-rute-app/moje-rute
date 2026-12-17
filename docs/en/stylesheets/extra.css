@@ -19,3 +19,8 @@
   .mr-docs-app-btn { padding: 4px 10px; font-size: .8rem; }
   .mr-docs-app-lbl { display: none; }
 }
+.md-header__button.mr-lang-btn {
+  width: auto; display: inline-flex; align-items: center; gap: 4px;
+  padding: 0 6px; font-size: .72rem; font-weight: 700; letter-spacing: .02em;
+}
+.mr-lang-code { line-height: 1; }
