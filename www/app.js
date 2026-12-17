@@ -3231,9 +3231,10 @@
 
       document.getElementById("detTitle").textContent = t.n;
       const mergedBadge = (t.merged && t.merged.length > 1) ? ` · ${tr("spojeno", "merged")} (${t.merged.length})` : "";
+      const commuteBadge = t.cm ? ` · ${tr("Na posao", "Commute")}` : "";
       document.getElementById("detDate").textContent = isPlan
         ? `${tr("Planirana ruta", "Planned route")} · ${fmtDist(t.km, 1)} · ${fmtEle(t.ele, true)} · ${fmtSourceLabel(t.src || tr("Planirano", "Planned"))}`
-        : `${t.d} ${tr("u", "at")} ${t.t} · ${fmtDist(t.km, 1)} · ${fmtEle(t.ele, true)} · ${CATS[t.c].label}${mergedBadge}`;
+        : `${t.d} ${tr("u", "at")} ${t.t} · ${fmtDist(t.km, 1)} · ${fmtEle(t.ele, true)} · ${CATS[t.c].label}${commuteBadge}${mergedBadge}`;
       const gapTxt = gaps.length
         ? `${gaps.length} ${tr(gaps.length === 1 ? "prekid" : "prekida", gaps.length === 1 ? "gap" : "gaps")} GPS (${gaps.map(g => fmtShortDistM(g)).join(", ")}) – ${tr("isprekidano na karti", "dashed on map")}`
         : "";
@@ -9028,6 +9029,7 @@
                   <div class="feed-author-name">${authorTxt}</div>
                   <div class="feed-badges">
                     <span class="sport-pill ${esc(t.c)}">${ic(sportIcon)} ${esc(CATS[t.c]?.label || t.c)}</span>
+                    ${t.cm ? `<span class="src-pill" style="background:rgba(59,130,246,.15);border-color:rgba(59,130,246,.45);color:#60a5fa;">${tr("Na posao", "Commute")}</span>` : ""}
                     <span class="src-pill">${t.local ? "IndexedDB" : "Garmin"}</span>
                     ${wxTag}
                   </div>
