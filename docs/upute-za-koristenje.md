@@ -161,7 +161,7 @@ Statistika ima sedam tabova:
 1. **Sažetak:** tjedan, mjesec, godina ili sve ukupno, s tablicom po danima ili mjesecima i hijerarhijskim pregledom po tipu aktivnosti (**Biciklizam (sve)** s potkategorijama *MTB*, *Gravel*, *Cesta*, *Opći / Gradski* te odvojeno **Planinarenje** i **Hodanje**, uz opciju **Bez commutinga**). Strelicama ideš kroz razdoblja.
 2. **Godine & Mjeseci:** grafikoni kilometara po godinama i mjesecima s odvojenim karticama i bojama za *Biciklizam (sve)* (s pod-filtrima po vrsti biciklizma), *Planinarenje* i *Hodanje*. Klik na karticu filtrira grafikone.
 3. **Kalendar:** cijela godina kao mreža dana, da vidiš kad si bio aktivan.
-4. **Rekordi & YTD:** odvojeni rekordi za biciklizam (po svim ili pojedinačnim vrstama: *MTB*, *Gravel*, *Cesta*, *Opći*), planinarenje i hodanje, plus najdulji niz dana zaredom, Eddingtonov broj i usporedba ove godine s prošlima do istog datuma.
+4. **Rekordi & YTD:** odvojeni rekordi za biciklizam (po svim ili pojedinačnim vrstama: *MTB*, *Gravel*, *Cesta*, *Opći / Gradski*), planinarenje i hodanje, plus najdulji niz dana zaredom, Eddingtonov broj i usporedba ove godine s prošlima do istog datuma.
 5. **Analiza & Trendovi:** koji dani u tjednu i mjeseci su ti najaktivniji, duljine tura, vremenski ekstremi i 10 najzahtjevnijih tura.
 6. **Trening & Puls:** slično Stravinom *Fitness & Freshness*. **Fitness** pokazuje dugoročnu formu, **Umor** opterećenje zadnjih dana, a **Forma** razliku (pozitivno znači odmoran). Za točnije zone upiši svoj maksimalni puls i puls u mirovanju.
 7. **Oprema (Gear):** kilometraža po biciklu i obući te servisni intervali dijelova.

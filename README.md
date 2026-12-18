@@ -40,7 +40,7 @@ It works in three modes:
 
 ### 4. Analytics & Stats (7 Tabs)
 1. **Overview:** weekly/monthly/yearly/all-time summary with **Breakdown** by day/month, sport split and pagination.
-2. **Years & Months:** stacked annual and monthly bar charts with **interactive card filtering** (*Cycling* / *Walking & Hiking*).
+2. **Years & Months:** stacked annual and monthly bar charts with **interactive card filtering** (*Cycling (all)* with *MTB* / *Gravel* / *Road* / *General / City* sub-filters, plus separate *Hiking* and *Walking*).
 3. **Calendar:** annual activity matrix with sport filter and quick route inspection.
 4. **Records & YTD:** longest/fastest/highest activities, longest daily streak, **Eddington number (`E`)** and **YTD comparison** across years.
 5. **Analysis & Trends:** weekday distribution, seasonality, distance buckets, weather extremes (`Open-Meteo`) and **Top 10 hardest rides/hikes**.

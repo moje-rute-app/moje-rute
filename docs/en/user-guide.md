@@ -51,7 +51,7 @@ Available for all cycling, hiking and planned routes:
 ## 6. Stats (7 Tabs)
 
 1. **Summary:** weekly, monthly, yearly and all-time overview with the **Breakdown** table and pagination.
-2. **Years & Months:** stacked bar charts with **interactive filtering by clicking the KPI cards** (*Cycling* / *Foot*).
+2. **Years & Months:** stacked bar charts with **interactive filtering by clicking the KPI cards** (*Cycling (all)* with *MTB*, *Gravel*, *Road*, *General / City* sub-filters, plus separate *Hiking* and *Walking*).
 3. **Calendar:** activity matrix through the year with a sport filter.
 4. **Records & YTD:** personal records, longest daily streak, Eddington number and year-to-date comparison.
 5. **Analysis & Trends:** activity by weekday, seasonality, route lengths, weather extremes and the Top 10 hardest routes.

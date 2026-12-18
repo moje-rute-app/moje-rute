@@ -6592,8 +6592,11 @@
       });
     }
 
+    function isStaticHostedRuntime() {
+      return /(?:^|\.)(github\.io|pages\.dev)$/i.test(location.hostname) || location.protocol === "file:" || GoogleDriveSync.hasEmbeddedClientId();
+    }
     function isSelfHostedRuntime() {
-      return !isStaticHosted && !DEMO_ONLY;
+      return !isStaticHostedRuntime() && !DEMO_ONLY;
     }
     function getStoredApiToken() {
       if (!isSelfHostedRuntime()) return "";
@@ -10516,7 +10519,7 @@
     applyFilters(false);
     setAppView("home");
     refreshFromLocalDb().then(() => {
-      const isStaticHosted = /(?:^|\.)(github\.io|pages\.dev)$/i.test(location.hostname) || location.protocol === "file:" || GoogleDriveSync.hasEmbeddedClientId();
+      const isStaticHosted = isStaticHostedRuntime();
       GoogleDriveSync.maybeShowOnboarding();
       consumeSharedFiles().catch(() => {});
       if (isStaticHosted || DEMO_ONLY) {

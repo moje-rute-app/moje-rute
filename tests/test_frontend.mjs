@@ -59,6 +59,10 @@ test("JS sintaksa u index.html, sw.js i tracks_data.demo.js je valjana", () => {
 
   const demoCode = fs.readFileSync(path.join(ROOT, "www", "tracks_data.demo.js"), "utf8");
   assert.doesNotThrow(() => new vm.Script(demoCode, { filename: "tracks_data.demo.js" }));
+  const demoJson = JSON.parse(demoCode.slice(demoCode.indexOf("{"), demoCode.lastIndexOf("}") + 1));
+  for (const t of demoJson.tracks) {
+    assert.ok(Number.isInteger(t.m) && t.m >= 1 && t.m <= 12 && t.m === parseInt(t.d.slice(5, 7), 10), `demo ${t.id}: m mora biti broj mjeseca (Godine & Mjeseci i Trendovi indeksiraju mRows[t.m - 1])`);
+  }
 });
 
 test("GARMIN_MAP_DEMO_DATA ima ispravne demorute i weather policy (samo MTB i hike)", () => {
@@ -2898,6 +2902,37 @@ test("Self-hosted API token: pamti se u localStorage samo izvan statičnog/demo 
   assert.ok(script.includes("function getStoredApiToken()") && script.includes("function setStoredApiToken(tok)"), "helperi za trajni API token moraju postojati");
   assert.ok(script.includes("if (!isSelfHostedRuntime()) return") && script.includes('localStorage.setItem("moje_rute_api_token"'), "token se pamti u localStorage isključivo na self-hosted instanci");
   assert.ok(!script.includes('sessionStorage.setItem("moje_rute_api_token"'), "token se više ne sprema samo u sessionStorage");
+});
+
+test("Self-hosted API token: getStoredApiToken radi izvan init callbacka (bez ReferenceError)", () => {
+  const { script } = extractInlineAppScript();
+  const grab = (name) => {
+    const i = script.indexOf(`function ${name}(`);
+    assert.ok(i >= 0, `${name} mora postojati`);
+    let depth = 0, j = script.indexOf("{", i);
+    for (let k = j; k < script.length; k++) {
+      if (script[k] === "{") depth++;
+      else if (script[k] === "}" && --depth === 0) return script.slice(i, k + 1);
+    }
+    throw new Error(`${name} nije zatvoren`);
+  };
+  const src = ["isStaticHostedRuntime", "isSelfHostedRuntime", "getStoredApiToken", "setStoredApiToken"].map(grab).join("\n");
+  const mkStore = (init = {}) => { const m = new Map(Object.entries(init)); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
+  const run = (hostname, ss = {}) => {
+    const localStorage = mkStore(), sessionStorage = mkStore(ss);
+    const api = new Function("location", "DEMO_ONLY", "GoogleDriveSync", "localStorage", "sessionStorage",
+      `${src}\nreturn { getStoredApiToken, setStoredApiToken };`)(
+      { hostname, protocol: "http:" }, false, { hasEmbeddedClientId: () => false }, localStorage, sessionStorage);
+    return { api, localStorage, sessionStorage };
+  };
+  const self = run("192.168.0.50", { moje_rute_api_token: "stari" });
+  assert.equal(self.api.getStoredApiToken(), "stari", "self-hosted: stari sessionStorage token se seli");
+  assert.equal(self.localStorage.getItem("moje_rute_api_token"), "stari");
+  assert.equal(self.sessionStorage.getItem("moje_rute_api_token"), null);
+  const pages = run("moje-rute-app.github.io");
+  pages.api.setStoredApiToken("x");
+  assert.equal(pages.localStorage.getItem("moje_rute_api_token"), null, "github.io: token se ne sprema");
+  assert.equal(pages.api.getStoredApiToken(), "");
 });
 
 test("Statistika: hijerarhijski filtri (Biciklizam sve -> MTB/Gravel/Cesta/Opći) i odvojeno Planinarenje/Hodanje", () => {

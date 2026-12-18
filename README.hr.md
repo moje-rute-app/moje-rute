@@ -40,7 +40,7 @@ Može raditi na tri načina:
 
 ### 4. Analitika i Statistike (7 tabova)
 1. **Sažetak:** tjedni/mjesečni/godišnji/sveukupni sažetak s **Dinamikom** po danima/mjesecima, raščlambom po tipu i paginacijom.
-2. **Godine & Mjeseci:** složeni godišnji i mjesečni stupčasti grafikoni uz **interaktivno filtriranje klikom na kartice** *Biciklizam* / *Pješačenje*.
+2. **Godine & Mjeseci:** složeni godišnji i mjesečni stupčasti grafikoni uz **interaktivno filtriranje klikom na kartice** *Biciklizam (sve)* (s pod-filtrima *MTB* / *Gravel* / *Cesta* / *Opći / Gradski*) te odvojeno *Planinarenje* i *Hodanje*.
 3. **Kalendar:** godišnja matrica aktivnosti s filterom po aktivnosti i brzim pregledom rute.
 4. **Rekordi & YTD:** najdulje/najbrže/najviše aktivnosti, najdulji dnevni niz, **Eddingtonov broj (`E`)** i **YTD usporedba** po godinama s filterom po sportu.
 5. **Analiza & Trendovi:** aktivnost po danima u tjednu, sezonalnost, distribucija duljina, vremenski ekstremi (`Open-Meteo`) i **Top 10 najzahtjevnijih tura**.

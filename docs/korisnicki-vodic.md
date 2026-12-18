@@ -51,7 +51,7 @@ Dostupno za sve biciklističke, planinarske i planirane rute:
 ## 6. Statistika (7 tabova)
 
 1. **Sažetak:** tjedni, mjesečni, godišnji i sveukupni pregled s tablicom **Dinamika** i paginacijom.
-2. **Godine & Mjeseci:** složeni stupčasti grafikoni uz **interaktivno filtriranje klikom na KPI kartice** (*Biciklizam* / *Pješačenje*).
+2. **Godine & Mjeseci:** složeni stupčasti grafikoni uz **interaktivno filtriranje klikom na KPI kartice** (*Biciklizam (sve)* s pod-filtrima *MTB*, *Gravel*, *Cesta*, *Opći / Gradski*, te odvojeno *Planinarenje* i *Hodanje*).
 3. **Kalendar:** matrica aktivnosti kroz godinu s filterom po sportu.
 4. **Rekordi & YTD:** osobni rekordi, najdulji dnevni niz, Eddingtonov broj i YTD godišnja usporedba.
 5. **Analiza & Trendovi:** dinamika po danima u tjednu, sezonalnost, duljine tura, vremenski ekstremi i Top 10 najzahtjevnijih tura.
