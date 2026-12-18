@@ -54,6 +54,7 @@ Open the app at `http://127.0.0.1:8080/` (or behind your TLS reverse proxy such 
 
 !!! note "Note on `gid 101` on the host, LAN/domain access, and changing the port"
     * **`ls -l data/www` on the host:** `gid 101` on a Linux host often belongs to a system group (e.g. `ssl-cert`, `_ssh`, or `systemd-journal`), so `ls -l` prints that group name. This is purely cosmetic on the host and not a security issue, as read access comes from the primary `gid 101` (`nginx` worker) inside the container.
+    * **First API token entry in the browser:** after signing in through Basic Auth, open the **Route database** card and click **Enter API token** (or the app will prompt on the first API action) and paste the `MOJE_RUTE_API_TOKEN` value from `.env`. The token is stored persistently in that browser's `localStorage` for your self-hosted domain.
     * **Access over LAN IP or domain:** `compose.yml` binds web only to `127.0.0.1:8080`, and `MOJE_RUTE_ALLOWED_HOSTS` defaults to loopback only (otherwise `/api/*` returns `403`). For LAN or domain access, add to `.env`, e.g.:
       `MOJE_RUTE_ALLOWED_HOSTS=localhost,127.0.0.1,127.0.0.1:8080,localhost:8080,my-routes.example.com` (or `<LAN-IP>:8080`, e.g. `10.0.1.50:8080`).
     * **Changing the port (`compose.override.yml`):** instead of editing `compose.yml`, create `compose.override.yml` and keep a TLS reverse proxy in front of it:

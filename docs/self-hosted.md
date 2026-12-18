@@ -54,6 +54,7 @@ Aplikaciju otvori na `http://127.0.0.1:8080/` (ili preko svog TLS reverse proxyj
 
 !!! note "Napomena za `gid 101` na hostu, pristup s LAN-a / domene i promjenu porta"
     * **`ls -l data/www` na hostu:** `gid 101` na Linux hostu često već pripada nekoj sistemskoj grupi (npr. `ssl-cert`, `_ssh` ili `systemd-journal`), pa `ls -l` ispisuje njezino ime. To je čista kozmetika prikaza na hostu i nije sigurnosni problem, jer pristup čitanju daje primarni `gid 101` (`nginx` workera) unutar kontejnera.
+    * **Prvi unos API tokena u pregledniku:** nakon prijave kroz Basic Auth otvori karticu **Baza ruta** i klikni **Unesi API token** (ili će te aplikacija sama pitati pri prvoj API radnji) te zalijepi vrijednost `MOJE_RUTE_API_TOKEN` iz `.env`. Token se trajno pamti u `localStorage` tog preglednika za tvoju self-hosted domenu.
     * **Pristup preko LAN IP-a ili domene:** `compose.yml` veže web samo na `127.0.0.1:8080`, a `MOJE_RUTE_ALLOWED_HOSTS` zadano dopušta samo loopback (inače `/api/*` vraća `403`). Za pristup preko LAN-a ili domene u `.env` dodaj npr.:
       `MOJE_RUTE_ALLOWED_HOSTS=localhost,127.0.0.1,127.0.0.1:8080,localhost:8080,moje-rute.example.com` (ili `<LAN-IP>:8080`, npr. `10.0.1.50:8080`).
     * **Promjena porta (`compose.override.yml`):** umjesto uređivanja `compose.yml`, napravi `compose.override.yml` uz preporuku da ispred njega ostaviš TLS reverse proxy:
