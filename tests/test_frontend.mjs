@@ -2942,3 +2942,50 @@ test("Statistika: hijerarhijski filtri (Biciklizam sve -> MTB/Gravel/Cesta/Opći
   assert.ok(script.includes('data-yfilter="hike"') && script.includes('data-yfilter="walk"') && script.includes("bar-seg-hike") && script.includes("bar-seg-walk"), "Godine moraju odvojiti Planinarenje i Hodanje");
   assert.ok(script.includes('data-recbike="bike_mtb"') && script.includes("Najdulja šetnja (hodanje)"), "Rekordi moraju odvojiti biciklističke podtipove, planinarenje i hodanje");
 });
+
+test("Commuting prijenos s poslužitelja: samo cm/cm_src, cloud ručne oznake ostaju, uparivanje po ID-u ili aktivnosti", () => {
+  const C = loadCloudAccount();
+  assert.equal(C.isPatchName("moje_rute_patch_commute_20261218T080000Z.json"), true);
+  assert.equal(C.isPatchName("moje_rute_inbox_x.json"), false);
+  assert.equal(C.isInboxName("moje_rute_patch_commute_x.json"), false, "stare verzije appa ne smiju vidjeti patch kao inbox");
+  assert.throws(() => C.parseCommutePatchPayload(JSON.stringify({ kind: "garmin_inbox", tracks: [] })));
+  const patches = C.parseCommutePatchPayload(JSON.stringify({ kind: "commute_patch", commute: [
+    { id: "g1", d: "2025-03-03", t: "07:30", km: 8.1, dur: 1500, cm: 1, n: "<b>x</b>", p: "trasa" },
+    { id: "gX", d: "2025-03-04", t: "07:31", km: 8.0, dur: 1490, cm: 1 },
+    { id: "g3", d: "2025-03-05", t: "07:30", km: 8.0, dur: 1500, cm: 1 },
+    { id: "g4", d: "2025-03-06", t: "07:30", km: 8.0, dur: 1500, cm: 1 },
+    { id: "g5", d: "2025-03-09", t: "07:30", km: 8.0, dur: 1500, cm: 1 },
+    { id: "g6", d: "2025-03-10", t: "07:30", km: 8.0, dur: 1500, cm: 1 },
+  ] }));
+  assert.deepEqual(Object.keys(patches[0]).sort(), ["cm", "d", "dur", "id", "km", "t"], "naziv i trasa se ne prenose");
+  const base = { n: "Voznja", c: "bike_mtb", ty: "cycling", km: 8.0, dur: 1500, p: "abc", updated_at: "2025-01-01T00:00:00Z" };
+  const routes = [
+    { ...base, id: "g1", d: "2025-03-03", t: "07:30" },                              // isti ID
+    { ...base, id: "fit_2", d: "2025-03-04", t: "08:31" },                           // drugi ID, ista aktivnost (+1 h zona)
+    { ...base, id: "g3", d: "2025-03-05", t: "07:30", cm: 0, cm_src: "manual" },     // u cloudu ručno odznačeno
+    { ...base, id: "g4", d: "2025-03-06", t: "07:30", c: "planned" },               // planirana se ne dira
+    { ...base, id: "a", d: "2025-03-09", t: "07:30" }, { ...base, id: "b", d: "2025-03-09", t: "07:31" }, // dvosmisleno
+  ];
+  const r = C.applyCommutePatches(routes, patches, "2026-12-18T08:00:00Z");
+  assert.equal(r.changed, 2);
+  assert.equal(r.keptManual, 1);
+  assert.equal(r.ambiguous, 1);
+  assert.equal(r.missing, 2);
+  const g1 = r.routes.find(x => x.id === "g1"), f2 = r.routes.find(x => x.id === "fit_2");
+  for (const x of [g1, f2]) {
+    assert.equal(x.cm, 1); assert.equal(x.cm_src, "manual"); assert.equal(x.updated_at, "2026-12-18T08:00:00Z");
+    assert.equal(x.n, "Voznja"); assert.equal(x.c, "bike_mtb"); assert.equal(x.ty, "cycling"); assert.equal(x.p, "abc");
+  }
+  assert.equal(r.routes.find(x => x.id === "g3").cm, 0, "ručna odznaka u cloudu ostaje");
+  assert.equal(routes[0].cm, undefined, "ulazni niz se ne mijenja");
+  const again = C.applyCommutePatches(r.routes, patches, "2026-12-19T08:00:00Z");
+  assert.equal(again.changed, 0, "ponovno pokretanje ne mijenja ništa");
+});
+
+test("Commuting prijenos: app ga čita s posebnim prefiksom i pusha vault samo kad nešto promijeni", () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("async function pullCommutePatches()") && script.includes("Cloud.PATCH_PREFIX"), "app mora čitati moje_rute_patch_* datoteke");
+  assert.ok(script.includes("Cloud.applyCommutePatches(state.activeRoutes"), "oznake se primjenjuju na već spojeno stanje");
+  assert.ok(script.includes("(cmRes && cmRes.changed > 0)"), "promjena oznaka mora pokrenuti push vaulta");
+  assert.ok(script.includes("cmPatch.fileIds.length && (pushed || !cmRes || cmRes.changed === 0)"), "patch datoteka se briše tek nakon pusha");
+});

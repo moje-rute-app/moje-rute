@@ -232,4 +232,13 @@ sudo -u garmin-map /opt/garmin-map/.venv/bin/python /opt/garmin-map/tools/drive_
 sudo systemctl start garmin-map-sync.service && journalctl -u garmin-map-sync.service -n 20 | grep drive-inbox
 ```
 
+**One-time transfer of Commuting tags.** Rides you tagged manually as Commuting on the server (`cm: 1`, `cm_src: "manual"`) that already exist in the cloud are not sent again by the bridge. For those, run once:
+
+```bash
+sudo -u garmin-map /opt/garmin-map/.venv/bin/python /opt/garmin-map/tools/drive_inbox_push.py --base-dir /var/lib/garmin-map --commute-patch --dry-run
+sudo -u garmin-map /opt/garmin-map/.venv/bin/python /opt/garmin-map/tools/drive_inbox_push.py --base-dir /var/lib/garmin-map --commute-patch
+```
+
+The script sends a `moje_rute_patch_commute_<time>.json` file with only the ID, date, start time, distance and duration of each such ride (no track, name or type). On the next **Sync** the app matches it to a route by ID or as the same activity and sets only the Commuting tag. A route you already tagged or untagged manually in the cloud stays as it is, and the name and activity type are not changed. The notification shows how many tags were transferred, how many were already set manually and how many rides were not matched.
+
 Revocation: delete `/opt/garmin-map/.google/drive_token.json` and remove access at [myaccount.google.com/permissions](https://myaccount.google.com/permissions). Without a token the script does nothing.

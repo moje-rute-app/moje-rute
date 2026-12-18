@@ -10079,6 +10079,26 @@
         }
         return { fileIds: done, items: clean };
       }
+      // Jednokratni prijenos Commuting oznaka s vlastitog poslužitelja (moje_rute_patch_*.json).
+      async function pullCommutePatches() {
+        const q = encodeURIComponent(`name contains '${Cloud.PATCH_PREFIX}' and trashed=false`);
+        const r = await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&orderBy=createdTime&fields=files(id,name,size)&pageSize=${Cloud.MAX_INBOX_FILES}`);
+        if (!r.ok) throw new Error(`Drive patch HTTP ${r.status}`);
+        const j = await r.json();
+        const files = (Array.isArray(j.files) ? j.files : []).filter(f => f && typeof f.id === "string" && Cloud.isPatchName(f.name));
+        const done = [];
+        const items = [];
+        for (const f of files) {
+          if (Number(f.size) > 5 * 1024 * 1024) continue;
+          const fr = await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`);
+          if (!fr.ok) continue;
+          try {
+            items.push(...Cloud.parseCommutePatchPayload(await fr.text()));
+            done.push(f.id);
+          } catch (_) { /* neispravan prijenos ostaje na Driveu */ }
+        }
+        return { fileIds: done, items };
+      }
       async function deleteGarminInbox(fileIds) {
         for (const id of fileIds) {
           try { await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`, { method: "DELETE" }); } catch (_) {}
@@ -10092,10 +10112,19 @@
           const remoteItems = await pullRemoteVault();
           let inbox = { fileIds: [], items: [] };
           try { inbox = await pullGarminInbox(); } catch (e) { console.warn("Garmin inbox:", e && e.message); }
+          let cmPatch = { fileIds: [], items: [] };
+          try { cmPatch = await pullCommutePatches(); } catch (e) { console.warn("Commuting prijenos:", e && e.message); }
           const tombsBefore = loadDriveTombstones();
           const ownLocalRoutes = LOCAL_ROUTES.filter(r => !isSampleRoute(r));
           const inboxSplit = Cloud.splitInboxItems(inbox.items, [...remoteItems, ...ownLocalRoutes, ...tombsBefore]);
           const state = mergeRouteVaultState([...ownLocalRoutes, ...inboxSplit.fresh], remoteItems, tombsBefore);
+          // Oznake se primjenjuju na već spojeno stanje, pa nepushana lokalna ručna oznaka ostaje.
+          let cmRes = null;
+          if (cmPatch.items.length) {
+            cmRes = Cloud.applyCommutePatches(state.activeRoutes, cmPatch.items, new Date().toISOString());
+            state.activeRoutes = cmRes.routes;
+            state.vaultItems = [...cmRes.routes, ...state.tombstones];
+          }
           saveDriveTombstones(state.tombstones);
           for (const tb of state.tombstones) {
             await MojeRuteDB.remove(tb.id);
@@ -10105,7 +10134,7 @@
           }
           await refreshFromLocalDb(null);
           if (state.activeRoutes.length > 0) maybeAutoHideDemoRoutes();
-          const needsPush = (pushAfter || state.vaultItems.length > remoteItems.length || (!fileId && state.vaultItems.length > 0));
+          const needsPush = (pushAfter || (cmRes && cmRes.changed > 0) || state.vaultItems.length > remoteItems.length || (!fileId && state.vaultItems.length > 0));
           let pushed = false;
           if (needsPush && canPushRouteVault(state.vaultItems, remoteItems) && state.vaultItems.length > 0) {
             await pushRoutes(state.vaultItems, remoteItems);
@@ -10115,11 +10144,16 @@
           if (inbox.fileIds.length && (pushed || inboxSplit.fresh.length === 0)) {
             await deleteGarminInbox(inbox.fileIds);
           }
+          if (cmPatch.fileIds.length && (pushed || !cmRes || cmRes.changed === 0)) {
+            await deleteGarminInbox(cmPatch.fileIds);
+          }
           lastSyncAt = Date.now();
           const compCnt = state.activeRoutes.filter(r => r && r.c !== "planned").length;
           const planCnt = state.activeRoutes.length - compCnt;
           const cntTxt = planCnt > 0 ? `${compCnt} + ${planCnt} ${tr("plan.", "planned")}` : `${compCnt}`;
-          if (pushed && inboxSplit.fresh.length) {
+          if (cmRes && (pushed || cmRes.changed === 0)) {
+            showSyncToast(tr(`Commuting oznake s poslužitelja: ${cmRes.changed} preneseno, ${cmRes.keptManual} već ručno označeno u cloudu, ${cmRes.missing + cmRes.ambiguous} bez para.`, `Commute tags from server: ${cmRes.changed} transferred, ${cmRes.keptManual} already set manually in the cloud, ${cmRes.missing + cmRes.ambiguous} unmatched.`), "ok");
+          } else if (pushed && inboxSplit.fresh.length) {
             const n = inboxSplit.fresh.length;
             showSyncToast(tr(`Nove aktivnosti iz Garmina: ${n}. Rute su spremljene na tvoj Google Drive (${cntTxt}).`, `New Garmin activities: ${n}. Routes saved to your Google Drive (${cntTxt}).`), "ok");
           } else {

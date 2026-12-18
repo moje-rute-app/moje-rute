@@ -175,8 +175,8 @@ drive.A.set("fInbox1", { name: "moje_rute_inbox_20261213T040100Z_00.json", body:
 drive.A.set("fJunk", { name: "moje_rute_inbox_evil.json", body: "{nije json" });
 await page.click("#gdriveSyncNowBtn");
 await page.waitForFunction(() => /Garmin/.test(document.getElementById("syncToast")?.textContent || ""));
-assert.deepEqual(await localIds(), ["g900", "gxss", "ra1"]);
-assert.deepEqual(vaultIds("A").sort(), ["g900", "gxss", "ra1"]);
+assert.deepEqual(await localIds(), ["g900", "gplan", "gxss", "ra1"]);
+assert.deepEqual(vaultIds("A").sort(), ["g900", "gplan", "gxss", "ra1"]);
 assert.equal(drive.A.has("fInbox1"), false, "obrađeni inbox se briše");
 assert.equal(drive.A.has("fJunk"), true, "neispravan inbox ostaje, ne ruši sync");
 const ra1 = await page.evaluate(async () => (await MojeRuteDB.getAll()).find((r) => r.id === "ra1"));
@@ -185,13 +185,32 @@ assert.equal(await page.evaluate(() => document.querySelectorAll("img[src=x]").l
 drive.A.delete("fJunk");
 step("Garmin inbox: spajanje, dedup, brisanje");
 
+// 2c. Jednokratni prijenos Commuting oznaka (moje_rute_patch_*): samo cm/cm_src, patch se briše
+drive.A.set("fPatch1", { name: "moje_rute_patch_commute_20261218T080000Z.json", body: JSON.stringify({ version: 1, kind: "commute_patch", commute: [
+  { id: "g900", d: "2026-12-12", t: "07:30", km: 21, dur: 3600, cm: 1 },
+  { id: "nema", d: "2020-01-01", t: "07:00", km: 5, dur: 600, cm: 1 }
+] }) });
+await page.evaluate(() => { const t = document.getElementById("syncToast"); if (t) t.textContent = ""; });
+await page.click("#gdriveSyncNowBtn");
+await page.waitForFunction(() => /Commuting oznake/.test(document.getElementById("syncToast")?.textContent || ""));
+assert.match(await page.locator("#syncToast").innerText(), /1 preneseno, 0 već ručno označeno u cloudu, 1 bez para/);
+const vaultA = () => JSON.parse([...drive.A.values()].find((f) => f.name === "moje_rute_vault_v1.json").body).tracks;
+const g900v = vaultA().find((r) => r.id === "g900");
+assert.equal(g900v.cm, 1);
+assert.equal(g900v.cm_src, "manual");
+assert.equal(g900v.n, "Jutarnja vožnja", "naziv se ne mijenja");
+assert.equal(drive.A.has("fPatch1"), false, "obrađeni prijenos se briše nakon pusha");
+const g900l = await page.evaluate(async () => (await MojeRuteDB.getAll()).find((r) => r.id === "g900"));
+assert.equal(g900l.cm, 1);
+step("Commuting prijenos s poslužitelja");
+
 // 3. Odjava: revoke + ponuda brisanja; zadržavamo rute
 await page.click("#gdriveSignOutBtn");
 await dialog("cloudDialog").waitFor();
 assert.match(await page.locator("#cloudDialogTitle").innerText(), /Odjavljen/);
 assert.ok(revoked.some((t) => t.includes("-A-")), "odjava mora opozvati token A");
 await pressDialog("Zadrži ih");
-assert.deepEqual(await localIds(), ["g900", "gxss", "ra1"]);
+assert.deepEqual(await localIds(), ["g900", "gplan", "gxss", "ra1"]);
 step("odjava opoziva token");
 
 // 4. Prijava računom B, rute A su na uređaju -> dijalog, Odustani -> ništa ne ide na Drive B
@@ -203,7 +222,7 @@ await pressDialog("Odustani");
 await page.waitForFunction(() => !document.querySelector("#cloudDialog[open]"));
 await page.waitForTimeout(300);
 assert.deepEqual(vaultIds("B"), [], "rute A ne smiju završiti na Driveu B");
-assert.deepEqual(await localIds(), ["g900", "gxss", "ra1"]);
+assert.deepEqual(await localIds(), ["g900", "gplan", "gxss", "ra1"]);
 assert.ok(revoked.some((t) => t.includes("-B-")), "odustajanje opoziva token B");
 step("račun B: odustajanje ne spaja rute");
 
@@ -214,7 +233,7 @@ await pressDialog("Obriši ih s uređaja i nastavi");
 await page.waitForFunction(() => document.getElementById("gdriveStatus").textContent.startsWith("Sinkronizirano"));
 assert.deepEqual(await localIds(), []);
 assert.deepEqual(vaultIds("B"), []);
-assert.deepEqual(vaultIds("A").sort(), ["g900", "gxss", "ra1"], "Drive A netaknut");
+assert.deepEqual(vaultIds("A").sort(), ["g900", "gplan", "gxss", "ra1"], "Drive A netaknut");
 step("račun B: brisanje s uređaja pa nastavak");
 
 // 6. B dobije rutu pa briše sve s Drivea
@@ -251,7 +270,7 @@ await p2.locator("#cloudDialog[open]").waitFor();
 assert.match(await p2.locator("#cloudDialogTitle").innerText(), /Spremiti postojeće rute/);
 await p2.locator("#cloudDialog[open] button", { hasText: "Spremi postojeće rute na ovaj račun" }).click();
 await p2.waitForFunction(() => document.getElementById("gdriveStatus").textContent.startsWith("Sinkronizirano"));
-assert.deepEqual(vaultIds("A").sort(), ["g900", "gxss", "loc1", "ra1"]);
+assert.deepEqual(vaultIds("A").sort(), ["g900", "gplan", "gxss", "loc1", "ra1"]);
 step("rute bez prijave idu na račun tek uz pristanak");
 
 // 9. Self-hosted: bez cloud-config.js nema onboardinga ni ugrađene prijave

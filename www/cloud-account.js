@@ -120,6 +120,82 @@
       .slice(0, MAX_INBOX_ITEMS);
   }
 
+  // Jednokratni prijenos ručnih Commuting oznaka s vlastitog poslužitelja (CT 108 → cloud).
+  // Poseban prefiks: starije verzije aplikacije ove datoteke ne vide pa ih ne mogu
+  // "potrošiti" i obrisati. Nosi samo ID, početak, km, trajanje i cm, bez trase.
+  const PATCH_PREFIX = "moje_rute_patch_";
+  const PATCH_NAME_RE = /^moje_rute_patch_[0-9A-Za-z_-]{1,64}\.json$/;
+  const MAX_PATCH_ITEMS = 5000;
+
+  function isPatchName(name) {
+    return typeof name === "string" && PATCH_NAME_RE.test(name);
+  }
+
+  function parseCommutePatchPayload(text) {
+    const s = typeof text === "string" ? text : "";
+    if (s.length > MAX_INBOX_BYTES) throw new Error("Commuting prijenos je prevelik.");
+    let j;
+    try { j = JSON.parse(s); } catch (_) { throw new Error("Commuting prijenos nije ispravan JSON."); }
+    if (!j || typeof j !== "object" || j.kind !== "commute_patch" || !Array.isArray(j.commute)) {
+      throw new Error("Commuting prijenos ne odgovara shemi.");
+    }
+    return j.commute
+      .filter((x) => x && typeof x === "object" && !Array.isArray(x))
+      .map((x) => ({
+        id: String(x.id || "").slice(0, 80),
+        d: typeof x.d === "string" ? x.d.slice(0, 10) : "",
+        t: typeof x.t === "string" ? x.t.slice(0, 5) : "",
+        km: Number(x.km),
+        dur: Number(x.dur),
+        cm: x.cm ? 1 : 0
+      }))
+      .filter((x) => x.id || x.d)
+      .slice(0, MAX_PATCH_ITEMS);
+  }
+
+  /**
+   * Primjenjuje Commuting oznake na postojeće odrađene rute: prvo po ID-u, inače ista
+   * aktivnost (isSameActivity, ±1 dan) ako je pogodak jedinstven. Ruta koja već ima
+   * cm_src "manual" (označena ili odznačena u cloudu) ostaje kakva jest. Mijenja se samo
+   * cm, cm_src i updated_at; trasa, naziv i vrsta nikad.
+   */
+  function applyCommutePatches(routes, patches, nowIso) {
+    const list = (routes || []).slice();
+    const byId = new Map();
+    const byDay = new Map();
+    list.forEach((x, i) => {
+      if (!x || typeof x !== "object" || x.deleted || x.c === "planned") return;
+      byId.set(String(x.id || ""), i);
+      const k = dayNumber(x.d);
+      if (!Number.isFinite(k)) return;
+      if (!byDay.has(k)) byDay.set(k, []);
+      byDay.get(k).push(i);
+    });
+    const res = { routes: list, changed: 0, keptManual: 0, missing: 0, ambiguous: 0 };
+    const touched = new Set();
+    for (const p of (patches || [])) {
+      let idx = p && p.id && byId.has(p.id) ? byId.get(p.id) : -1;
+      if (idx < 0 && p) {
+        const k = dayNumber(p.d);
+        const hits = new Set();
+        for (const dk of [k - 1, k, k + 1]) {
+          for (const i of (byDay.get(dk) || [])) {
+            if (isSameActivity(p, list[i])) hits.add(i);
+          }
+        }
+        if (hits.size > 1) { res.ambiguous++; continue; }
+        if (hits.size === 1) idx = [...hits][0];
+      }
+      if (idx < 0) { res.missing++; continue; }
+      const r = list[idx];
+      if (r.cm_src === "manual" || touched.has(idx)) { res.keptManual++; continue; }
+      list[idx] = { ...r, cm: p.cm ? 1 : 0, cm_src: "manual", updated_at: nowIso };
+      touched.add(idx);
+      res.changed++;
+    }
+    return res;
+  }
+
   function minutesOfDay(t) {
     const m = /^(\d{2}):(\d{2})/.exec(typeof t === "string" ? t : "");
     return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
@@ -326,6 +402,10 @@
     parseInboxPayload,
     isSameActivity,
     splitInboxItems,
+    PATCH_PREFIX,
+    isPatchName,
+    parseCommutePatchPayload,
+    applyCommutePatches,
     createTokenSession
   };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -232,4 +232,13 @@ sudo -u garmin-map /opt/garmin-map/.venv/bin/python /opt/garmin-map/tools/drive_
 sudo systemctl start garmin-map-sync.service && journalctl -u garmin-map-sync.service -n 20 | grep drive-inbox
 ```
 
+**Jednokratni prijenos Commuting oznaka.** Vožnje koje si na poslužitelju ručno označio kao Commuting (`cm: 1`, `cm_src: "manual"`), a u cloudu već postoje, most ne šalje ponovno. Za njih jednom pokreni:
+
+```bash
+sudo -u garmin-map /opt/garmin-map/.venv/bin/python /opt/garmin-map/tools/drive_inbox_push.py --base-dir /var/lib/garmin-map --commute-patch --dry-run
+sudo -u garmin-map /opt/garmin-map/.venv/bin/python /opt/garmin-map/tools/drive_inbox_push.py --base-dir /var/lib/garmin-map --commute-patch
+```
+
+Skripta pošalje datoteku `moje_rute_patch_commute_<vrijeme>.json` samo s ID-em, datumom, vremenom početka, udaljenošću i trajanjem svake takve vožnje (bez trase, naziva i vrste). Aplikacija je pri idućem **Sinkroniziraj** upari s rutom po ID-u ili po istoj aktivnosti i postavi samo oznaku Commuting. Ruta koju si u cloudu već ručno označio ili odznačio ostaje kakva jest, a naziv i vrsta aktivnosti se ne mijenjaju. Obavijest pokaže koliko je oznaka preneseno, koliko ih je već bilo ručno postavljeno i koliko vožnji nije upareno.
+
 Opoziv: obriši `/opt/garmin-map/.google/drive_token.json` i ukloni pristup na [myaccount.google.com/permissions](https://myaccount.google.com/permissions). Bez tokena skripta ne radi ništa.

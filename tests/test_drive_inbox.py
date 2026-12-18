@@ -124,6 +124,39 @@ class DriveInboxTest(unittest.TestCase):
             dip.main(["--base-dir", str(self.base), "--token", str(tok)])
         self.assertEqual(os.stat(self.base / dip.STATE_NAME).st_mode & 0o777, 0o600)
 
+    def test_commute_patch_sends_only_manual_marks_without_track(self):
+        self.write_tracks([
+            _track(1, "2026-05-02", cm=1, cm_src="manual"),
+            _track(2, "2026-05-03", cm=1, cm_src="places"),
+            _track(3, "2026-05-04", cm=1),
+            _track(4, "2026-05-05", cm=0, cm_src="manual"),
+            _track(5, "2026-05-01", cm=1, cm_src="manual", n="Tajno ime", ty="mountain_biking", c="bike_mtb"),
+        ])
+        self.write_token()
+        calls = []
+        with mock.patch.object(dip, "access_token", return_value="at"), \
+             mock.patch.object(dip, "upload_json", side_effect=lambda t, n, obj: calls.append((n, obj)) or "fid"):
+            rc = dip.main(["--base-dir", str(self.base), "--token", str(self.base / "token.json"), "--commute-patch"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(calls), 1)
+        name, obj = calls[0]
+        self.assertTrue(name.startswith(dip.PATCH_PREFIX) and name.endswith(".json"))
+        self.assertEqual(obj["kind"], "commute_patch")
+        self.assertEqual([m["id"] for m in obj["commute"]], ["5", "1"])
+        for m in obj["commute"]:
+            self.assertEqual(set(m), {"id", "d", "t", "km", "dur", "cm"})
+        # Stanje poslanih ID-eva za svakodnevni most se ne dira.
+        self.assertFalse((self.base / dip.STATE_NAME).exists())
+
+    def test_commute_patch_dry_run_uploads_nothing(self):
+        self.write_tracks([_track(1, "2026-05-02", cm=1, cm_src="manual")])
+        self.write_token()
+        with mock.patch.object(dip, "access_token") as at, mock.patch.object(dip, "upload_json") as up:
+            rc = dip.main(["--base-dir", str(self.base), "--token", str(self.base / "token.json"), "--commute-patch", "--dry-run"])
+        self.assertEqual(rc, 0)
+        at.assert_not_called()
+        up.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

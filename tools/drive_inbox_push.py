@@ -30,6 +30,7 @@ SCOPE = "https://www.googleapis.com/auth/drive.appdata"
 TOKEN_URL = "https://oauth2.googleapis.com/token"
 UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id"
 INBOX_PREFIX = "moje_rute_inbox_"
+PATCH_PREFIX = "moje_rute_patch_"
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_PER_RUN = 1000
 STATE_NAME = "drive_inbox_state.json"
@@ -146,9 +147,17 @@ def access_token(tok: dict[str, Any]) -> str:
 
 
 def upload_inbox(token: str, name: str, items: list[dict[str, Any]]) -> str:
+    return upload_json(token, name, {"version": 2, "kind": "garmin_inbox", "created_at": now_utc(), "tracks": items})
+
+
+def now_utc() -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def upload_json(token: str, name: str, obj: dict[str, Any]) -> str:
     boundary = "mr_inbox_" + uuid.uuid4().hex
     meta = json.dumps({"name": name, "parents": ["appDataFolder"], "mimeType": "application/json"})
-    payload = json.dumps({"version": 2, "kind": "garmin_inbox", "created_at": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tracks": items}, ensure_ascii=False, separators=(",", ":"))
+    payload = json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
     body = (
         f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{meta}\r\n"
         f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{payload}\r\n"
@@ -176,7 +185,60 @@ def check_token_file(path: Path) -> dict[str, Any] | None:
     return tok
 
 
+def select_commute_marks(tracks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Ručno označene commute vožnje (cm=1, cm_src=manual) za jednokratni prijenos u cloud.
+    Šalje samo podatke za uparivanje i oznaku: bez trase, naziva i vrste aktivnosti."""
+    out: list[dict[str, Any]] = []
+    for t in tracks:
+        if t.get("c") == "planned" or not t.get("id"):
+            continue
+        if t.get("cm") != 1 or t.get("cm_src") != "manual":
+            continue
+        out.append({
+            "id": str(t["id"])[:80],
+            "d": str(t.get("d") or "")[:10],
+            "t": str(t.get("t") or "")[:5],
+            "km": t.get("km"),
+            "dur": t.get("dur"),
+            "cm": 1,
+        })
+    out.sort(key=lambda x: (x["d"], x["t"]))
+    return out
+
+
+def run_commute_patch(args: argparse.Namespace, tok: dict[str, Any] | None, tracks_js: Path) -> int:
+    tracks = load_tracks(tracks_js)
+    marks = select_commute_marks(tracks)
+    other = sum(1 for t in tracks if t.get("c") != "planned" and t.get("cm") == 1 and t.get("cm_src") != "manual")
+    if other:
+        log(f"napomena: {other} vožnji ima cm=1 bez cm_src=manual (automatske/places); ne šaljem ih")
+    years: dict[str, int] = {}
+    for m in marks:
+        years[m["d"][:4]] = years.get(m["d"][:4], 0) + 1
+    log(f"ručno označenih commute vožnji: {len(marks)} (po godinama: {dict(sorted(years.items()))})")
+    if marks:
+        log(f"prva: {marks[0]['d']} {marks[0]['t']} id={marks[0]['id']}, zadnja: {marks[-1]['d']} {marks[-1]['t']} id={marks[-1]['id']}")
+    if not marks or args.dry_run:
+        if args.dry_run:
+            log("dry-run: ništa nije poslano")
+        return 0
+    if tok is None:
+        log(f"nema tokena ({args.token}), ne mogu poslati")
+        return 1
+    token = access_token(tok)
+    name = f"{PATCH_PREFIX}commute_{dt.datetime.now(dt.timezone.utc).strftime('%Y%m%dT%H%M%SZ')}.json"
+    fid = upload_json(token, name, {"version": 1, "kind": "commute_patch", "created_at": now_utc(), "commute": marks})
+    log(f"poslano {len(marks)} oznaka u {name} (Drive id {fid}); cloud ih primijeni pri idućem Sinkroniziraj")
+    return 0
+
+
 def run(args: argparse.Namespace) -> int:
+    if args.commute_patch:
+        tracks_js = args.www_dir / "tracks_data.js"
+        if not tracks_js.exists():
+            log(f"nema {tracks_js}")
+            return 1
+        return run_commute_patch(args, check_token_file(args.token), tracks_js)
     tok = check_token_file(args.token)
     if tok is None:
         log(f"nema tokena ({args.token}), preskačem")
@@ -218,6 +280,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--token", type=Path, default=Path(os.environ.get("MOJE_RUTE_DRIVE_TOKEN", "/opt/garmin-map/.google/drive_token.json")))
     p.add_argument("--since", default=None, help="prvi put pošalji aktivnosti od YYYY-MM-DD (zadano zadnjih 30 dana)")
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--commute-patch", action="store_true", help="jednokratno: pošalji ručne Commuting oznake (cm/cm_src) postojećih vožnji u cloud")
     return p
 
 
