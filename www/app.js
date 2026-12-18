@@ -2573,6 +2573,7 @@
       activeCats.clear();
       if (p === "all" || p === "bike") { activeCats.add("bike_road"); activeCats.add("bike_gravel"); activeCats.add("bike_mtb"); activeCats.add("bike_ride"); }
       if (p === "all" || p === "foot") { activeCats.add("hike"); activeCats.add("walk"); }
+      if (CATS[p]) activeCats.add(p);
       renderCatButtons();
     }
 
@@ -3808,6 +3809,7 @@
     let sumViewType = "week";
     let sumAnchorIso = new Date().toISOString().slice(0, 10);
     let sumCatFilter = "all";
+    let sumNoCommute = false;
     let sumBreakPage = 1;
     let sumActPage = 1;
     let trainingWindowDays = 180;
@@ -3816,18 +3818,46 @@
     let ytdActFilter = "all";
     let trendsActFilter = "all";
     let trainingActFilter = "all";
+    let recBikeFilter = "bike";
     const HR_PREFS_KEY = "moje_rute_hr_prefs_v1";
 
-    function matchesActGroup(t, grp) {
-      return grp === "all" || (CATS[t.c]?.group === grp);
+    function isBikeFilterVal(v) {
+      return v === "bike" || v === "bike_mtb" || v === "bike_gravel" || v === "bike_road" || v === "bike_ride";
+    }
+    function matchesActGroup(t, grp, noCommute = false) {
+      if (noCommute && t.cm) return false;
+      if (!grp || grp === "all") return true;
+      if (grp === "bike" || grp === "foot") return CATS[t.c]?.group === grp;
+      return t.c === grp;
+    }
+    function statsFilterLabel(v) {
+      if (!v || v === "all") return tr("Sve aktivnosti", "All activities");
+      if (v === "bike") return tr("Sav biciklizam", "All cycling");
+      if (v === "bike_ride") return tr("Opći / Gradski biciklizam", "General / City cycling");
+      if (v === "foot") return tr("Pješačenje i planinarenje", "Walking & Hiking");
+      return CATS[v]?.label || v;
     }
 
     function buildActFilterPillsHtml(attrName, curVal) {
+      const bikeActive = isBikeFilterVal(curVal);
+      const subPills = bikeActive ? `
+        <div class="stats-sub-pills">
+          <span style="font-size:11px;color:var(--muted);margin-right:4px;">${tr("Vrsta biciklizma:", "Cycling type:")}</span>
+          <button type="button" class="top10-pill ${curVal === "bike" ? "active" : ""}" ${attrName}="bike">${tr("Sav biciklizam", "All cycling")}</button>
+          <button type="button" class="top10-pill ${curVal === "bike_mtb" ? "active" : ""}" ${attrName}="bike_mtb">MTB</button>
+          <button type="button" class="top10-pill ${curVal === "bike_gravel" ? "active" : ""}" ${attrName}="bike_gravel">Gravel</button>
+          <button type="button" class="top10-pill ${curVal === "bike_road" ? "active" : ""}" ${attrName}="bike_road">${tr("Cesta", "Road")}</button>
+          <button type="button" class="top10-pill ${curVal === "bike_ride" ? "active" : ""}" ${attrName}="bike_ride">${tr("Opći / Gradski", "General / City")}</button>
+        </div>` : "";
       return `
-        <div class="top10-pills">
-          <button type="button" class="top10-pill ${curVal === "all" ? "active" : ""}" ${attrName}="all">${tr("Sve", "All")}</button>
-          <button type="button" class="top10-pill ${curVal === "bike" ? "active" : ""}" ${attrName}="bike">${ic("bike")} ${tr("Bicikl", "Bike")}</button>
-          <button type="button" class="top10-pill ${curVal === "foot" ? "active" : ""}" ${attrName}="foot">${ic("hike")} ${tr("Pješačenje", "Foot")}</button>
+        <div>
+          <div class="top10-pills">
+            <button type="button" class="top10-pill ${curVal === "all" ? "active" : ""}" ${attrName}="all">${tr("Sve", "All")}</button>
+            <button type="button" class="top10-pill ${bikeActive ? "active" : ""}" ${attrName}="bike">${ic("bike")} ${tr("Biciklizam (sve)", "Cycling (all)")}</button>
+            <button type="button" class="top10-pill ${curVal === "hike" ? "active" : ""}" ${attrName}="hike">${ic("mountain")} ${tr("Planinarenje", "Hiking")}</button>
+            <button type="button" class="top10-pill ${curVal === "walk" ? "active" : ""}" ${attrName}="walk">${ic("hike")} ${tr("Hodanje", "Walking")}</button>
+          </div>
+          ${subPills}
         </div>`;
     }
 
@@ -4242,8 +4272,7 @@
 
       const periodTracks = TRACKS.filter(t => {
         if (!t.d || t.d < startIso || t.d > endIso) return false;
-        if (sumCatFilter !== "all" && t.c !== sumCatFilter) return false;
-        return true;
+        return matchesActGroup(t, sumCatFilter, sumNoCommute);
       });
 
       const bMap = new Map(buckets.map(b => [b.key, b]));
@@ -4327,10 +4356,24 @@
                 <button class="seg-btn ${sumViewType === "lifetime" ? "active" : ""}" data-sv="lifetime">${tr("Sveukupno", "All-time")}</button>
               </div>
               <div class="sum-ctrl-right">
-                <select id="sumCatSel" aria-label="${tr("Tip aktivnosti", "Activity type")}" style="width:auto;min-width:155px;padding:6px 10px;">
-                  <option value="all" ${sumCatFilter === "all" ? "selected" : ""}>${tr("Svi tipovi", "All types")}</option>
-                  ${COMPLETED_CAT_KEYS.map(k => `<option value="${k}" ${sumCatFilter === k ? "selected" : ""}>${CATS[k].label}</option>`).join("")}
+                <select id="sumCatSel" aria-label="${tr("Tip aktivnosti", "Activity type")}" style="width:auto;min-width:175px;padding:6px 10px;">
+                  <option value="all" ${sumCatFilter === "all" ? "selected" : ""}>${tr("Sve aktivnosti", "All activities")}</option>
+                  <option value="bike" ${sumCatFilter === "bike" ? "selected" : ""}>${tr("Biciklizam (sve)", "Cycling (all)")}</option>
+                  <optgroup label="${tr("Vrste biciklizma", "Cycling types")}">
+                    <option value="bike_mtb" ${sumCatFilter === "bike_mtb" ? "selected" : ""}>MTB</option>
+                    <option value="bike_gravel" ${sumCatFilter === "bike_gravel" ? "selected" : ""}>Gravel</option>
+                    <option value="bike_road" ${sumCatFilter === "bike_road" ? "selected" : ""}>${tr("Cesta", "Road")}</option>
+                    <option value="bike_ride" ${sumCatFilter === "bike_ride" ? "selected" : ""}>${tr("Opći / Gradski", "General / City")}</option>
+                  </optgroup>
+                  <optgroup label="${tr("Na nogama", "On foot")}">
+                    <option value="hike" ${sumCatFilter === "hike" ? "selected" : ""}>${tr("Planinarenje", "Hiking")}</option>
+                    <option value="walk" ${sumCatFilter === "walk" ? "selected" : ""}>${tr("Hodanje", "Walking")}</option>
+                  </optgroup>
                 </select>
+                <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;white-space:nowrap;">
+                  <input type="checkbox" id="sumNoCommuteChk" ${sumNoCommute ? "checked" : ""} />
+                  <span>${tr("Bez commutinga", "No commutes")}</span>
+                </label>
                 <span class="sum-range-pill">${esc(sp.rangeLabel)}</span>
                 <div class="sum-nav-grp">
                   <button id="sumPrevBtn" class="pill-btn" style="padding:6px 9px;" ${navDisabled} title="${tr("Prethodno razdoblje", "Previous period")}">${ic("chev-l")}</button>
@@ -4369,15 +4412,27 @@
             <div class="sum-right-col">
               <div class="e-card" style="padding:12px;">
                 <div class="e-card-title" style="margin-bottom:8px;"><span>${tr("Po tipu aktivnosti", "By activity type")}</span></div>
-                ${typeRows.length ? `
+                ${typeRows.length ? (() => {
+                  const bikeSubKeys = ["bike_mtb", "bike_gravel", "bike_road", "bike_ride"];
+                  const bikeSubRows = bikeSubKeys.map(k => sp.byType[k]).filter(r => r && r.cnt > 0);
+                  const bikeTot = bikeSubRows.reduce((a, r) => ({ cnt: a.cnt + r.cnt, km: a.km + r.km, dur: a.dur + r.dur, ele: a.ele + r.ele }), { cnt: 0, km: 0, dur: 0, ele: 0 });
+                  const hikeRow = sp.byType.hike && sp.byType.hike.cnt > 0 ? sp.byType.hike : null;
+                  const walkRow = sp.byType.walk && sp.byType.walk.cnt > 0 ? sp.byType.walk : null;
+                  return `
                   <div class="tbl-wrap" style="max-height:none;overflow:visible;">
                     <table class="stbl sum-tbl">
                       <thead><tr><th>${tr("Tip", "Type")}</th><th>${tr("Udaljenost", "Distance")}</th><th>${tr("Trajanje", "Duration")}</th><th>${tr("Uspon", "Elevation")}</th><th>${tr("Akt.", "Act.")}</th></tr></thead>
                       <tbody>
-                        ${typeRows.map(r => `<tr><td><span class="sport-pill ${esc(r.c)}">${esc(CATS[r.c].label)}</span></td><td style="color:var(--m-dist);font-weight:600;">${fmtDist(r.km)}</td><td>${fmtDur(r.dur)}</td><td style="color:var(--m-ele);">${fmtEle(r.ele)}</td><td><b>${r.cnt}</b></td></tr>`).join("")}
+                        ${bikeTot.cnt ? `
+                          <tr class="sum-grp-row"><td><span style="display:inline-flex;align-items:center;gap:6px;">${ic("bike")} ${tr("Biciklizam (ukupno)", "Cycling (total)")}</span></td><td style="color:var(--m-dist);">${fmtDist(bikeTot.km)}</td><td>${fmtDur(bikeTot.dur)}</td><td style="color:var(--m-ele);">${fmtEle(bikeTot.ele)}</td><td><b>${bikeTot.cnt}</b></td></tr>
+                          ${bikeSubRows.map(r => `<tr class="sum-sub-row"><td><span class="sport-pill ${esc(r.c)}">${esc(r.c === "bike_ride" ? tr("Opći / Gradski", "General / City") : CATS[r.c].label)}</span></td><td style="color:var(--m-dist);font-weight:600;">${fmtDist(r.km)}</td><td>${fmtDur(r.dur)}</td><td style="color:var(--m-ele);">${fmtEle(r.ele)}</td><td><b>${r.cnt}</b></td></tr>`).join("")}
+                        ` : ""}
+                        ${hikeRow ? `<tr class="sum-grp-row"><td><span class="sport-pill hike">${ic("mountain")} ${esc(CATS.hike.label)}</span></td><td style="color:var(--m-dist);">${fmtDist(hikeRow.km)}</td><td>${fmtDur(hikeRow.dur)}</td><td style="color:var(--m-ele);">${fmtEle(hikeRow.ele)}</td><td><b>${hikeRow.cnt}</b></td></tr>` : ""}
+                        ${walkRow ? `<tr class="sum-grp-row"><td><span class="sport-pill walk">${ic("hike")} ${esc(CATS.walk.label)}</span></td><td style="color:var(--m-dist);">${fmtDist(walkRow.km)}</td><td>${fmtDur(walkRow.dur)}</td><td style="color:var(--m-ele);">${fmtEle(walkRow.ele)}</td><td><b>${walkRow.cnt}</b></td></tr>` : ""}
                       </tbody>
                     </table>
-                  </div>` : `<div style="font-size:13px;color:var(--muted);">${tr("Nema aktivnosti u odabranom razdoblju.", "No activities in the selected period.")}</div>`}
+                  </div>`;
+                })() : `<div style="font-size:13px;color:var(--muted);">${tr("Nema aktivnosti u odabranom razdoblju.", "No activities in the selected period.")}</div>`}
               </div>
 
               ${sp.periodTracks.length ? `
@@ -4401,6 +4456,8 @@
           btn.onclick = () => { sumViewType = btn.dataset.sv; sumBreakPage = 1; sumActPage = 1; renderStatsBody(); };
         });
         document.getElementById("sumCatSel").onchange = (e) => { sumCatFilter = e.target.value; sumBreakPage = 1; sumActPage = 1; renderStatsBody(); };
+        const sumNc = document.getElementById("sumNoCommuteChk");
+        if (sumNc) sumNc.onchange = (e) => { sumNoCommute = !!e.target.checked; sumBreakPage = 1; sumActPage = 1; renderStatsBody(); };
         document.getElementById("sumPrevBtn").onclick = () => shiftSumAnchor(-1);
         document.getElementById("sumNextBtn").onclick = () => shiftSumAnchor(1);
         document.getElementById("sumDateInput").onchange = (e) => { if (e.target.value) { sumAnchorIso = e.target.value; sumBreakPage = 1; sumActPage = 1; renderStatsBody(); } };
@@ -4421,11 +4478,15 @@
 
       else if (activeTab === "years") {
         const yrTracks = TRACKS.filter(t => matchesActGroup(t, yearsActFilter));
+        const totalHikeKm = TRACKS.filter(t => t.c === "hike").reduce((s, t) => s + t.km, 0);
+        const totalWalkKm = TRACKS.filter(t => t.c === "walk").reduce((s, t) => s + t.km, 0);
         const byYear = {};
         yrTracks.forEach(t => {
-          if (!byYear[t.y]) byYear[t.y] = { y: t.y, bc:0, bkm:0, fc:0, fkm:0, ele:0, dur:0, maxT:null };
+          if (!byYear[t.y]) byYear[t.y] = { y: t.y, bc:0, bkm:0, hc:0, hkm:0, wc:0, wkm:0, ele:0, dur:0, maxT:null };
           const Y = byYear[t.y];
-          if (CATS[t.c].group === "bike") { Y.bc++; Y.bkm += t.km; } else { Y.fc++; Y.fkm += t.km; }
+          if (CATS[t.c].group === "bike") { Y.bc++; Y.bkm += t.km; }
+          else if (t.c === "hike") { Y.hc++; Y.hkm += t.km; }
+          else { Y.wc++; Y.wkm += t.km; }
           Y.ele += (t.ele || 0); Y.dur += (t.dur || 0);
           if (!Y.maxT || t.km > Y.maxT.km) Y.maxT = t;
         });
@@ -4433,49 +4494,67 @@
         if (yRows.length && !yRows.some(r => r.y === selectedStatsYear)) {
           selectedStatsYear = yRows[yRows.length - 1].y;
         }
-        const maxYearKm = Math.max(1, ...yRows.map(r => r.bkm + r.fkm));
+        const maxYearKm = Math.max(1, ...yRows.map(r => r.bkm + r.hkm + r.wkm));
 
-        const mRows = Array.from({ length: 12 }, (_, idx) => ({ m: idx + 1, bc:0, bkm:0, fc:0, fkm:0, ele:0, dur:0 }));
+        const mRows = Array.from({ length: 12 }, (_, idx) => ({ m: idx + 1, bc:0, bkm:0, hc:0, hkm:0, wc:0, wkm:0, ele:0, dur:0 }));
         yrTracks.filter(t => t.y === selectedStatsYear).forEach(t => {
           const M = mRows[t.m - 1];
-          if (CATS[t.c].group === "bike") { M.bc++; M.bkm += t.km; } else { M.fc++; M.fkm += t.km; }
+          if (CATS[t.c].group === "bike") { M.bc++; M.bkm += t.km; }
+          else if (t.c === "hike") { M.hc++; M.hkm += t.km; }
+          else { M.wc++; M.wkm += t.km; }
           M.ele += (t.ele || 0); M.dur += (t.dur || 0);
         });
-        const maxMonthKm = Math.max(1, ...mRows.map(r => r.bkm + r.fkm));
+        const maxMonthKm = Math.max(1, ...mRows.map(r => r.bkm + r.hkm + r.wkm));
         const filtKm = yrTracks.reduce((s, t) => s + t.km, 0);
         const filtEle = yrTracks.reduce((s, t) => s + (t.ele || 0), 0);
         const filtHrs = yrTracks.reduce((s, t) => s + (t.dur || 0), 0) / 3600;
-        const yrFilterLbl = yearsActFilter === "bike" ? tr("Samo Biciklizam", "Cycling only") : (yearsActFilter === "foot" ? tr("Samo Pješačenje", "Foot only") : tr("Sve aktivnosti", "All activities"));
+        const yrFilterLbl = statsFilterLabel(yearsActFilter);
         const ms = getMonthsShort();
+        const bikeFiltered = isBikeFilterVal(yearsActFilter);
+        const legendHtml = `<span><span class="stats-legend-dot" style="background:#38bdf8;"></span>${tr("Biciklizam", "Cycling")}<span class="stats-legend-dot" style="background:#ea580c;"></span>${tr("Planinarenje", "Hiking")}<span class="stats-legend-dot" style="background:#059669;"></span>${tr("Hodanje", "Walking")}</span>`;
 
         body.innerHTML = `
           <div class="stats-kpi">
-            <div class="sk-card clickable ${yearsActFilter === "bike" ? "filter-bike" : ""}" data-yfilter="bike" title="${tr("Klikni za filtriranje samo biciklističkih aktivnosti (ponovni klik miče filter)", "Click to filter cycling activities only (click again to clear)")}">
-              ${yearsActFilter === "bike" ? `<span class="sk-filter-tag">✓ ${tr("Filtrirano", "Filtered")}</span>` : ""}
+            <div class="sk-card clickable ${bikeFiltered ? "filter-bike" : ""}" data-yfilter="bike" title="${tr("Klikni za filtriranje svih biciklističkih aktivnosti", "Click to filter all cycling activities")}">
+              ${bikeFiltered ? `<span class="sk-filter-tag">${ic("check")} ${tr("Filtrirano", "Filtered")}</span>` : ""}
               <b>${fmtNum(Math.round(distVal(totalBikeKm)))} ${distUnit()}</b>
-              <span>${tr("Biciklizam", "Cycling")} (${TRACKS.filter(t=>CATS[t.c].group==="bike").length} ${tr("vožnji", "rides")})</span>
+              <span>${ic("bike")} ${tr("Biciklizam (sve)", "Cycling (all)")} (${TRACKS.filter(t=>CATS[t.c].group==="bike").length})</span>
             </div>
-            <div class="sk-card clickable ${yearsActFilter === "foot" ? "filter-foot" : ""}" data-yfilter="foot" title="${tr("Klikni za filtriranje samo pješačenja i planinarenja (ponovni klik miče filter)", "Click to filter hiking and walking only (click again to clear)")}">
-              ${yearsActFilter === "foot" ? `<span class="sk-filter-tag">✓ ${tr("Filtrirano", "Filtered")}</span>` : ""}
-              <b style="color:var(--m-cal);">${fmtNum(Math.round(distVal(totalFootKm)))} ${distUnit()}</b>
-              <span>${tr("Pješačenje / Hiking", "Walking / Hiking")} (${TRACKS.filter(t=>CATS[t.c].group==="foot").length})</span>
+            <div class="sk-card clickable ${yearsActFilter === "hike" ? "filter-hike" : ""}" data-yfilter="hike" title="${tr("Klikni za filtriranje samo planinarenja", "Click to filter hiking only")}">
+              ${yearsActFilter === "hike" ? `<span class="sk-filter-tag">${ic("check")} ${tr("Filtrirano", "Filtered")}</span>` : ""}
+              <b style="color:#fb923c;">${fmtNum(Math.round(distVal(totalHikeKm)))} ${distUnit()}</b>
+              <span>${ic("mountain")} ${tr("Planinarenje", "Hiking")} (${TRACKS.filter(t=>t.c==="hike").length})</span>
             </div>
-            <div class="sk-card"><b style="color:var(--m-ele);">+${fmtNum(eleVal(filtEle))} ${eleUnit()}</b><span>${tr("Ukupan uspon", "Total elevation")} · ${Math.round(filtHrs)} ${tr("sati", "hrs")}</span></div>
+            <div class="sk-card clickable ${yearsActFilter === "walk" ? "filter-walk" : ""}" data-yfilter="walk" title="${tr("Klikni za filtriranje samo hodanja i šetnji", "Click to filter walking only")}">
+              ${yearsActFilter === "walk" ? `<span class="sk-filter-tag">${ic("check")} ${tr("Filtrirano", "Filtered")}</span>` : ""}
+              <b style="color:#34d399;">${fmtNum(Math.round(distVal(totalWalkKm)))} ${distUnit()}</b>
+              <span>${ic("hike")} ${tr("Hodanje", "Walking")} (${TRACKS.filter(t=>t.c==="walk").length})</span>
+            </div>
             <div class="sk-card ${yearsActFilter !== "all" ? "clickable" : ""}" data-yfilter="all" title="${yearsActFilter !== "all" ? tr("Klikni za poništavanje filtera", "Click to clear filter") : ""}">
               <b style="color:var(--text);">${fmtNum(Math.round(distVal(filtKm)))} ${distUnit()}</b>
-              <span>${yearsActFilter === "all" ? tr("Sveukupno", "All-time") : `${tr("Filtrirano", "Filtered")} (${yrTracks.length}) · ${tr("klikni za reset", "click to reset")}`}</span>
+              <span>${yearsActFilter === "all" ? tr("Sveukupno", "All-time") : `${tr("Filtrirano", "Filtered")} (${yrTracks.length}) · ${tr("klikni za reset", "click to reset")}`} · +${fmtNum(eleVal(filtEle))} ${eleUnit()} · ${Math.round(filtHrs)} ${tr("h", "hrs")}</span>
             </div>
           </div>
+          ${bikeFiltered ? `
+          <div class="stats-sub-pills" style="margin-bottom:4px;">
+            <span style="font-size:11px;color:var(--muted);margin-right:4px;">${tr("Vrsta biciklizma:", "Cycling type:")}</span>
+            <button type="button" class="top10-pill ${yearsActFilter === "bike" ? "active" : ""}" data-ysub="bike">${tr("Sav biciklizam", "All cycling")}</button>
+            <button type="button" class="top10-pill ${yearsActFilter === "bike_mtb" ? "active" : ""}" data-ysub="bike_mtb">MTB</button>
+            <button type="button" class="top10-pill ${yearsActFilter === "bike_gravel" ? "active" : ""}" data-ysub="bike_gravel">Gravel</button>
+            <button type="button" class="top10-pill ${yearsActFilter === "bike_road" ? "active" : ""}" data-ysub="bike_road">${tr("Cesta", "Road")}</button>
+            <button type="button" class="top10-pill ${yearsActFilter === "bike_ride" ? "active" : ""}" data-ysub="bike_ride">${tr("Opći / Gradski", "General / City")}</button>
+          </div>` : ""}
           <div class="e-card">
-            <div class="sec-title"><span>${tr("Kilometri po godinama", "Distance by year")} · ${yrFilterLbl} (${tr("klikni godinu za mjesečni detalj", "click a year for monthly detail")})</span><span>${tr("Plava = Bicikl · Amber = Pješačenje", "Blue = Bike · Amber = Foot")}</span></div>
+            <div class="sec-title"><span>${tr("Kilometri po godinama", "Distance by year")} · ${yrFilterLbl} (${tr("klikni godinu za mjesečni detalj", "click a year for monthly detail")})</span>${legendHtml}</div>
             <div class="bars-wrap">
               ${yRows.map(r => {
                 const bH = Math.round((r.bkm / maxYearKm) * 115);
-                const fH = Math.round((r.fkm / maxYearKm) * 115);
+                const hH = Math.round((r.hkm / maxYearKm) * 115);
+                const wH = Math.round((r.wkm / maxYearKm) * 115);
                 return `
                   <div class="bar-col ${r.y === selectedStatsYear ? "active" : ""}" data-yr="${r.y}">
-                    <div class="bar-top">${Math.round(distVal(r.bkm + r.fkm))}</div>
-                    <div class="bar-stack"><div class="bar-seg-bike" style="height:${bH}px"></div><div class="bar-seg-foot" style="height:${fH}px"></div></div>
+                    <div class="bar-top">${Math.round(distVal(r.bkm + r.hkm + r.wkm))}</div>
+                    <div class="bar-stack"><div class="bar-seg-bike" style="height:${bH}px"></div><div class="bar-seg-hike" style="height:${hH}px"></div><div class="bar-seg-walk" style="height:${wH}px"></div></div>
                     <div class="bar-lbl">${r.y}</div>
                   </div>`;
               }).join("")}
@@ -4485,31 +4564,37 @@
             <div class="sec-title"><span>${APP_LANG === "en" ? `Monthly breakdown for ${selectedStatsYear}` : `Mjesečni pregled za ${selectedStatsYear}. godinu`} · ${yrFilterLbl}</span><button class="mini-btn" style="flex:0 0 auto;white-space:nowrap;padding:4px 12px;" id="filterYearBtn">${APP_LANG === "en" ? `Show ${selectedStatsYear} on map` : `Prikaži ${selectedStatsYear}. na karti`}</button></div>
             <div class="bars-wrap" style="height:125px;">
               ${mRows.map(r => {
-                const bH = Math.round((r.bkm / maxMonthKm) * 82), fH = Math.round((r.fkm / maxMonthKm) * 82);
-                return `<div class="bar-col"><div class="bar-top">${(r.bkm+r.fkm)>0?Math.round(distVal(r.bkm+r.fkm)):""}</div><div class="bar-stack"><div class="bar-seg-bike" style="height:${bH}px"></div><div class="bar-seg-foot" style="height:${fH}px"></div></div><div class="bar-lbl">${ms[r.m-1]}</div></div>`;
+                const bH = Math.round((r.bkm / maxMonthKm) * 82), hH = Math.round((r.hkm / maxMonthKm) * 82), wH = Math.round((r.wkm / maxMonthKm) * 82);
+                const totM = r.bkm + r.hkm + r.wkm;
+                return `<div class="bar-col"><div class="bar-top">${totM>0?Math.round(distVal(totM)):""}</div><div class="bar-stack"><div class="bar-seg-bike" style="height:${bH}px"></div><div class="bar-seg-hike" style="height:${hH}px"></div><div class="bar-seg-walk" style="height:${wH}px"></div></div><div class="bar-lbl">${ms[r.m-1]}</div></div>`;
               }).join("")}
             </div>
             <div class="tbl-wrap" style="margin-top:10px;max-height:190px;">
               <table class="stbl">
-                <thead><tr><th>${tr("Mjesec", "Month")}</th><th>${tr("Vožnje", "Rides")}</th><th>${tr("Bicikl", "Bike")} ${distUnit()}</th><th>${tr("Pješ.", "Foot")}</th><th>${tr("Pješ.", "Foot")} ${distUnit()}</th><th>${tr("Uspon", "Elev.")}</th><th>${tr("Sati", "Hours")}</th></tr></thead>
-                <tbody>${mRows.filter(r => r.bc + r.fc > 0).map(r => `<tr><td><b>${ms[r.m-1]} ${selectedStatsYear}</b></td><td>${r.bc}</td><td>${distVal(r.bkm).toFixed(1)}</td><td>${r.fc}</td><td>${distVal(r.fkm).toFixed(1)}</td><td>${fmtEle(r.ele, true)}</td><td>${(r.dur/3600).toFixed(1)} h</td></tr>`).join("")}</tbody>
+                <thead><tr><th>${tr("Mjesec", "Month")}</th><th>${tr("Bicikl", "Bike")}</th><th>${tr("Bicikl", "Bike")} ${distUnit()}</th><th>${tr("Planin.", "Hiking")}</th><th>${tr("Planin.", "Hiking")} ${distUnit()}</th><th>${tr("Hod.", "Walk")}</th><th>${tr("Hod.", "Walk")} ${distUnit()}</th><th>${tr("Uspon", "Elev.")}</th><th>${tr("Sati", "Hours")}</th></tr></thead>
+                <tbody>${mRows.filter(r => r.bc + r.hc + r.wc > 0).map(r => `<tr><td><b>${ms[r.m-1]} ${selectedStatsYear}</b></td><td>${r.bc}</td><td>${distVal(r.bkm).toFixed(1)}</td><td>${r.hc}</td><td>${distVal(r.hkm).toFixed(1)}</td><td>${r.wc}</td><td>${distVal(r.wkm).toFixed(1)}</td><td>${fmtEle(r.ele, true)}</td><td>${(r.dur/3600).toFixed(1)} h</td></tr>`).join("")}</tbody>
               </table>
             </div>
           </div>
           <div class="e-card">
             <div class="tbl-wrap" style="max-height:none;">
               <table class="stbl">
-                <thead><tr><th>${tr("Godina", "Year")}</th><th>${tr("Vožnje", "Rides")}</th><th>${tr("Bicikl", "Bike")} ${distUnit()}</th><th>${tr("Pješ.", "Foot")}</th><th>${tr("Pješ.", "Foot")} ${distUnit()}</th><th>${tr("Ukupno", "Total")} ${distUnit()}</th><th>${tr("Uspon", "Elev.")}</th><th>${tr("Sati", "Hours")}</th><th>${tr("Najdulja", "Longest")}</th></tr></thead>
-                <tbody>${[...yRows].reverse().map(r => `<tr class="yr-row ${r.y===selectedStatsYear?"active":""}" data-yr="${r.y}"><td><b>${r.y}</b></td><td>${r.bc}</td><td>${distVal(r.bkm).toFixed(1)}</td><td>${r.fc}</td><td>${distVal(r.fkm).toFixed(1)}</td><td><b>${distVal(r.bkm+r.fkm).toFixed(1)}</b></td><td>${fmtEle(r.ele, true)}</td><td>${(r.dur/3600).toFixed(1)} h</td><td>${r.maxT?`${fmtDist(r.maxT.km, 1)} (${esc(r.maxT.n)})`:"–"}</td></tr>`).join("")}</tbody>
+                <thead><tr><th>${tr("Godina", "Year")}</th><th>${tr("Bicikl", "Bike")}</th><th>${tr("Bicikl", "Bike")} ${distUnit()}</th><th>${tr("Planin.", "Hiking")}</th><th>${tr("Planin.", "Hiking")} ${distUnit()}</th><th>${tr("Hod.", "Walk")}</th><th>${tr("Hod.", "Walk")} ${distUnit()}</th><th>${tr("Ukupno", "Total")} ${distUnit()}</th><th>${tr("Uspon", "Elev.")}</th><th>${tr("Najdulja", "Longest")}</th></tr></thead>
+                <tbody>${[...yRows].reverse().map(r => `<tr class="yr-row ${r.y===selectedStatsYear?"active":""}" data-yr="${r.y}"><td><b>${r.y}</b></td><td>${r.bc}</td><td>${distVal(r.bkm).toFixed(1)}</td><td>${r.hc}</td><td>${distVal(r.hkm).toFixed(1)}</td><td>${r.wc}</td><td>${distVal(r.wkm).toFixed(1)}</td><td><b>${distVal(r.bkm+r.hkm+r.wkm).toFixed(1)}</b></td><td>${fmtEle(r.ele, true)}</td><td>${r.maxT?`${fmtDist(r.maxT.km, 1)} (${esc(r.maxT.n)})`:"–"}</td></tr>`).join("")}</tbody>
               </table>
             </div>
           </div>`;
         body.querySelectorAll("[data-yfilter]").forEach(el => {
           el.onclick = () => {
             const next = el.dataset.yfilter;
-            yearsActFilter = (next === "all" || yearsActFilter === next) ? "all" : next;
+            if (next === "all") yearsActFilter = "all";
+            else if (next === "bike") yearsActFilter = isBikeFilterVal(yearsActFilter) ? "all" : "bike";
+            else yearsActFilter = yearsActFilter === next ? "all" : next;
             renderStatsBody();
           };
+        });
+        body.querySelectorAll("[data-ysub]").forEach(el => {
+          el.onclick = () => { yearsActFilter = el.dataset.ysub; renderStatsBody(); };
         });
         body.querySelectorAll("[data-yr]").forEach(el => { el.onclick = () => { selectedStatsYear = parseInt(el.dataset.yr, 10); renderStatsBody(); }; });
         const fyBtn = document.getElementById("filterYearBtn");
@@ -4615,7 +4700,7 @@
         const maxMonthAvgKm = Math.max(1, ...mAgg.map(r => (r.bkm + r.fkm) / nYrs));
         const maxBuckCnt = Math.max(1, ...bBuckets.map(b => b.cnt));
         const topList = TRACKS
-          .filter(t => top10Cat === "all" ? true : CATS[t.c].group === top10Cat)
+          .filter(t => matchesActGroup(t, top10Cat))
           .sort((a, b) => {
             if (top10Sort === "km") return b.km - a.km;
             if (top10Sort === "ele") return (b.ele || 0) - (a.ele || 0);
@@ -4690,9 +4775,7 @@
             <div class="top10-head">
               <div class="sec-title" style="margin-bottom:0;"><span>${tr("Top 10 najzahtjevnijih tura", "Top 10 toughest tours")}</span></div>
               <div class="top10-pills">
-                <button class="top10-pill ${top10Cat === "all" ? "active" : ""}" data-t10cat="all">${tr("Sve", "All")}</button>
-                <button class="top10-pill ${top10Cat === "bike" ? "active" : ""}" data-t10cat="bike">${ic("bike")} ${tr("Bicikl", "Bike")}</button>
-                <button class="top10-pill ${top10Cat === "foot" ? "active" : ""}" data-t10cat="foot">${ic("hike")} ${tr("Hodanje / Planinarenje", "Walking / Hiking")}</button>
+                ${buildActFilterPillsHtml("data-t10cat", top10Cat)}
                 <span style="color:var(--border);margin:0 2px;">|</span>
                 <button class="top10-pill ${top10Sort === "effort" ? "active" : ""}" data-t10sort="effort">${ic("flame")} ${tr("Zahtjevnost", "Effort")}</button>
                 <button class="top10-pill ${top10Sort === "ele" ? "active" : ""}" data-t10sort="ele">${ic("mountain")} ${tr("Po usponu", "By elev.")} (+${eleUnit()})</button>
@@ -4718,14 +4801,17 @@
       }
 
       else if (activeTab === "records") {
-        const bikes = TRACKS.filter(t => CATS[t.c].group === "bike");
-        const foots = TRACKS.filter(t => CATS[t.c].group === "foot");
+        const bikesAll = TRACKS.filter(t => CATS[t.c].group === "bike");
+        const bikes = bikesAll.filter(t => matchesActGroup(t, recBikeFilter));
+        const hikes = TRACKS.filter(t => t.c === "hike");
+        const walks = TRACKS.filter(t => t.c === "walk");
         const recLongestBike = [...bikes].sort((a,b)=>b.km-a.km)[0];
         const recClimbBike   = [...bikes].sort((a,b)=>b.ele-a.ele)[0];
         const recFastBike    = [...bikes].filter(t=>t.km>=10).sort((a,b)=>b.spd-a.spd)[0];
         const recDurBike     = [...bikes].sort((a,b)=>b.dur-a.dur)[0];
-        const recLongestFoot = [...foots].sort((a,b)=>b.km-a.km)[0];
-        const recClimbFoot   = [...foots].sort((a,b)=>b.ele-a.ele)[0];
+        const recLongestHike = [...hikes].sort((a,b)=>b.km-a.km)[0];
+        const recClimbHike   = [...hikes].sort((a,b)=>b.ele-a.ele)[0];
+        const recLongestWalk = [...walks].sort((a,b)=>b.km-a.km)[0];
 
         // Best month & streaks
         const byMonth = {}, byWeek = {};
@@ -4752,7 +4838,7 @@
 
         // Eddingtonov broj (biciklizam)
         const bikeByDay = {};
-        bikes.forEach(t => { bikeByDay[t.d] = (bikeByDay[t.d] || 0) + distVal(t.km || 0); });
+        bikesAll.forEach(t => { bikeByDay[t.d] = (bikeByDay[t.d] || 0) + distVal(t.km || 0); });
         const dayKms = Object.values(bikeByDay).sort((a, b) => b - a);
         let eddington = 0;
         for (let i = 0; i < dayKms.length; i++) {
@@ -4797,13 +4883,28 @@
 
         const ms = getMonthsShort();
         body.innerHTML = `
+          <div class="e-card" style="padding:10px 12px;">
+            <div class="sec-title" style="margin-bottom:6px;">
+              <span>${ic("bike")} ${tr("Rekordi — Biciklizam", "Records — Cycling")} (${statsFilterLabel(recBikeFilter)})</span>
+              <div class="top10-pills">
+                <button type="button" class="top10-pill ${recBikeFilter === "bike" ? "active" : ""}" data-recbike="bike">${tr("Sav biciklizam", "All cycling")}</button>
+                <button type="button" class="top10-pill ${recBikeFilter === "bike_mtb" ? "active" : ""}" data-recbike="bike_mtb">MTB</button>
+                <button type="button" class="top10-pill ${recBikeFilter === "bike_gravel" ? "active" : ""}" data-recbike="bike_gravel">Gravel</button>
+                <button type="button" class="top10-pill ${recBikeFilter === "bike_road" ? "active" : ""}" data-recbike="bike_road">${tr("Cesta", "Road")}</button>
+                <button type="button" class="top10-pill ${recBikeFilter === "bike_ride" ? "active" : ""}" data-recbike="bike_ride">${tr("Opći / Gradski", "General / City")}</button>
+              </div>
+            </div>
+            <div class="stats-kpi">
+              ${card(tr("Najdulja vožnja", "Longest ride"), recLongestBike, recLongestBike ? fmtDist(recLongestBike.km) : "", "var(--m-dist)")}
+              ${card(tr("Najveći uspon (bicikl)", "Biggest climb (bike)"), recClimbBike, recClimbBike ? fmtEle(recClimbBike.ele, true) : "", "var(--m-ele)")}
+              ${card(isImperial() ? tr("Najbrža vožnja (≥6 mi)", "Fastest ride (≥6 mi)") : tr("Najbrža vožnja (≥10 km)", "Fastest ride (≥10 km)"), recFastBike, recFastBike ? fmtSpd(recFastBike.spd) : "", "var(--m-spd)")}
+              ${card(tr("Najdulje trajanje", "Longest duration"), recDurBike, recDurBike ? fmtDur(recDurBike.dur) : "", "var(--m-time)")}
+            </div>
+          </div>
           <div class="stats-kpi">
-            ${card(tr("Najdulja vožnja", "Longest ride"), recLongestBike, recLongestBike ? fmtDist(recLongestBike.km) : "", "var(--m-dist)")}
-            ${card(tr("Najveći uspon (bicikl)", "Biggest climb (bike)"), recClimbBike, recClimbBike ? fmtEle(recClimbBike.ele, true) : "", "var(--m-ele)")}
-            ${card(isImperial() ? tr("Najbrža vožnja (≥6 mi)", "Fastest ride (≥6 mi)") : tr("Najbrža vožnja (≥10 km)", "Fastest ride (≥10 km)"), recFastBike, recFastBike ? fmtSpd(recFastBike.spd) : "", "var(--m-spd)")}
-            ${card(tr("Najdulje trajanje", "Longest duration"), recDurBike, recDurBike ? fmtDur(recDurBike.dur) : "", "var(--m-time)")}
-            ${card(tr("Najdulje pješačenje/hike", "Longest walk/hike"), recLongestFoot, recLongestFoot ? fmtDist(recLongestFoot.km) : "", "var(--m-cal)")}
-            ${card(tr("Najveći uspon (hike)", "Biggest climb (hike)"), recClimbFoot, recClimbFoot ? fmtEle(recClimbFoot.ele, true) : "", "var(--m-ele)")}
+            ${card(tr("Najdulji pohod (planinarenje)", "Longest hike"), recLongestHike, recLongestHike ? fmtDist(recLongestHike.km) : "", "#fb923c")}
+            ${card(tr("Najveći uspon (planinarenje)", "Biggest climb (hiking)"), recClimbHike, recClimbHike ? fmtEle(recClimbHike.ele, true) : "", "#fb923c")}
+            ${card(tr("Najdulja šetnja (hodanje)", "Longest walk"), recLongestWalk, recLongestWalk ? fmtDist(recLongestWalk.km) : "", "#34d399")}
             ${bestMonth ? `<div class="sk-card"><b style="color:var(--m-dist);">${fmtDist(bestMonth[1], 0)}</b><span>${tr("Najbolji mjesec:", "Best month:")} ${esc(bestMonth[0])}</span></div>` : ""}
             ${bestWeek ? `<div class="sk-card"><b style="color:var(--m-dist);">${fmtDist(bestWeek[1], 0)}</b><span>${tr("Najbolji tjedan:", "Best week:")} ${esc(bestWeek[0])}</span></div>` : ""}
             <div class="sk-card"><b style="color:var(--wx-hot);">${maxDayStreak} ${tr("dana", "days")}</b><span>${tr("Najdulji dnevni niz aktivnosti", "Longest daily streak")}</span></div>
@@ -4828,6 +4929,7 @@
             </svg>
           </div>`;
         body.querySelectorAll("[data-ytdact]").forEach(el => { el.onclick = () => { ytdActFilter = el.dataset.ytdact; renderStatsBody(); }; });
+        body.querySelectorAll("[data-recbike]").forEach(el => { el.onclick = () => { recBikeFilter = el.dataset.recbike; renderStatsBody(); }; });
         body.querySelectorAll("[data-jump]").forEach(el => { el.onclick = () => toggleStatsTrackPreview(el.dataset.jump, el); });
       }
 
@@ -6490,6 +6592,33 @@
       });
     }
 
+    function isSelfHostedRuntime() {
+      return !isStaticHosted && !DEMO_ONLY;
+    }
+    function getStoredApiToken() {
+      if (!isSelfHostedRuntime()) return "";
+      try {
+        const ls = localStorage.getItem("moje_rute_api_token") || "";
+        if (ls) return ls;
+        const ss = sessionStorage.getItem("moje_rute_api_token") || "";
+        if (ss) {
+          try { localStorage.setItem("moje_rute_api_token", ss); } catch (_) {}
+          try { sessionStorage.removeItem("moje_rute_api_token"); } catch (_) {}
+          return ss;
+        }
+      } catch (_) {}
+      return "";
+    }
+    function setStoredApiToken(tok) {
+      if (!isSelfHostedRuntime()) return;
+      const val = String(tok || "").trim();
+      try {
+        if (val) localStorage.setItem("moje_rute_api_token", val);
+        else localStorage.removeItem("moje_rute_api_token");
+      } catch (_) {}
+      try { sessionStorage.removeItem("moje_rute_api_token"); } catch (_) {}
+    }
+
     async function apiFetch(url, options = {}) {
       const { silent = false, ...fetchOpts } = options;
       const makeHeaders = (tok) => {
@@ -6497,20 +6626,23 @@
         if (tok) h.set("X-API-Token", tok);
         return h;
       };
-      let tok = "";
-      try { tok = sessionStorage.getItem("moje_rute_api_token") || ""; } catch (_) {}
+      let tok = getStoredApiToken();
       let resp = await fetch(url, { ...fetchOpts, headers: makeHeaders(tok) });
       if (resp.status === 401 && !silent) {
         const entered = prompt(tr("API zahtijeva token (MOJE_RUTE_API_TOKEN):", "API requires token (MOJE_RUTE_API_TOKEN):"), "");
         if (entered && entered.trim()) {
           tok = entered.trim();
-          try { sessionStorage.setItem("moje_rute_api_token", tok); } catch (_) {}
           resp = await fetch(url, { ...fetchOpts, headers: makeHeaders(tok) });
           if (resp.ok) {
+            setStoredApiToken(tok);
             serverAuthRequired = false;
             serverTokenValid = true;
             renderHomeSourceCard();
+          } else if (resp.status === 401) {
+            setStoredApiToken("");
           }
+        } else if (tok) {
+          setStoredApiToken("");
         }
       }
       return resp;
@@ -10393,13 +10525,13 @@
         renderHomeSourceCard();
         return;
       }
-      let tokHealth = "";
-      try { tokHealth = sessionStorage.getItem("moje_rute_api_token") || ""; } catch (_) {}
+      const tokHealth = getStoredApiToken();
       const healthHeaders = tokHealth ? { "X-API-Token": tokHealth } : {};
       fetch("/api/health", { method: "GET", headers: healthHeaders }).then(r => {
         serverApiAvailable = r.ok || r.status === 401;
         serverAuthRequired = (r.status === 401);
         serverTokenValid = r.ok;
+        if (r.status === 401 && tokHealth) setStoredApiToken("");
         document.getElementById("syncLatestBtn").style.display = serverApiAvailable ? "" : "none";
         renderHomeSourceCard();
       }).catch(() => {
@@ -10412,23 +10544,23 @@
       const homeTokBtn = document.getElementById("homeApiTokenBtn");
       if (homeTokBtn) {
         homeTokBtn.onclick = async () => {
-          const entered = prompt("Unesi API token (MOJE_RUTE_API_TOKEN):", "");
+          const entered = prompt(tr("Unesi API token (MOJE_RUTE_API_TOKEN):", "Enter API token (MOJE_RUTE_API_TOKEN):"), "");
           if (!entered || !entered.trim()) return;
           const tok = entered.trim();
           try {
             const r = await fetch("/api/health", { method: "GET", headers: { "X-API-Token": tok } });
             if (r.ok) {
-              try { sessionStorage.setItem("moje_rute_api_token", tok); } catch (_) {}
+              setStoredApiToken(tok);
               serverApiAvailable = true;
               serverAuthRequired = false;
               serverTokenValid = true;
               renderHomeSourceCard();
-              showSyncToast("API token potvrđen.", "ok");
+              showSyncToast(tr("API token potvrđen.", "API token confirmed."), "ok");
             } else {
-              showSyncToast("Neispravan API token.", "err");
+              showSyncToast(tr("Neispravan API token.", "Invalid API token."), "err");
             }
           } catch (_) {
-            showSyncToast("Poslužitelj nije dostupan.", "err");
+            showSyncToast(tr("Poslužitelj nije dostupan.", "Server is not available."), "err");
           }
         };
       }

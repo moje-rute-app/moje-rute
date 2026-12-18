@@ -158,10 +158,10 @@ The route card is what a single activity page is on Strava. On a computer it sit
 
 Stats has seven tabs:
 
-1. **Summary:** week, month, year or all time, with a day-by-day or month-by-month table. Use the arrows to move between periods.
-2. **Years & Months:** distance charts by year and month. Clicking the *Cycling* or *Walking / Hiking* card filters the charts.
+1. **Summary:** week, month, year or all time, with a day-by-day or month-by-month table and a hierarchical breakdown by activity type (**Cycling (all)** with *MTB*, *Gravel*, *Road*, *General / City* subtypes, plus separate **Hiking** and **Walking** and a **No commutes** toggle). Use the arrows to move between periods.
+2. **Years & Months:** distance charts by year and month with separate cards and colours for *Cycling (all)* (plus cycling subtype filters), *Hiking* and *Walking*. Clicking a card filters the charts.
 3. **Calendar:** the whole year as a grid of days, so you see when you were active.
-4. **Records & YTD:** longest ride, biggest climb, longest streak of consecutive days, Eddington number and this year compared with previous years up to the same date.
+4. **Records & YTD:** separate records for cycling (all or by *MTB*, *Gravel*, *Road*, *General*), hiking and walking, plus longest streak of consecutive days, Eddington number and this year compared with previous years up to the same date.
 5. **Analysis & Trends:** which weekdays and months are your most active, ride lengths, weather extremes and your 10 toughest tours.
 6. **Training & HR:** similar to Strava's *Fitness & Freshness*. **Fitness** shows long-term fitness, **Fatigue** the load of the last few days, and **Form** the difference (positive means rested). For more accurate zones, enter your maximum and resting heart rate.
 7. **Gear:** distance per bike and shoes plus service intervals for parts.

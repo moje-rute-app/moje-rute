@@ -535,8 +535,12 @@
     .sk-card.clickable:hover { border-color: var(--accent); background: var(--card-hover); transform: translateY(-1px); }
     .sk-card.filter-bike { border-color: var(--accent); background: rgba(0, 124, 195, 0.14); box-shadow: 0 0 0 1px rgba(41, 169, 248, 0.32), 0 8px 20px rgba(0, 124, 195, 0.16); }
     .sk-card.filter-foot { border-color: var(--m-cal); background: rgba(245, 158, 11, 0.12); box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.32), 0 8px 20px rgba(245, 158, 11, 0.12); }
+    .sk-card.filter-hike { border-color: #ea580c; background: rgba(234, 88, 12, 0.14); box-shadow: 0 0 0 1px rgba(234, 88, 12, 0.32), 0 8px 20px rgba(234, 88, 12, 0.12); }
+    .sk-card.filter-walk { border-color: #059669; background: rgba(5, 150, 105, 0.14); box-shadow: 0 0 0 1px rgba(5, 150, 105, 0.32), 0 8px 20px rgba(5, 150, 105, 0.12); }
     .sk-filter-tag { position: absolute; top: 8px; right: 9px; font-size: 9.5px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: rgba(41, 169, 248, 0.20); color: var(--accent); }
     .sk-card.filter-foot .sk-filter-tag { background: rgba(245, 158, 11, 0.20); color: var(--m-cal); }
+    .sk-card.filter-hike .sk-filter-tag { background: rgba(234, 88, 12, 0.22); color: #fb923c; }
+    .sk-card.filter-walk .sk-filter-tag { background: rgba(5, 150, 105, 0.22); color: #34d399; }
 
     .chart-card { background: var(--panel-inset); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
     .bars-wrap { display: flex; align-items: flex-end; gap: 6px; height: 155px; padding-top: 18px; overflow-x: auto; }
@@ -545,6 +549,12 @@
     .bar-stack { width: 22px; display: flex; flex-direction: column-reverse; border-radius: 4px 4px 0 0; overflow: hidden; background: rgba(148,163,184,0.12); }
     .bar-seg-bike { background: linear-gradient(180deg, #38bdf8, #007cc3); width: 100%; }
     .bar-seg-foot { background: linear-gradient(180deg, #fbbf24, #d97706); width: 100%; }
+    .bar-seg-hike { background: linear-gradient(180deg, #fb923c, #ea580c); width: 100%; }
+    .bar-seg-walk { background: linear-gradient(180deg, #34d399, #059669); width: 100%; }
+    .stats-sub-pills { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-top: 6px; }
+    .stats-legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin: 0 4px 0 8px; vertical-align: middle; }
+    table.stbl tr.sum-grp-row td { background: rgba(56, 189, 248, 0.06); font-weight: 700; }
+    table.stbl tr.sum-sub-row td:first-child { padding-left: 24px; }
     .bar-top { font-size: 10px; color: var(--muted); margin-bottom: 3px; }
     .bar-lbl { font-size: 10.5px; color: var(--muted); margin-top: 5px; }
 
@@ -1849,6 +1859,6 @@
   <script src="tracks_data.demo.js"></script>
   <script src="cloud-config.js"></script>
   <script src="cloud-account.js?v=047f23ae"></script>
-  <script src="app.js?v=c5c4c3d0"></script>
+  <script src="app.js?v=01c3ffd1"></script>
 </body>
 </html>

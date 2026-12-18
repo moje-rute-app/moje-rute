@@ -2892,3 +2892,18 @@ test("Usporedba prolazaka: klik na redak/točku otvara oblačić, gumb ↗ otvar
   assert.ok(script.includes('cmpDirSameBtn') && script.includes('cmpDirBothBtn'), "zaglavlje modala mora nuditi prebacivanje Isti smjer / Oba smjera");
   assert.ok(script.includes('pop.classList.add("hidden")'), "klik izvan oblačića ili Escape mora sakriti oblačić");
 });
+
+test("Self-hosted API token: pamti se u localStorage samo izvan statičnog/demo moda", () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("function getStoredApiToken()") && script.includes("function setStoredApiToken(tok)"), "helperi za trajni API token moraju postojati");
+  assert.ok(script.includes("if (!isSelfHostedRuntime()) return") && script.includes('localStorage.setItem("moje_rute_api_token"'), "token se pamti u localStorage isključivo na self-hosted instanci");
+  assert.ok(!script.includes('sessionStorage.setItem("moje_rute_api_token"'), "token se više ne sprema samo u sessionStorage");
+});
+
+test("Statistika: hijerarhijski filtri (Biciklizam sve -> MTB/Gravel/Cesta/Opći) i odvojeno Planinarenje/Hodanje", () => {
+  const { script } = extractInlineAppScript();
+  assert.ok(script.includes("function matchesActGroup(t, grp, noCommute = false)") && script.includes("isBikeFilterVal("), "matchesActGroup mora podržavati podtipove biciklizma, planinarenje, hodanje i Bez commutinga");
+  assert.ok(script.includes('value="bike"') && script.includes('id="sumNoCommuteChk"') && script.includes("sum-grp-row"), "Sažetak mora imati Biciklizam (sve), Bez commutinga i hijerarhijsku tablicu");
+  assert.ok(script.includes('data-yfilter="hike"') && script.includes('data-yfilter="walk"') && script.includes("bar-seg-hike") && script.includes("bar-seg-walk"), "Godine moraju odvojiti Planinarenje i Hodanje");
+  assert.ok(script.includes('data-recbike="bike_mtb"') && script.includes("Najdulja šetnja (hodanje)"), "Rekordi moraju odvojiti biciklističke podtipove, planinarenje i hodanje");
+});
