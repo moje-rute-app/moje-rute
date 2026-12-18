@@ -9,7 +9,7 @@ import json
 import pathlib
 import sys
 
-BASE = "https://moje-rute-app.github.io/moje-rute/"
+BASE = "https://mojerute.app/"
 root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "_pages")
 # HR slug -> EN slug (ista mapa kao overrides/main.html; test čuva usklađenost).
 HR_TO_EN = {k + "/": v + "/" for k, v in json.loads((pathlib.Path(__file__).with_name("docs_en_slugs.json")).read_text(encoding="utf-8")).items()}

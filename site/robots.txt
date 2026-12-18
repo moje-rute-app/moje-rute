@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://moje-rute-app.github.io/moje-rute/sitemap.xml
+Sitemap: https://mojerute.app/sitemap.xml

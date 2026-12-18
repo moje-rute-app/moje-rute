@@ -1609,8 +1609,8 @@ test("fix/i18n-2: guard za prijevode u index.html, fmtNum bez hardkodiranog hr-H
   const sitePath = path.join(ROOT, "site", "index.html");
   if (fs.existsSync(sitePath)) {
     const siteHtml = fs.readFileSync(sitePath, "utf8");
-    assert.ok(siteHtml.includes('<link rel="canonical" href="https://moje-rute-app.github.io/moje-rute/" />'), "site/index.html mora imati statični canonical");
-    assert.ok(siteHtml.includes('hreflang="en" href="https://moje-rute-app.github.io/moje-rute/en/"'), "site/index.html mora imati hreflang za /en/");
+    assert.ok(siteHtml.includes('<link rel="canonical" href="https://mojerute.app/" />'), "site/index.html mora imati statični canonical");
+    assert.ok(siteHtml.includes('hreflang="en" href="https://mojerute.app/en/"'), "site/index.html mora imati hreflang za /en/");
     const siteEnPath = path.join(ROOT, "site", "en", "index.html");
     assert.ok(fs.existsSync(siteEnPath), "Nedostaje statični site/en/index.html");
     const siteEnHtml = fs.readFileSync(siteEnPath, "utf8");
@@ -2194,7 +2194,7 @@ test("docs: gumb Otvori aplikaciju u zaglavlju vodi u aplikaciju, nav ima samo d
   if (fs.existsSync(altPath)) {
     const altHtml = fs.readFileSync(altPath, "utf8");
     assert.ok(altHtml.includes('class="mr-docs-app-btn"'), "Zaglavlje dokumentacije mora imati gumb .mr-docs-app-btn");
-    assert.ok(altHtml.includes("https://moje-rute-app.github.io/moje-rute/app/?app=1"), "Gumb mora voditi na /app/?app=1");
+    assert.ok(altHtml.includes("https://mojerute.app/app/?app=1"), "Gumb mora voditi na /app/?app=1");
     assert.ok(altHtml.includes("mr-lang-btn") && altHtml.includes("mr-lang-code"), "Izbornik jezika mora imati vidljivu HR/EN oznaku");
     for (const [hrSlug, enSlug] of Object.entries(DOCS_EN_SLUGS)) {
       assert.ok(altHtml.includes(`"${hrSlug}/": "${enSlug}/"`), `alternate.html mora mapirati ${hrSlug}/ -> ${enSlug}/`);
@@ -2605,7 +2605,7 @@ test("site: SEO, pristupačnost (redoslijed naslova, jedinstveni linkovi) i FAQP
   if (fs.existsSync(path.join(ROOT, "site", "index.html"))) {
     assert.ok(fs.existsSync(robotsPath), "Nedostaje site/robots.txt");
     const robots = fs.readFileSync(robotsPath, "utf8");
-    assert.ok(robots.includes("Sitemap: https://moje-rute-app.github.io/moje-rute/sitemap.xml"), "robots.txt mora sadržavati Sitemap URL");
+    assert.ok(robots.includes("Sitemap: https://mojerute.app/sitemap.xml"), "robots.txt mora sadržavati Sitemap URL");
   }
 });
 
@@ -2933,6 +2933,10 @@ test("Self-hosted API token: getStoredApiToken radi izvan init callbacka (bez Re
   pages.api.setStoredApiToken("x");
   assert.equal(pages.localStorage.getItem("moje_rute_api_token"), null, "github.io: token se ne sprema");
   assert.equal(pages.api.getStoredApiToken(), "");
+  const custom = run("mojerute.app");
+  custom.api.setStoredApiToken("x");
+  assert.equal(custom.localStorage.getItem("moje_rute_api_token"), null, "mojerute.app: token se ne sprema");
+  assert.equal(custom.api.getStoredApiToken(), "");
 });
 
 test("Statistika: hijerarhijski filtri (Biciklizam sve -> MTB/Gravel/Cesta/Opći) i odvojeno Planinarenje/Hodanje", () => {

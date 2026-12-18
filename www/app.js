@@ -6593,7 +6593,7 @@
     }
 
     function isStaticHostedRuntime() {
-      return /(?:^|\.)(github\.io|pages\.dev)$/i.test(location.hostname) || location.protocol === "file:" || GoogleDriveSync.hasEmbeddedClientId();
+      return /(?:^|\.)(github\.io|pages\.dev|mojerute\.app)$/i.test(location.hostname) || location.protocol === "file:" || GoogleDriveSync.hasEmbeddedClientId();
     }
     function isSelfHostedRuntime() {
       return !isStaticHostedRuntime() && !DEMO_ONLY;
@@ -10950,7 +10950,7 @@
         }
 
         ctx.fillStyle = "#cbd5e1"; ctx.font = "700 17px system-ui, sans-serif";
-        ctx.fillText("Moje Rute · moje-rute-app.github.io", 48, H - 18);
+        ctx.fillText("Moje Rute · mojerute.app", 48, H - 18);
       }
 
       openBtn.onclick = () => {

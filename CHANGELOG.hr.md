@@ -4,6 +4,15 @@
 
 Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
+## [v0.9.5] — 2026-12-18
+
+### Izmjene
+- **Vlastita domena i Cloudflare Pages (`mojerute.app`):** javni portal (`/`), engleski landing (`/en/`), PWA aplikacija (`/app/`), dokumentacija (`/docs/`, `/docs/en/`), `sitemap.xml`, `robots.txt` i dopušteni origin za `moje-rute-analytics` prebačeni su s `moje-rute-app.github.io/moje-rute/` na `https://mojerute.app/`.
+- **Deploy i preusmjeravanje:** `pages.yml` sada objavljuje `_pages` na Cloudflare Pages (`moje-rute`), dok na `moje-rute-app.github.io/moje-rute/*` ostavlja lagane *canonical / meta-refresh* redirect stranice prema `https://mojerute.app/*`.
+- **Detekcija okruženja:** `isStaticHostedRuntime()` prepoznaje `mojerute.app` uz `github.io` i `pages.dev`.
+
+---
+
 ## [v0.9.4] — 2026-12-17
 
 ### Popravci

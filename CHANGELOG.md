@@ -4,6 +4,15 @@
 
 All notable changes to **Moje Rute** are documented in this file.
 
+## [v0.9.5] — 2026-12-18
+
+### Changed
+- **Custom domain & Cloudflare Pages (`mojerute.app`):** migrated the public portal (`/`), English landing (`/en/`), PWA app (`/app/`), documentation (`/docs/`, `/docs/en/`), `sitemap.xml`, `robots.txt`, and `moje-rute-analytics` allowed origin from `moje-rute-app.github.io/moje-rute/` to `https://mojerute.app/`.
+- **Deployment & Redirects:** `pages.yml` now deploys `_pages` to Cloudflare Pages (`moje-rute`) and publishes lightweight canonical/meta-refresh redirects from `moje-rute-app.github.io/moje-rute/*` to `https://mojerute.app/*`.
+- **Runtime detection:** `isStaticHostedRuntime()` recognizes `mojerute.app` alongside `github.io` and `pages.dev`.
+
+---
+
 ## [v0.9.4] — 2026-12-17
 
 ### Fixed

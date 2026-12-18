@@ -8,7 +8,7 @@
     "enabled": false
   },
   "vars": {
-    "ALLOWED_ORIGIN": "https://moje-rute-app.github.io"
+    "ALLOWED_ORIGIN": "https://mojerute.app"
   },
   "analytics_engine_datasets": [
     {

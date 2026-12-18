@@ -1,6 +1,6 @@
 site_name: Moje Rute — Dokumentacija
 site_description: Open-source PWA karta svih biciklističkih i planinarskih ruta, 3D analiza terena i privatna analiza vožnji i tura.
-site_url: https://moje-rute-app.github.io/moje-rute/docs/
+site_url: https://mojerute.app/docs/
 repo_url: https://github.com/moje-rute-app/moje-rute
 repo_name: moje-rute-app/moje-rute
 copyright: "Moje Rute · MIT · Igor Mihevc"
@@ -44,10 +44,10 @@ markdown_extensions:
 extra:
   alternate:
     - name: Hrvatski
-      link: /moje-rute/docs/
+      link: /docs/
       lang: hr
     - name: English
-      link: /moje-rute/docs/en/
+      link: /docs/en/
       lang: en
 
 exclude_docs: |

@@ -138,13 +138,72 @@ jobs:
           fi
           echo "OK: sve adrese za podršku = $SUPPORT_URL"
 
+      - name: Deploy na Cloudflare Pages (mojerute.app)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'e66833d90e71f2a49cccfb700a3f3d9b' }}
+        run: npx -y wrangler@latest pages deploy _pages --project-name=moje-rute --branch=main
+
+      - name: Pripremi redirect za stari GitHub Pages (moje-rute-app.github.io/moje-rute)
+        run: |
+          rm -rf _gh_pages
+          mkdir -p _gh_pages/en _gh_pages/app _gh_pages/docs/en _gh_pages/demo
+          python3 - <<'PY'
+          import pathlib
+          targets = {
+              "": "https://mojerute.app/",
+              "en": "https://mojerute.app/en/",
+              "app": "https://mojerute.app/app/",
+              "docs": "https://mojerute.app/docs/",
+              "docs/en": "https://mojerute.app/docs/en/",
+          }
+          tpl = """<!DOCTYPE html>
+          <html lang="hr">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="robots" content="noindex, follow" />
+            <link rel="canonical" href="{url}" />
+            <meta http-equiv="refresh" content="0; url={url}" />
+            <title>Moje Rute — nova adresa: mojerute.app</title>
+            <script>location.replace("{url}" + location.search + location.hash);</script>
+          </head>
+          <body>
+            <p>Moje Rute se preselilo na <a href="{url}">{url}</a>.</p>
+          </body>
+          </html>
+          """
+          root = pathlib.Path("_gh_pages")
+          for sub, url in targets.items():
+              d = root / sub if sub else root
+              d.mkdir(parents=True, exist_ok=True)
+              (d / "index.html").write_text(tpl.format(url=url), encoding="utf-8")
+          (root / "404.html").write_text("""<!DOCTYPE html>
+          <html lang="hr">
+          <head>
+            <meta charset="utf-8" />
+            <meta name="robots" content="noindex" />
+            <title>Moje Rute — preusmjeravanje</title>
+            <script>
+              var p = location.pathname.replace(/^\\/moje-rute/, "") || "/";
+              location.replace("https://mojerute.app" + p + location.search + location.hash);
+            </script>
+          </head>
+          <body>
+            <p>Preusmjeravanje na <a href="https://mojerute.app/">https://mojerute.app/</a>…</p>
+          </body>
+          </html>
+          """, encoding="utf-8")
+          PY
+          cp _pages/demo/sw.js _gh_pages/demo/sw.js
+          touch _gh_pages/.nojekyll
+
       - name: Setup Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
-          path: "_pages"
+          path: "_gh_pages"
 
       - name: Pričekaj propagaciju artefakta
         run: sleep 15

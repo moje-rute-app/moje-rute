@@ -2,7 +2,7 @@
 
 [![As seen on Open Source Alternatives](https://www.opensourcealternatives.to/badge-osa.svg)](https://www.opensourcealternatives.to)
 
-> **English:** [README.md](README.md) · **Hrvatski:** [README.hr.md](README.hr.md) · **Docs (EN):** [moje-rute-app.github.io/moje-rute/docs/en](https://moje-rute-app.github.io/moje-rute/docs/en/)
+> **English:** [README.md](README.md) · **Hrvatski:** [README.hr.md](README.hr.md) · **Docs (EN):** [mojerute.app/docs/en](https://mojerute.app/docs/en/)
 
 **My Routes (Moje Rute)** is a fast **Progressive Web App (PWA)** for viewing all your cycling and hiking tracks on one map, analysing rides, hikes and climbs, rendering 3D terrain and navigating live on the trail.
 
@@ -15,7 +15,7 @@ It works in three modes:
 2. **Sign in with Google (`Google Drive appDataFolder`):** one click, synced via the hidden app folder on your own Google Drive across all devices. The official deployment includes a built-in Client ID (see [docs/en/google-oauth-maintenance.md](docs/en/google-oauth-maintenance.md)); forks can enter their own.
 3. **Self-Hosted (`Docker Compose` / `systemd` + Garmin Connect Sync):** automatic archive sync from Garmin Connect, two-way planned route sync and full GPX telemetry (per-point speed and HR zones).
 
-> **Public Portal & Live Demo:** [moje-rute-app.github.io/moje-rute/en/](https://moje-rute-app.github.io/moje-rute/en/) · **Documentation:** [moje-rute-app.github.io/moje-rute/docs/en/](https://moje-rute-app.github.io/moje-rute/docs/en/) · **Source Code:** [github.com/moje-rute-app/moje-rute](https://github.com/moje-rute-app/moje-rute) (`site/`, `docs/`, `mkdocs.yml`). · **Report a bug / idea:** [Issues](https://github.com/moje-rute-app/moje-rute/issues) · **Releases:** [Releases](https://github.com/moje-rute-app/moje-rute/releases)
+> **Public Portal & Live Demo:** [mojerute.app/en/](https://mojerute.app/en/) · **Documentation:** [mojerute.app/docs/en/](https://mojerute.app/docs/en/) · **Source Code:** [github.com/moje-rute-app/moje-rute](https://github.com/moje-rute-app/moje-rute) (`site/`, `docs/`, `mkdocs.yml`). · **Report a bug / idea:** [Issues](https://github.com/moje-rute-app/moje-rute/issues) · **Releases:** [Releases](https://github.com/moje-rute-app/moje-rute/releases)
 
 ---
 
@@ -149,7 +149,7 @@ My Routes (Moje Rute) is a personal project by Igor Mihevc ([LinkedIn](https://w
 
 * **Bug or idea:** open an [Issue](https://github.com/moje-rute-app/moje-rute/issues) (HR/EN templates). Never attach GPX/FIT files with tracks around your home or work: trim them with a privacy zone or send a snippet without start/end.
 * **Security vulnerability:** do not open a public Issue. Use [private vulnerability reporting](https://github.com/moje-rute-app/moje-rute/security/advisories/new) (see [`SECURITY.md`](SECURITY.md)).
-* **Releases:** stable milestones are tagged and documented in [Releases](https://github.com/moje-rute-app/moje-rute/releases). Self-hosted setups can pin a version with `git checkout <tag>` (see [Updating](https://moje-rute-app.github.io/moje-rute/docs/en/self-hosted/#5-updating-an-existing-installation)).
+* **Releases:** stable milestones are tagged and documented in [Releases](https://github.com/moje-rute-app/moje-rute/releases). Self-hosted setups can pin a version with `git checkout <tag>` (see [Updating](https://mojerute.app/docs/en/self-hosted/#5-updating-an-existing-installation)).
 
 ---
 
