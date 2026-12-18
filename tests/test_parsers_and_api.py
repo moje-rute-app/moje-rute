@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import base64
 import io
 import json
@@ -1526,6 +1527,31 @@ class ApiIntegrationTests(unittest.TestCase):
     def test_network_guard_blocks_unexpected_urlopen(self) -> None:
         with self.assertRaises(AssertionError):
             urllib.request.urlopen("https://archive-api.open-meteo.com/v1/archive")
+
+    def test_tracks_build_cache_skips_reparse_and_invalidates_on_change(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            cat_dir = base / "archive_catalog"
+            gpx_dir = base / "archive_gpx"
+            cat_dir.mkdir(parents=True, exist_ok=True)
+            gpx_dir.mkdir(parents=True, exist_ok=True)
+            (cat_dir / "api_catalog.json").write_text(json.dumps({
+                "101": {"id": "101", "d": "2026-12-01", "t": "08:00", "y": 2026, "m": 12, "n": "Test", "c": "bike_mtb", "ty": "mountain_biking", "km": 1.0, "dur": 300, "spd": 12.0, "ele": 10, "cal": 50, "hr": 130, "maxhr": 150}
+            }), encoding="utf-8")
+            gpx = gpx_dir / "activity_101.gpx"
+            gpx.write_text('<?xml version="1.0"?><gpx version="1.1"><trk><trkseg><trkpt lat="45.800" lon="15.900"><ele>120</ele></trkpt><trkpt lat="45.802" lon="15.902"><ele>125</ele></trkpt></trkseg></trk></gpx>', encoding="utf-8")
+            args = argparse.Namespace(skip_download=True, workers=1, since="", no_weather=True, no_osrm=True)
+            t1, _, _, _ = sync_garmin_map.build_completed_data(args, base, cat_dir, gpx_dir, base / ".gc", {})
+            self.assertEqual(len(t1), 1)
+            self.assertTrue((cat_dir / "tracks_build_cache.json").exists())
+            with mock.patch.object(sync_garmin_map, "parse_gpx", side_effect=AssertionError("ne smije ponovno parsirati nepromijenjen GPX")):
+                t2, _, _, _ = sync_garmin_map.build_completed_data(args, base, cat_dir, gpx_dir, base / ".gc", {})
+            self.assertEqual(t2[0]["p"], t1[0]["p"])
+            self.assertEqual(t2[0]["pts"], 2)
+            # Promjena GPX datoteke mora invalidirati cache
+            gpx.write_text('<?xml version="1.0"?><gpx version="1.1"><trk><trkseg><trkpt lat="45.800" lon="15.900"><ele>120</ele></trkpt><trkpt lat="45.801" lon="15.901"><ele>122</ele></trkpt><trkpt lat="45.803" lon="15.903"><ele>130</ele></trkpt></trkseg></trk></gpx>', encoding="utf-8")
+            t3, _, _, _ = sync_garmin_map.build_completed_data(args, base, cat_dir, gpx_dir, base / ".gc", {})
+            self.assertEqual(t3[0]["pts"], 3)
 
 
 if __name__ == "__main__":

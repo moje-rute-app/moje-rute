@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import getpass
+import hashlib
 import json
 import math
 import os
@@ -713,9 +714,14 @@ def calc_ele_gain(eles: list[float], threshold: float = 2.0) -> int:
     return int(round(gain))
 
 
-def build_description(act: dict[str, Any], pts: list[tuple[float, float]], eles: list[float], custom_descs: dict[str, str]) -> tuple[str, bool]:
+def build_description_from_meta(
+    act: dict[str, Any],
+    is_loop: bool,
+    min_e: int | None,
+    max_e: int | None,
+    custom_descs: dict[str, str],
+) -> tuple[str, bool]:
     aid = act["id"]
-    is_loop = len(pts) >= 2 and dist_m(pts[0], pts[-1]) <= 400.0
     if aid in custom_descs:
         return custom_descs[aid], is_loop
 
@@ -757,10 +763,64 @@ def build_description(act: dict[str, Any], pts: list[tuple[float, float]], eles:
 
     shape = "kružna trasa (povratak na polazište)" if is_loop else "jednosmjerna trasa (A → B)"
     ele_info = ""
-    if eles:
-        ele_info = f", visina {int(round(min(eles)))}–{int(round(max(eles)))} m n.v."
+    if min_e is not None and max_e is not None:
+        ele_info = f", visina {min_e}–{max_e} m n.v."
     parts.append(f"{terrain}, {shape}{ele_info}.")
     return " ".join(parts), is_loop
+
+
+def build_description(act: dict[str, Any], pts: list[tuple[float, float]], eles: list[float], custom_descs: dict[str, str]) -> tuple[str, bool]:
+    is_loop = len(pts) >= 2 and dist_m(pts[0], pts[-1]) <= 400.0
+    min_e = int(round(min(eles))) if eles else None
+    max_e = int(round(max(eles))) if eles else None
+    return build_description_from_meta(act, is_loop, min_e, max_e, custom_descs)
+
+
+def _geo_config_hash() -> str:
+    payload = {
+        "pz": PRIVACY_ZONES,
+        "cp": COMMUTE_PLACES,
+        "ks": KEEP_SEGMENTS,
+        "bg": BRIDGE_GAP_OVERRIDES,
+        "bgm": BRIDGE_GAP_M,
+        "ss": START_SPLICE_FIXES,
+    }
+    raw = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+
+
+def _gpx_sig(paths: list[Path]) -> list[list[Any]]:
+    out: list[list[Any]] = []
+    for p in paths:
+        try:
+            st = p.stat()
+            out.append([p.name, int(st.st_mtime_ns), int(st.st_size)])
+        except OSError:
+            out.append([p.name, 0, -1])
+    return out
+
+
+def _load_tracks_build_cache(cache_path: Path, cfg_hash: str) -> dict[str, dict[str, Any]]:
+    if not cache_path.exists():
+        return {}
+    try:
+        data = json.loads(cache_path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("cfg_hash") == cfg_hash and isinstance(data.get("entries"), dict):
+            return data["entries"]
+    except Exception:
+        pass
+    return {}
+
+
+def _save_tracks_build_cache(cache_path: Path, cfg_hash: str, entries: dict[str, dict[str, Any]]) -> None:
+    try:
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        _atomic_write_text(
+            cache_path,
+            json.dumps({"version": 1, "cfg_hash": cfg_hash, "entries": entries}, ensure_ascii=False, separators=(",", ":")),
+        )
+    except Exception:
+        pass
 
 
 def _find_existing_gpx(gpx_dir: Path, aid: str) -> Path | None:
@@ -818,29 +878,24 @@ def fetch_api_gear(client: Garmin) -> list[dict[str, Any]]:
         return []
 
     raw_gear = client.get_gear(upn) or []
-    result: list[dict[str, Any]] = []
-    for g in raw_gear:
-        if not isinstance(g, dict):
-            continue
-        pk = str(g.get("gearPk") or "")
-        if not pk:
-            continue
-        uuid = str(g.get("uuid") or "")
+    valid_gear = [g for g in raw_gear if isinstance(g, dict) and str(g.get("gearPk") or "")]
+    if not valid_gear:
+        return []
 
+    def _fetch_one_gear(g: dict[str, Any]) -> dict[str, Any]:
+        pk = str(g.get("gearPk") or "")
+        uuid = str(g.get("uuid") or "")
         stats: dict[str, Any] = {}
+        acts: list[dict[str, Any]] = []
         if uuid:
             try:
                 stats = client.get_gear_stats(uuid) or {}
             except Exception:
                 stats = {}
-
-        acts: list[dict[str, Any]] = []
-        if uuid:
             try:
                 acts = client.get_gear_activities(uuid, limit=100) or []
             except Exception:
                 acts = []
-
         act_ids = [str(a["activityId"]) for a in acts if isinstance(a, dict) and a.get("activityId")]
         last_used = max(
             (
@@ -850,36 +905,38 @@ def fetch_api_gear(client: Garmin) -> list[dict[str, Any]]:
             ),
             default="",
         )
-        result.append(
-            {
-                "id": pk,
-                "uuid": uuid,
-                "name": (
-                    g.get("customMakeModel")
-                    or g.get("displayName")
-                    or g.get("gearModelName")
-                    or g.get("modelName")
-                    or "Oprema"
-                ).strip(),
-                "type": g.get("gearTypeName") or "Other",
-                "status": g.get("gearStatusName") or "active",
-                "date_begin": (g.get("dateBegin") or "")[:10],
-                "max_km": round(float(g.get("maximumMeters") or 0.0) / 1000.0, 0),
-                "api_km": (
-                    round(float(stats["totalDistance"]) / 1000.0, 1)
-                    if isinstance(stats, dict) and stats.get("totalDistance") is not None
-                    else None
-                ),
-                "api_activities": (
-                    int(stats["totalActivities"])
-                    if isinstance(stats, dict) and stats.get("totalActivities") is not None
-                    else None
-                ),
-                "last_used": last_used,
-                "activity_ids": act_ids,
-            }
-        )
-    return result
+        return {
+            "id": pk,
+            "uuid": uuid,
+            "name": (
+                g.get("customMakeModel")
+                or g.get("displayName")
+                or g.get("gearModelName")
+                or g.get("modelName")
+                or "Oprema"
+            ).strip(),
+            "type": g.get("gearTypeName") or "Other",
+            "status": g.get("gearStatusName") or "active",
+            "date_begin": (g.get("dateBegin") or "")[:10],
+            "max_km": round(float(g.get("maximumMeters") or 0.0) / 1000.0, 0),
+            "api_km": (
+                round(float(stats["totalDistance"]) / 1000.0, 1)
+                if isinstance(stats, dict) and stats.get("totalDistance") is not None
+                else None
+            ),
+            "api_activities": (
+                int(stats["totalActivities"])
+                if isinstance(stats, dict) and stats.get("totalActivities") is not None
+                else None
+            ),
+            "last_used": last_used,
+            "activity_ids": act_ids,
+        }
+
+    if len(valid_gear) == 1:
+        return [_fetch_one_gear(valid_gear[0])]
+    with ThreadPoolExecutor(max_workers=min(4, len(valid_gear))) as pool:
+        return list(pool.map(_fetch_one_gear, valid_gear))
 
 
 def load_gear_data(archive_dir: Path) -> tuple[list[dict[str, Any]], dict[str, dict[str, Any]]]:
@@ -1095,6 +1152,10 @@ def build_completed_data(
                 merge_groups[ids[0]] = entry
                 skip_ids.update(ids[1:])
 
+    cfg_hash = _geo_config_hash()
+    build_cache_path = archive_catalog_dir / "tracks_build_cache.json"
+    build_cache = _load_tracks_build_cache(build_cache_path, cfg_hash)
+    next_cache: dict[str, dict[str, Any]] = {}
     tracks: list[dict[str, Any]] = []
     merged_done = 0
     for aid in sorted(catalog.keys(), key=lambda k: (catalog[k]["d"], catalog[k]["t"]), reverse=True):
@@ -1110,18 +1171,6 @@ def build_completed_data(
             if not present_ids:
                 continue
             present_ids.sort(key=lambda mid: (catalog[mid]["d"], catalog[mid]["t"]))
-
-            all_segs: list[list[tuple[float, float]]] = []
-            raw_eles_merged: list[float | None] = []
-            for mid in present_ids:
-                p_pts, p_raw_eles = parse_gpx(gpx_dir / f"activity_{mid}.gpx")
-                all_segs.extend(clean_and_split_segments(p_pts))
-                raw_eles_merged.extend(p_raw_eles)
-            all_segs = bridge_segment_gaps(all_segs, bridge_m=BRIDGE_GAP_OVERRIDES.get(aid, BRIDGE_GAP_M))
-            all_eles = interpolate_eles(raw_eles_merged)
-            flat_pts = [pt for seg in all_segs for pt in seg]
-            if len(flat_pts) < 2:
-                continue
 
             parts = [catalog[mid] for mid in present_ids]
             act = dict(parts[0])
@@ -1152,22 +1201,87 @@ def build_completed_data(
                 g_obj["cnt"] += 1
                 g_obj["last_used"] = max(g_obj.get("last_used") or "", f"{act['d']} {act['t']}".strip())
 
+            sig = _gpx_sig([gpx_dir / f"activity_{mid}.gpx" for mid in present_ids])
+            c_ent = build_cache.get(aid)
+            if isinstance(c_ent, dict) and c_ent.get("sig") == sig and "p" in c_ent:
+                next_cache[aid] = c_ent
+                if act["c"].startswith("bike_") and c_ent.get("auto_cm"):
+                    act["cm"] = 1
+                    act["cm_src"] = "places"
+                else:
+                    act.pop("cm", None)
+                    act.pop("cm_src", None)
+                desc, is_loop = build_description_from_meta(act, bool(c_ent.get("loop")), c_ent.get("mine"), c_ent.get("maxe"), custom_descs)
+                act["pts"] = c_ent.get("pts", 0)
+                act["mine"] = c_ent.get("mine")
+                act["maxe"] = c_ent.get("maxe")
+                act["ep"] = c_ent.get("ep", [])
+                act["loop"] = is_loop
+                act["desc"] = desc
+                act["p"] = c_ent["p"]
+                tracks.append(act)
+                continue
+
+            all_segs: list[list[tuple[float, float]]] = []
+            raw_eles_merged: list[float | None] = []
+            for mid in present_ids:
+                p_pts, p_raw_eles = parse_gpx(gpx_dir / f"activity_{mid}.gpx")
+                all_segs.extend(clean_and_split_segments(p_pts))
+                raw_eles_merged.extend(p_raw_eles)
+            all_segs = bridge_segment_gaps(all_segs, bridge_m=BRIDGE_GAP_OVERRIDES.get(aid, BRIDGE_GAP_M))
+            all_eles = interpolate_eles(raw_eles_merged)
+            flat_pts = [pt for seg in all_segs for pt in seg]
+            if len(flat_pts) < 2:
+                continue
+
             segs = all_segs
             eles = all_eles
         else:
             gpx_file = _find_existing_gpx(gpx_dir, aid)
             if gpx_file is None:
                 continue
+            act = dict(catalog[aid])
+            act["c"] = _reclassify_catalog_item(act)
+            if aid in act_to_gear:
+                g_obj = act_to_gear[aid]
+                act["g"] = g_obj["name"]
+                g_obj["km"] += act["km"]
+                g_obj["cnt"] += 1
+                g_obj["last_used"] = max(g_obj.get("last_used") or "", f"{act['d']} {act['t']}".strip())
+
+            splice_cfg = START_SPLICE_FIXES.get(aid)
+            ref_id = str(splice_cfg.get("ref_id") or "") if splice_cfg else ""
+            ref_gpx = gpx_dir / f"activity_{ref_id}.gpx" if ref_id else None
+            sig_paths = [gpx_file] + ([ref_gpx] if ref_gpx and ref_gpx.exists() else [])
+            sig = _gpx_sig(sig_paths)
+            c_ent = build_cache.get(aid)
+            if isinstance(c_ent, dict) and c_ent.get("sig") == sig and "p" in c_ent:
+                next_cache[aid] = c_ent
+                if act["c"].startswith("bike_") and c_ent.get("auto_cm"):
+                    act["cm"] = 1
+                    act["cm_src"] = "places"
+                else:
+                    act.pop("cm", None)
+                    act.pop("cm_src", None)
+                desc, is_loop = build_description_from_meta(act, bool(c_ent.get("loop")), c_ent.get("mine"), c_ent.get("maxe"), custom_descs)
+                act["pts"] = c_ent.get("pts", 0)
+                act["mine"] = c_ent.get("mine")
+                act["maxe"] = c_ent.get("maxe")
+                act["ep"] = c_ent.get("ep", [])
+                act["loop"] = is_loop
+                act["desc"] = desc
+                act["p"] = c_ent["p"]
+                tracks.append(act)
+                continue
+
             pts, raw_eles = parse_gpx(gpx_file)
             keep_n = KEEP_SEGMENTS.get(aid)
             if keep_n:
                 pts, raw_eles = keep_leading_segments(pts, raw_eles, keep_n)
             eles = interpolate_eles(raw_eles)
             segs = clean_and_split_segments(pts, bridge_m=BRIDGE_GAP_OVERRIDES.get(aid, BRIDGE_GAP_M))
-            splice_cfg = START_SPLICE_FIXES.get(aid)
             if splice_cfg and segs:
                 drop_n = int(splice_cfg.get("drop_first") or 0)
-                ref_id = str(splice_cfg.get("ref_id") or "")
                 prepend_pts = splice_cfg.get("prepend_points")
                 if drop_n > 0 and len(segs[0]) > drop_n:
                     segs[0] = segs[0][drop_n:]
@@ -1179,7 +1293,6 @@ def build_completed_data(
                     ]
                     if lead:
                         segs[0] = lead + segs[0]
-                ref_gpx = gpx_dir / f"activity_{ref_id}.gpx" if ref_id else None
                 if ref_gpx and ref_gpx.exists() and segs[0]:
                     ref_raw, _ = parse_gpx(ref_gpx)
                     ref_segs = clean_and_split_segments(ref_raw)
@@ -1191,16 +1304,9 @@ def build_completed_data(
             flat_pts = [pt for seg in segs for pt in seg]
             if len(flat_pts) < 2:
                 continue
-            act = dict(catalog[aid])
-            act["c"] = _reclassify_catalog_item(act)
-            if aid in act_to_gear:
-                g_obj = act_to_gear[aid]
-                act["g"] = g_obj["name"]
-                g_obj["km"] += act["km"]
-                g_obj["cnt"] += 1
-                g_obj["last_used"] = max(g_obj.get("last_used") or "", f"{act['d']} {act['t']}".strip())
 
-        if act["c"].startswith("bike_") and compute_auto_commute(flat_pts):
+        auto_cm = compute_auto_commute(flat_pts)
+        if act["c"].startswith("bike_") and auto_cm:
             act["cm"] = 1
             act["cm_src"] = "places"
         else:
@@ -1217,6 +1323,16 @@ def build_completed_data(
         if not pub_segs:
             continue
         act["p"] = encode_polyline(pub_segs[0]) if len(pub_segs) == 1 else [encode_polyline(s) for s in pub_segs]
+        next_cache[aid] = {
+            "sig": sig,
+            "pts": act["pts"],
+            "mine": act["mine"],
+            "maxe": act["maxe"],
+            "ep": act["ep"],
+            "loop": is_loop,
+            "auto_cm": auto_cm,
+            "p": act["p"],
+        }
         tracks.append(act)
 
     extra_dir = base / "extra_gpx"
@@ -1329,6 +1445,8 @@ def build_completed_data(
         key=lambda item: (item["last_used"] or "", item["date_begin"] or "", item["name"].lower()),
         reverse=True,
     )
+    if next_cache != build_cache:
+        _save_tracks_build_cache(build_cache_path, cfg_hash, next_cache)
     return tracks, payload_gear, summary, client
 
 
