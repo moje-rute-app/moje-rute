@@ -154,10 +154,11 @@
   }
 
   /**
-   * Primjenjuje Commuting oznake na postojeće odrađene rute: prvo po ID-u, inače ista
-   * aktivnost (isSameActivity, ±1 dan) ako je pogodak jedinstven. Ruta koja već ima
-   * cm_src "manual" (označena ili odznačena u cloudu) ostaje kakva jest. Mijenja se samo
-   * cm, cm_src i updated_at; trasa, naziv i vrsta nikad.
+   * Primjenjuje Commuting oznake na postojeće odrađene rute: prvo po ID-u, zatim ista
+   * aktivnost (isSameActivity), a tek onda labavije uparivanje za commute
+   * (isSameCommuteRide). Pogodak mora biti jedinstven. Ruta koja već ima cm_src "manual"
+   * (označena ili odznačena u cloudu) ostaje kakva jest. Mijenja se samo cm, cm_src i
+   * updated_at; trasa, naziv i vrsta nikad.
    */
   function applyCommutePatches(routes, patches, nowIso) {
     const list = (routes || []).slice();
@@ -171,24 +172,29 @@
       if (!byDay.has(k)) byDay.set(k, []);
       byDay.get(k).push(i);
     });
-    const res = { routes: list, changed: 0, keptManual: 0, missing: 0, ambiguous: 0 };
+    const res = { routes: list, changed: 0, already: 0, keptManual: 0, missing: 0, ambiguous: 0 };
     const touched = new Set();
     for (const p of (patches || [])) {
       let idx = p && p.id && byId.has(p.id) ? byId.get(p.id) : -1;
       if (idx < 0 && p) {
         const k = dayNumber(p.d);
-        const hits = new Set();
-        for (const dk of [k - 1, k, k + 1]) {
-          for (const i of (byDay.get(dk) || [])) {
-            if (isSameActivity(p, list[i])) hits.add(i);
-          }
-        }
-        if (hits.size > 1) { res.ambiguous++; continue; }
-        if (hits.size === 1) idx = [...hits][0];
+        const near = [k - 1, k, k + 1].flatMap((dk) => byDay.get(dk) || []);
+        // Prednost ima vožnja s istim satom početka (+-5 min). Pomak u punim satima (zona)
+        // vrijedi tek kad takve nema, jer jutarnja i popodnevna vožnja istog dana znaju biti
+        // razmaknute točno nekoliko sati.
+        const strict = near.filter((i) => isSameActivity(p, list[i]));
+        const loose = near.filter((i) => isSameCommuteRide(p, list[i]));
+        const sameClock = [...new Set([...strict, ...loose])].filter((i) => startDiffMinutes(p, list[i]) <= 5);
+        let hits = sameClock.length ? sameClock : (strict.length ? strict : loose);
+        if (hits.length > 1) { res.ambiguous++; continue; }
+        if (hits.length === 1) idx = hits[0];
       }
-      if (idx < 0) { res.missing++; continue; }
+      if (idx < 0 || touched.has(idx)) { res.missing++; continue; }
       const r = list[idx];
-      if (r.cm_src === "manual" || touched.has(idx)) { res.keptManual++; continue; }
+      if (r.cm_src === "manual") {
+        if ((r.cm ? 1 : 0) === (p.cm ? 1 : 0)) res.already++; else res.keptManual++;
+        continue;
+      }
       list[idx] = { ...r, cm: p.cm ? 1 : 0, cm_src: "manual", updated_at: nowIso };
       touched.add(idx);
       res.changed++;
@@ -203,6 +209,29 @@
   function dayNumber(d) {
     const n = Date.parse(`${typeof d === "string" ? d.slice(0, 10) : ""}T00:00:00Z`);
     return Number.isFinite(n) ? Math.round(n / 86400000) : NaN;
+  }
+
+  function startDiffMinutes(a, b) {
+    return Math.abs((dayNumber(a.d) * 1440 + minutesOfDay(a.t)) - (dayNumber(b.d) * 1440 + minutesOfDay(b.t)));
+  }
+
+  // Labavije uparivanje samo za prijenos Commuting oznaka. FIT iz bulk uvoza ima ukupno
+  // vrijeme, a Garmin API vrijeme kretanja, pa se na gradskoj vožnji sa semaforima trajanje
+  // razlikuje i 40 %; početak zna kasniti nekoliko minuta. Zato: pomak u punim satima
+  // +-5 min, udaljenost 5 % (min 0,3 km), trajanje se ne gleda. Dira se samo oznaka.
+  function isSameCommuteRide(a, b) {
+    if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+    if (a.c === "planned" || b.c === "planned") return false;
+    const dayA = dayNumber(a.d), dayB = dayNumber(b.d);
+    const minA = minutesOfDay(a.t), minB = minutesOfDay(b.t);
+    if (!Number.isFinite(dayA) || !Number.isFinite(dayB) || !Number.isFinite(minA) || !Number.isFinite(minB)) return false;
+    const diff = Math.abs((dayA * 1440 + minA) - (dayB * 1440 + minB));
+    if (diff > 14 * 60 + 5) return false;
+    const offHour = diff % 60;
+    if (Math.min(offHour, 60 - offHour) > 5) return false;
+    const kmA = Number(a.km), kmB = Number(b.km);
+    if (!Number.isFinite(kmA) || !Number.isFinite(kmB) || kmA <= 0 || kmB <= 0) return false;
+    return Math.abs(kmA - kmB) <= Math.max(0.3, 0.05 * Math.max(kmA, kmB));
   }
 
   // Ista aktivnost iz dva izvora (Garmin API na serveru i FIT iz bulk uvoza) nema isti ID
@@ -401,6 +430,7 @@
     isInboxName,
     parseInboxPayload,
     isSameActivity,
+    isSameCommuteRide,
     splitInboxItems,
     PATCH_PREFIX,
     isPatchName,

@@ -193,7 +193,7 @@ drive.A.set("fPatch1", { name: "moje_rute_patch_commute_20261218T080000Z.json", 
 await page.evaluate(() => { const t = document.getElementById("syncToast"); if (t) t.textContent = ""; });
 await page.click("#gdriveSyncNowBtn");
 await page.waitForFunction(() => /Commuting oznake/.test(document.getElementById("syncToast")?.textContent || ""));
-assert.match(await page.locator("#syncToast").innerText(), /1 preneseno, 0 već ručno označeno u cloudu, 1 bez para/);
+assert.match(await page.locator("#syncToast").innerText(), /1 preneseno, 0 već označeno, 0 ručno odznačeno u cloudu \(ostaje\), 1 bez para/);
 const vaultA = () => JSON.parse([...drive.A.values()].find((f) => f.name === "moje_rute_vault_v1.json").body).tracks;
 const g900v = vaultA().find((r) => r.id === "g900");
 assert.equal(g900v.cm, 1);

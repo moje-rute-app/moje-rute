@@ -2982,6 +2982,38 @@ test("Commuting prijenos s poslužitelja: samo cm/cm_src, cloud ručne oznake os
   assert.equal(again.changed, 0, "ponovno pokretanje ne mijenja ništa");
 });
 
+test("Commuting prijenos: FIT i Garmin API iste vožnje uparuju se bez trajanja, jutro i popodne se ne miješaju", () => {
+  const C = loadCloudAccount();
+  const base = { n: "Voznja", c: "bike_ride", ty: "cycling", p: "abc", src: "Lokalno (FIT)", updated_at: "2025-01-01T00:00:00Z" };
+  const routes = [
+    { ...base, id: "fit_a", d: "2026-07-21", t: "15:42", km: 5.95, dur: 2328 },              // trajanje 44 % (FIT ukupno vrijeme)
+    { ...base, id: "fit_b", d: "2024-05-08", t: "16:38", km: 6.06, dur: 1667 },              // početak 3 min kasnije
+    { ...base, id: "fit_c", d: "2018-10-23", t: "16:21", km: 6.38, dur: 2213 },              // km 3,3 %
+    { ...base, id: "fit_d", d: "2018-10-15", t: "16:37", km: 5.90, dur: 1199 },              // km 19,5 %: druga vožnja
+    { ...base, id: "fit_m", d: "2026-07-22", t: "08:30", km: 5.50, dur: 1300 },              // jutro
+    { ...base, id: "fit_e", d: "2026-07-22", t: "16:31", km: 5.55, dur: 1700 },              // popodne, razmak 8 h
+    { ...base, id: "fit_x", d: "2019-09-16", t: "08:17", km: 5.24, dur: 1054 },              // dan ranije: druga vožnja
+    { ...base, id: "fit_y", d: "2026-07-24", t: "08:30", km: 5.5, dur: 1300, cm: 1, cm_src: "manual" }, // već označeno
+  ];
+  const patches = [
+    { id: "g1", d: "2026-07-21", t: "15:42", km: 5.84, dur: 1291, cm: 1 },
+    { id: "g2", d: "2024-05-08", t: "16:35", km: 5.95, dur: 1687, cm: 1 },
+    { id: "g3", d: "2018-10-23", t: "16:21", km: 6.17, dur: 1928, cm: 1 },
+    { id: "g4", d: "2018-10-15", t: "16:36", km: 4.75, dur: 1068, cm: 1 },
+    { id: "g5", d: "2026-07-22", t: "16:31", km: 5.50, dur: 1250, cm: 1 },
+    { id: "g6", d: "2019-09-17", t: "08:19", km: 5.20, dur: 1000, cm: 1 },
+    { id: "g7", d: "2026-07-24", t: "08:31", km: 5.5, dur: 900, cm: 1 },
+  ];
+  const r = C.applyCommutePatches(routes, patches, "2026-12-18T09:00:00Z");
+  const cm = (id) => r.routes.find((x) => x.id === id).cm;
+  assert.equal(cm("fit_a"), 1); assert.equal(cm("fit_b"), 1); assert.equal(cm("fit_c"), 1); assert.equal(cm("fit_e"), 1);
+  assert.equal(cm("fit_d"), undefined, "km 19 % nije ista vožnja");
+  assert.equal(cm("fit_m"), undefined, "popodnevna oznaka ne smije pasti na jutarnju vožnju");
+  assert.equal(cm("fit_x"), undefined, "vožnja dan ranije u isto vrijeme nije ista");
+  assert.deepEqual([r.changed, r.already, r.keptManual, r.missing, r.ambiguous], [4, 1, 0, 2, 0]);
+  assert.equal(C.isSameActivity(patches[0], routes[0]), false, "dedup inboxa ostaje strog");
+});
+
 test("Commuting prijenos: app ga čita s posebnim prefiksom i pusha vault samo kad nešto promijeni", () => {
   const { script } = extractInlineAppScript();
   assert.ok(script.includes("async function pullCommutePatches()") && script.includes("Cloud.PATCH_PREFIX"), "app mora čitati moje_rute_patch_* datoteke");

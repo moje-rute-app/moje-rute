@@ -10152,7 +10152,7 @@
           const planCnt = state.activeRoutes.length - compCnt;
           const cntTxt = planCnt > 0 ? `${compCnt} + ${planCnt} ${tr("plan.", "planned")}` : `${compCnt}`;
           if (cmRes && (pushed || cmRes.changed === 0)) {
-            showSyncToast(tr(`Commuting oznake s poslužitelja: ${cmRes.changed} preneseno, ${cmRes.keptManual} već ručno označeno u cloudu, ${cmRes.missing + cmRes.ambiguous} bez para.`, `Commute tags from server: ${cmRes.changed} transferred, ${cmRes.keptManual} already set manually in the cloud, ${cmRes.missing + cmRes.ambiguous} unmatched.`), "ok");
+            showSyncToast(tr(`Commuting oznake s poslužitelja: ${cmRes.changed} preneseno, ${cmRes.already} već označeno, ${cmRes.keptManual} ručno odznačeno u cloudu (ostaje), ${cmRes.missing + cmRes.ambiguous} bez para.`, `Commute tags from server: ${cmRes.changed} transferred, ${cmRes.already} already tagged, ${cmRes.keptManual} untagged manually in the cloud (kept), ${cmRes.missing + cmRes.ambiguous} unmatched.`), "ok");
           } else if (pushed && inboxSplit.fresh.length) {
             const n = inboxSplit.fresh.length;
             showSyncToast(tr(`Nove aktivnosti iz Garmina: ${n}. Rute su spremljene na tvoj Google Drive (${cntTxt}).`, `New Garmin activities: ${n}. Routes saved to your Google Drive (${cntTxt}).`), "ok");
