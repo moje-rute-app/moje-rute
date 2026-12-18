@@ -1552,6 +1552,40 @@ class ApiIntegrationTests(unittest.TestCase):
             gpx.write_text('<?xml version="1.0"?><gpx version="1.1"><trk><trkseg><trkpt lat="45.800" lon="15.900"><ele>120</ele></trkpt><trkpt lat="45.801" lon="15.901"><ele>122</ele></trkpt><trkpt lat="45.803" lon="15.903"><ele>130</ele></trkpt></trkseg></trk></gpx>', encoding="utf-8")
             t3, _, _, _ = sync_garmin_map.build_completed_data(args, base, cat_dir, gpx_dir, base / ".gc", {})
             self.assertEqual(t3[0]["pts"], 3)
+            # Nova verzija koda (drugi hash sync_garmin_map.py) mora ponovno parsirati
+            parsed = []
+            real_parse = sync_garmin_map.parse_gpx
+            with mock.patch.object(sync_garmin_map, "_build_code_hash", return_value="nova-verzija"), \
+                 mock.patch.object(sync_garmin_map, "parse_gpx", side_effect=lambda p: parsed.append(p) or real_parse(p)):
+                sync_garmin_map.build_completed_data(args, base, cat_dir, gpx_dir, base / ".gc", {})
+            self.assertEqual(len(parsed), 1, "promjena koda mora poništiti build cache")
+            # Promjena privacy zone mora poništiti cache i odrezati početak
+            (base / "routes_config.json").write_text(json.dumps({"privacy_zones": [{"lat": 45.8, "lon": 15.9, "radius_m": 60}]}), encoding="utf-8")
+            t4, _, _, _ = sync_garmin_map.build_completed_data(args, base, cat_dir, gpx_dir, base / ".gc", {})
+            self.assertNotEqual(t4[0]["p"], t3[0]["p"])
+
+    def test_gear_counts_only_tracks_that_reach_the_map(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            cat_dir = base / "archive_catalog"
+            gpx_dir = base / "archive_gpx"
+            cat_dir.mkdir(parents=True, exist_ok=True)
+            gpx_dir.mkdir(parents=True, exist_ok=True)
+            row = {"y": 2026, "m": 12, "n": "Test", "c": "bike_mtb", "ty": "mountain_biking", "km": 10.0, "dur": 1800, "spd": 20.0, "ele": 10, "cal": 50, "hr": 130, "maxhr": 150}
+            (cat_dir / "api_catalog.json").write_text(json.dumps({
+                "101": {**row, "id": "101", "d": "2026-12-01", "t": "08:00"},
+                "102": {**row, "id": "102", "d": "2026-12-02", "t": "08:00"},
+            }), encoding="utf-8")
+            (gpx_dir / "activity_101.gpx").write_text('<?xml version="1.0"?><gpx version="1.1"><trk><trkseg><trkpt lat="45.800" lon="15.900"><ele>120</ele></trkpt><trkpt lat="45.802" lon="15.902"><ele>125</ele></trkpt></trkseg></trk></gpx>', encoding="utf-8")
+            (gpx_dir / "activity_102.gpx").write_text('<?xml version="1.0"?><gpx version="1.1"><trk><trkseg><trkpt lat="45.800" lon="15.900"><ele>120</ele></trkpt></trkseg></trk></gpx>', encoding="utf-8")
+            gear = {"id": "g1", "name": "Bicikl", "type": "Bike", "status": "active", "date_begin": "", "max_km": 0, "km": 0.0, "cnt": 0, "last_used": ""}
+            args = argparse.Namespace(skip_download=True, workers=1, since="", no_weather=True, no_osrm=True)
+            for run in range(2):  # drugi prolaz ide kroz build cache
+                gear.update(km=0.0, cnt=0, last_used="")
+                with mock.patch.object(sync_garmin_map, "load_gear_data", return_value=([gear], {"101": gear, "102": gear})):
+                    tracks, _, _, _ = sync_garmin_map.build_completed_data(args, base, cat_dir, gpx_dir, base / ".gc", {})
+                self.assertEqual([t["id"] for t in tracks], ["101"])
+                self.assertEqual((gear["cnt"], gear["km"]), (1, 10.0), f"prolaz {run}: ruta bez trase ne smije ući u kilometražu opreme")
 
 
 if __name__ == "__main__":
