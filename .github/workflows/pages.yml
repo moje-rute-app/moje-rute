@@ -142,7 +142,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || 'e66833d90e71f2a49cccfb700a3f3d9b' }}
-        run: npx -y wrangler@latest pages deploy _pages --project-name=moje-rute --branch=main
+        run: npx -y wrangler@4.176.0 pages deploy _pages --project-name=moje-rute --branch=main
 
       - name: Pripremi redirect za stari GitHub Pages (moje-rute-app.github.io/moje-rute)
         run: |
