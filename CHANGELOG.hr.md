@@ -6,6 +6,9 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
 ## [Neobjavljeno]
 
+### Izmjene
+- **Privatnost i alati:** usklađen opis u `PRIVACY.hr.md` / `PRIVACY.md` s deduplikacijom po učitavanju stranice i kratkim oznakama, uklonjen `DEFAULT_ACCOUNT_ID` iz `tools/cf_metrics_report.py`, a `tools/bump_sw_version.py` sada čuva postojeći broj verzije u `www/sw.js` (`v70`).
+
 ### Popravci
 - **Self-hosted prijava (Basic Auth):** `deploy/nginx_rute.conf` i `deploy/nginx_docker.conf` neprijavljenog korisnika s početne stranice vode na `/api/prijava`, koju *service worker* preskače. Prije je preglednik s instaliranim *service workerom* umjesto upita za lozinku prikazao grešku. Ikone, `sw.js` i PWA manifest više ne izazivaju drugi upit za lozinku.
 

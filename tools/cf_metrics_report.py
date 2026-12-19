@@ -12,14 +12,17 @@ import sys
 import urllib.error
 import urllib.request
 
-DEFAULT_ACCOUNT_ID = "e66833d90e71f2a49cccfb700a3f3d9b"
-
 
 def main() -> int:
     token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
-    account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID", DEFAULT_ACCOUNT_ID).strip()
-    if not token:
-        print("Postavi CLOUDFLARE_API_TOKEN u okoliš.", file=sys.stderr)
+    account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    missing = [
+        name
+        for name, val in (("CLOUDFLARE_API_TOKEN", token), ("CLOUDFLARE_ACCOUNT_ID", account_id))
+        if not val
+    ]
+    if missing:
+        print(f"Nedostaje okolišna varijabla: {', '.join(missing)}.", file=sys.stderr)
         return 2
 
     days = int(sys.argv[1]) if len(sys.argv) > 1 else 30
