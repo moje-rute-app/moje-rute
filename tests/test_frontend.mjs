@@ -3082,3 +3082,11 @@ test("First-party metrike: šalju se samo na mojerute.app, poštuju opt-out i be
   assert.equal(prod.sent[0].url, "/metrics/event");
   assert.equal(prod.sent[0].body.event, "app_3d_flyover");
 });
+
+test("Status semafor: Garmin Live badge (ok/warn) i Drive lastSyncAt u localStorage", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(html.includes(".src-pill.ok") && html.includes(".src-pill.warn"), "CSS mora imati ok/warn stil za semafor");
+  assert.ok(script.includes("serverHealth.garmin_connected"), "renderHomeSourceCard mora čitati garmin_connected");
+  assert.ok(script.includes('LAST_SYNC_KEY = "moje_rute_cloud_last_sync_v1"'), "Drive sync mora pamtiti zadnji sync u localStorage");
+  assert.ok(script.includes("localStorage.removeItem(LAST_SYNC_KEY)"), "Odjava mora brisati LAST_SYNC_KEY");
+});

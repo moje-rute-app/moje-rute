@@ -1162,7 +1162,18 @@ class ApiHandler(BaseHTTPRequestHandler):
             parsed = urllib.parse.urlsplit(self.path)
             req_path = parsed.path
             if req_path == "/api/health":
-                self._send_json(200, {"ok": True, "features": ["upload", "sync", "sync_status", "sync_latest", "delete_planned", "update_activity", "track_telemetry"]})
+                last_sync_at = ""
+                try:
+                    if TRACKS_JS_FILE.is_file():
+                        last_sync_at = dt.datetime.fromtimestamp(TRACKS_JS_FILE.stat().st_mtime, tz=dt.timezone.utc).isoformat()
+                except OSError:
+                    pass
+                self._send_json(200, {
+                    "ok": True,
+                    "garmin_connected": has_garmin_tokenstore(),
+                    "last_sync_at": last_sync_at,
+                    "features": ["upload", "sync", "sync_status", "sync_latest", "delete_planned", "update_activity", "track_telemetry"],
+                })
                 return
             if req_path == "/api/sync-status":
                 snap = _get_sync_status_snapshot()
