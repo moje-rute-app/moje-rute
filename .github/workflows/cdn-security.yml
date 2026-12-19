@@ -19,6 +19,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   osv-cdn-check:
@@ -31,4 +32,29 @@ jobs:
           python-version: "3.12"
 
       - name: Provjeri unpkg.com CDN biblioteke protiv OSV/GHSA baze
-        run: python3 tools/check_cdn_advisories.py
+        id: osv_check
+        run: |
+          set +e
+          out="$(python3 tools/check_cdn_advisories.py 2>&1)"
+          rc=$?
+          echo "$out"
+          {
+            echo "report<<EOF"
+            echo "$out"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          exit "$rc"
+
+      - name: Otvori GitHub Issue ako je pronađena ranjivost
+        if: failure() && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ steps.osv_check.outputs.report }}
+        run: |
+          title="[Security] CDN ranjivost (OSV/GHSA)"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$title in:title" --json number --jq 'length')
+          if [ "$existing" -eq 0 ]; then
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$(printf 'Automatska provjera `tools/check_cdn_advisories.py` otkrila je ranjivost ili grešku:\n\n```\n%s\n```\n\nRun: %s/%s/actions/runs/%s' "$REPORT" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          else
+            echo "Otvoreni sigurnosni Issue već postoji, preskačem duplikat."
+          fi
