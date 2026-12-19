@@ -2783,6 +2783,7 @@ test("Demo: ID-jevi demo ruta su jedinstveni (odabir planirane otvara pravu rutu
 });
 
 test("docs: stari EN URL-ovi preusmjeravaju na nove slugove, a mapa je ista u main.html i sitemapu", () => {
+  if (!fs.existsSync(path.join(ROOT, "overrides", "main.html"))) return; // privatni repo nema docs/
   const tpl = fs.readFileSync(path.join(ROOT, "overrides", "main.html"), "utf8");
   for (const [hr, en] of Object.entries(DOCS_EN_SLUGS)) {
     assert.ok(fs.existsSync(path.join(ROOT, "docs", "en", `${en}.md`)), `docs/en/${en}.md mora postojati`);
