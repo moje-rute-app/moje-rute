@@ -886,6 +886,7 @@ test("pages.yml: cloud-config.js se generira iz repo varijable, bez secreta i be
   if (!fs.existsSync(wfPath)) return;
   const wf = fs.readFileSync(wfPath, "utf8");
   assert.ok(wf.includes("vars.GOOGLE_CLIENT_ID"), "Client ID dolazi iz repo varijable");
+  assert.ok(wf.includes("CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}"), "ID računa dolazi samo iz repo varijable");
   assert.ok(!/secrets\.GOOGLE_CLIENT_SECRET|client_secret/i.test(wf), "client secret ne postoji");
   assert.ok(wf.includes("cloud-config.js"));
   assert.ok(/GOOGLE_CLIENT_ID[^\n]*\n[\s\S]*apps\\\.googleusercontent\\\.com/.test(wf), "format Client ID-a se validira u buildu");
