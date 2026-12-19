@@ -3,7 +3,7 @@
 //
 // Pokretanje:
 //   VENDOR_DIR=/put/do/node_modules node tests/e2e_demo_isolation.mjs
-// VENDOR_DIR mora sadržavati leaflet@1.9.4, maplibre-gl@4.7.1 i three@0.147.0.
+// VENDOR_DIR mora sadržavati leaflet@1.9.4, maplibre-gl@5.24.2 i three@0.147.0.
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
@@ -39,7 +39,7 @@ async function wire(context) {
     return route.fulfill({ status: 401, json: {} });
   });
   if (VENDOR) {
-    const map = { "leaflet@1.9.4/": "leaflet/", "maplibre-gl@4.7.1/": "maplibre-gl/", "three@0.147.0/": "three/" };
+    const map = { "leaflet@1.9.4/": "leaflet/", "maplibre-gl@5.24.2/": "maplibre-gl/", "three@0.147.0/": "three/" };
     await context.route("https://unpkg.com/**", (route) => {
       const rest = route.request().url().replace("https://unpkg.com/", "");
       const key = Object.keys(map).find((k) => rest.startsWith(k));

@@ -4,7 +4,7 @@
 //
 // Pokretanje:
 //   VENDOR_DIR=/put/do/node_modules node tests/e2e_share_target.mjs
-// VENDOR_DIR mora sadržavati leaflet@1.9.4, maplibre-gl@4.7.1 i three@0.147.0.
+// VENDOR_DIR mora sadržavati leaflet@1.9.4, maplibre-gl@5.24.2 i three@0.147.0.
 //
 // Android šalje dijeljene datoteke kao multipart POST na share_target.action iz
 // manifesta. Test to oponaša običnom HTML formom sa stranice unutar scopea, pa
@@ -47,7 +47,7 @@ const ORIGIN = `http://127.0.0.1:${server.address().port}`;
 async function wire(context) {
   await context.route(/accounts\.google\.com|googleapis\.com/, (route) => route.fulfill({ status: 401, json: {} }));
   if (VENDOR) {
-    const map = { "leaflet@1.9.4/": "leaflet/", "maplibre-gl@4.7.1/": "maplibre-gl/", "three@0.147.0/": "three/" };
+    const map = { "leaflet@1.9.4/": "leaflet/", "maplibre-gl@5.24.2/": "maplibre-gl/", "three@0.147.0/": "three/" };
     await context.route("https://unpkg.com/**", (route) => {
       const rest = route.request().url().replace("https://unpkg.com/", "");
       const key = Object.keys(map).find((k) => rest.startsWith(k));
