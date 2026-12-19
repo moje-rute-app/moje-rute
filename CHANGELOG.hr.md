@@ -4,6 +4,16 @@
 
 Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
+## [v0.9.6] — 2026-12-19
+
+### Sigurnost
+- **MapLibre GL JS `4.7.1` → `5.24.2`:** nadograđen UMD paket, CSP pravila i `sha384` SRI hashovi kao zakrpa za **GHSA-jrc7-96c5-q579 / CVE-2026-85061** (kritični XSS kroz *attribution*), uz automatsku OSV/GHSA provjeru CDN biblioteka (`tools/check_cdn_advisories.py`).
+
+### Popravci
+- **Prijevodi u 3D prikazima (`HR / EN`):** gumbi u `Flyoveru` i `3D Kocki` (`Pause` / `Pauza`, `Relief 2.0×` / `Reljef 2.0×`) te podnaslovi i poruke grešaka sada prate `tr()` i usklađuju `data-en` / `dataset.hrText` pri promjeni jezika.
+
+---
+
 ## [v0.9.5] — 2026-12-18
 
 ### Izmjene
