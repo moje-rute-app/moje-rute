@@ -6891,6 +6891,8 @@
         const res = await readJsonSafe(resp);
         if (!resp.ok || !res.ok) throw new Error(res.error || `HTTP ${resp.status}`);
         if (res.garmin === "not_connected") {
+          serverHealth = { ...(serverHealth || {}), garmin_connected: false };
+          renderHomeSourceCard();
           await reloadDataScript(null);
           showSyncToast(res.message || "Garmin nije povezan, pokreni --login", "err", 6000);
           return;
@@ -6979,6 +6981,8 @@
         const res = await readJsonSafe(resp);
         if (!resp.ok || !res.ok) throw new Error(res.error || `HTTP ${resp.status}`);
         if (res.garmin === "not_connected") {
+          serverHealth = { ...(serverHealth || {}), garmin_connected: false };
+          renderHomeSourceCard();
           await reloadDataScript(null);
           showSyncToast(res.message || "Garmin nije povezan, pokreni --login", "err", 6000);
           btn.innerHTML = oldHtml;
@@ -7000,6 +7004,9 @@
           );
         }
         await reloadDataScript(null);
+        apiFetch("/api/health").then(r => r.ok ? r.json() : null).then(h => {
+          if (h) { serverHealth = h; renderHomeSourceCard(); }
+        }).catch(() => {});
         const plannedCnt = Number((finalSummary && finalSummary.planned_count) || 0);
         showSyncToastHtml(`${ic("check")} ${esc(formatSyncDoneToast(finalSummary))}`, "ok", 5500);
         btn.innerHTML = `${ic("check")} (${plannedCnt} ${tr("pl.", "plan.")})`;
