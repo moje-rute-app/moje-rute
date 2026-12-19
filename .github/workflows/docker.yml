@@ -1,0 +1,119 @@
+name: Docker
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Izgradnja slike i provjera ovisnosti
+        run: |
+          docker build -t moje-rute-test .
+          docker run --rm moje-rute-test python -c "import sys, garminconnect, fitdecode, defusedxml; print(sys.version)"
+          docker run --rm moje-rute-test pip check
+          test "$(docker run --rm moje-rute-test id -u)" = 10001
+
+      - name: Python testovi unutar slike
+        run: |
+          git archive HEAD | docker run --rm -i -w /tmp moje-rute-test sh -c \
+            'mkdir t && cd t && tar x && env -u MOJE_RUTE_BASE_DIR -u MOJE_RUTE_API_HOST -u MOJE_RUTE_API_PORT -u MOJE_RUTE_SYNC_SCRIPT python -m unittest discover -s tests'
+
+      - name: Pokretanje prema docs/self-hosted.md
+        run: |
+          mkdir -p data/www
+          sudo chown -R 10001:10001 data
+          sudo chown 10001:101 data/www
+          sudo chmod 751 data
+          sudo chmod 2750 data/www
+          docker run --rm httpd:2.4-alpine htpasswd -nbB korisnik ci-probna-lozinka > deploy/.htpasswd
+          printf 'MOJE_RUTE_API_TOKEN=%s\n' "$(openssl rand -hex 32)" > .env
+          chmod 600 .env
+          ./deploy/preflight.sh
+          docker compose up --build -d
+          docker compose exec -T web nginx -t
+
+      - name: Prijava, API i upload rute kroz nginx
+        run: |
+          python3 - <<'PY'
+          import base64, json, time, urllib.error, urllib.request
+
+          BASE = "http://127.0.0.1:8080"
+          AUTH = "Basic " + base64.b64encode(b"korisnik:ci-probna-lozinka").decode()
+          TOKEN = open(".env", encoding="utf-8").read().strip().split("=", 1)[1]
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args):
+                  return None
+
+          opener = urllib.request.build_opener(NoRedirect)
+
+          def call(path, auth=False, token=False, body=None):
+              headers = {}
+              if auth:
+                  headers["Authorization"] = AUTH
+              if token:
+                  headers["X-API-Token"] = TOKEN
+              data = None
+              if body is not None:
+                  data = json.dumps(body).encode()
+                  headers["Content-Type"] = "application/json"
+              try:
+                  with opener.open(urllib.request.Request(BASE + path, data, headers), timeout=120) as r:
+                      return r.status, r.read().decode(), r.headers
+              except urllib.error.HTTPError as e:
+                  return e.code, e.read().decode(), e.headers
+
+          def expect(path, code, **kw):
+              got = call(path, **kw)
+              print(path, sorted(kw), got[0])
+              assert got[0] == code, (path, got[0], code, got[1][:300])
+              return got
+
+          for _ in range(60):
+              try:
+                  if call("/api/health", auth=True, token=True)[0] == 200:
+                      break
+              except OSError:
+                  pass
+              time.sleep(0.5)
+
+          # Bez lozinke: prijava preko /api/prijava, podaci zatvoreni, javne samo ikone, sw.js i manifest.
+          for path in ("/", "/index.html"):
+              assert expect(path, 302)[2]["Location"] == "/api/prijava"
+          for path in ("/api/prijava", "/api/health", "/app.js", "/tracks_data.js"):
+              expect(path, 401)
+          for path in ("/sw.js", "/manifest.webmanifest", "/icon.svg"):
+              expect(path, 200)
+
+          # S lozinkom: aplikacija radi, a API i dalje trazi token.
+          assert expect("/api/prijava", 302, auth=True)[2]["Location"] == "/"
+          for path in ("/", "/app.js", "/cloud-config.js"):
+              expect(path, 200, auth=True)
+          expect("/api/health", 401, auth=True)
+          expect("/api/health", 200, auth=True, token=True)
+
+          # Cijeli lanac: upload -> sync skripta u kontejneru -> data/www -> nginx.
+          pts = "".join(f'<trkpt lat="{45.8 + i / 1000}" lon="{15.9 + i / 1000}"><ele>{120 + i}</ele></trkpt>' for i in range(30))
+          gpx = f'<gpx version="1.1" creator="ci" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>CI ruta</name><trkseg>{pts}</trkseg></trk></gpx>'
+          body = {"filename": "ci.gpx", "name": "CI ruta", "sync_garmin": False, "data_b64": base64.b64encode(gpx.encode()).decode()}
+          res = json.loads(expect("/api/upload-planned", 200, auth=True, token=True, body=body)[1])
+          assert res["ok"] and res["id"] == "plan_CI_ruta", res
+          assert "plan_CI_ruta" in expect("/tracks_data.js", 200, auth=True)[1]
+          expect("/tracks_data.js", 401)
+          PY
+          test "$(sudo stat -c '%a %u:%g' data/www/tracks_data.js)" = "640 10001:101"
+          test "$(docker compose ps --status running -q | wc -l)" = 2
+
+      - name: Zapisi kontejnera
+        if: failure()
+        run: docker compose logs --no-color --tail 100
