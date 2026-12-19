@@ -3025,3 +3025,19 @@ test("Commuting prijenos: app ga čita s posebnim prefiksom i pusha vault samo k
   assert.ok(script.includes("(cmRes && cmRes.changed > 0)"), "promjena oznaka mora pokrenuti push vaulta");
   assert.ok(script.includes("cmPatch.fileIds.length && (pushed || !cmRes || cmRes.changed === 0)"), "patch datoteka se briše tek nakon pusha");
 });
+
+test("3D prikazi: gumbi i natpisi prate jezik i nakon klika", () => {
+  const { script } = extractInlineAppScript();
+  const src = script.match(/function tr\(hr, en\)[^\n]*/)[0] + "\n" + script.match(/function setReliefLabel\(btn, val\) \{[\s\S]*?\n    \}/)[0];
+  const ctx = vm.createContext({ APP_LANG: "en" });
+  vm.runInContext(src, ctx);
+  const btn = { dataset: { en: "Relief 1.4×", hrText: "Reljef 1.4×" }, textContent: "" };
+  ctx.setReliefLabel(btn, 2);
+  assert.equal(btn.textContent, "Relief 2.0×");
+  assert.deepEqual(btn.dataset, { en: "Relief 2.0×", hrText: "Reljef 2.0×" }, "promjena jezika ne smije vratiti 1.4×");
+  ctx.APP_LANG = "hr";
+  ctx.setReliefLabel(btn, 1);
+  assert.equal(btn.textContent, "Reljef 1.0×");
+  assert.ok(script.includes('${tr("Pauza", "Pause")}'), "Play/Pause mora ići kroz tr()");
+  assert.ok(!/textContent = "Reljef /.test(script), "bez hardkodiranog hrvatskog natpisa");
+});

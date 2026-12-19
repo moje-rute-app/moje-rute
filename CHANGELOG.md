@@ -4,6 +4,16 @@
 
 All notable changes to **Moje Rute** are documented in this file.
 
+## [v0.9.6] — 2026-12-19
+
+### Security
+- **MapLibre GL JS `4.7.1` → `5.24.2`:** upgraded the UMD bundle, CSP allowlist, and `sha384` SRI hashes to fix **GHSA-jrc7-96c5-q579 / CVE-2026-85061** (critical XSS via attribution), alongside automated OSV/GHSA CDN advisory checks (`tools/check_cdn_advisories.py`).
+
+### Fixed
+- **3D views i18n (`HR / EN`):** `Flyover` and `3D Cube` buttons (`Pause`, `Relief 2.0×`) and elevation/error labels now follow `tr()` and keep `data-en` / `dataset.hrText` synchronized across language switches.
+
+---
+
 ## [v0.9.5] — 2026-12-18
 
 ### Changed

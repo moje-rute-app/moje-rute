@@ -1,4 +1,4 @@
-    const APP_VERSION = "v0.9.4";
+    const APP_VERSION = "v0.9.6";
     const CATS = {
       bike_road:   { label: "Cesta",        color: "#0284c7", group: "bike" },
       bike_gravel: { label: "Gravel",       color: "#d97706", group: "bike" },
@@ -77,6 +77,13 @@
     } catch (_) {}
 
     function tr(hr, en) { return APP_LANG === "en" ? en : hr; }
+    // Gumb ima data-en: osvježi i izvornik, inače promjena jezika vrati početnu vrijednost.
+    function setReliefLabel(btn, val) {
+      const x = val.toFixed(1) + "×";
+      btn.dataset.hrText = "Reljef " + x;
+      btn.dataset.en = "Relief " + x;
+      btn.textContent = tr(btn.dataset.hrText, btn.dataset.en);
+    }
 
     function fmtRuteWord(n) {
       if (APP_LANG === "en") return Math.abs(Number(n) || 0) === 1 ? "route" : "routes";
@@ -7482,7 +7489,7 @@
         eleAllPoly.setAttribute("points", polyPts);
         eleDoneLine.setAttribute("points", linePts);
         eleDonePoly.setAttribute("points", polyPts);
-        eleRangeEl.textContent = `${Math.round(mn)}–${Math.round(mx)} m n.v.`;
+        eleRangeEl.textContent = `${Math.round(mn)}–${Math.round(mx)} ${tr("m n.v.", "m a.s.l.")}`;
         eleBoxEl.style.display = "block";
         flyEleState = { mn, span, W, H };
         syncPeakMarkersAndSvg();
@@ -7655,7 +7662,7 @@
 
       function setPlaying(next) {
         playing = next;
-        playBtn.innerHTML = playing ? `${ic("pause")} Pauza` : `${ic("play")} Flyover`;
+        playBtn.innerHTML = playing ? `${ic("pause")} ${tr("Pauza", "Pause")}` : `${ic("play")} Flyover`;
         playBtn.classList.toggle("active", !playing);
         if (animId) { cancelAnimationFrame(animId); animId = null; }
         if (!playing) return;
@@ -7719,13 +7726,13 @@
         if (!selectedTrack) return;
         if (typeof maplibregl === "undefined") {
           modal3d.classList.add("open");
-          m3dErr.textContent = "MapLibre GL JS nije učitan. Provjeri internet vezu i osvježi stranicu.";
+          m3dErr.textContent = tr("MapLibre GL JS nije učitan. Provjeri internet vezu i osvježi stranicu.", "MapLibre GL JS failed to load. Check your internet connection and refresh the page.");
           m3dErr.style.display = "flex";
           return;
         }
         m3dErr.style.display = "none";
-        m3dTitle.textContent = selectedTrack.n || "3D Teren";
-        m3dSub.textContent = (selectedTrack.km ? selectedTrack.km + " km" : "") + (selectedTrack.ele ? (" · +" + selectedTrack.ele + " m") : "") + " · Povuci za rotaciju / nagib";
+        m3dTitle.textContent = selectedTrack.n || tr("3D Teren", "3D Terrain");
+        m3dSub.textContent = (selectedTrack.km ? selectedTrack.km + " km" : "") + (selectedTrack.ele ? (" · +" + selectedTrack.ele + " m") : "") + " · " + tr("Povuci za rotaciju / nagib", "Drag to rotate / tilt");
         modal3d.classList.add("open");
 
         const { lonLatSegs } = buildTrackData(selectedTrack);
@@ -7930,7 +7937,7 @@
       exagBtn.addEventListener("click", () => {
         exagIdx = (exagIdx + 1) % EXAG_STEPS.length;
         const val = EXAG_STEPS[exagIdx];
-        exagBtn.textContent = "Reljef " + val.toFixed(1) + "×";
+        setReliefLabel(exagBtn, val);
         if (map3d && styleReady) {
           internalCamMove = true;
           try {
@@ -8355,7 +8362,7 @@
         if (!selectedTrack) return;
         if (typeof THREE === "undefined" || typeof THREE.OrbitControls === "undefined") {
           bgEl.classList.add("open");
-          errEl.textContent = "Three.js nije učitan. Osvježi stranicu (Ctrl+F5).";
+          errEl.textContent = tr("Three.js nije učitan. Osvježi stranicu (Ctrl+F5).", "Three.js failed to load. Refresh the page (Ctrl+F5).");
           errEl.style.display = "flex";
           return;
         }
@@ -8376,7 +8383,7 @@
           return;
         }
 
-        titleEl.innerHTML = ic("cube") + " " + esc(selectedTrack.n || "3D Teren");
+        titleEl.innerHTML = ic("cube") + " " + esc(selectedTrack.n || tr("3D Teren", "3D Terrain"));
         if (layerSel) layerSel.value = activeTex;
         subEl.textContent = (selectedTrack.km ? selectedTrack.km + " km" : "") + (selectedTrack.ele ? (" · +" + selectedTrack.ele + " m") : "") + " · CubeTrek 3D blok terena";
         loadEl.textContent = "Učitavam AWS Terrarium DEM i kartu terena...";
@@ -8465,7 +8472,7 @@
         }
         if (!Number.isFinite(minElev)) { minElev = 0; maxElev = 100; }
 
-        subEl.textContent = (selectedTrack.km ? selectedTrack.km + " km" : "") + (selectedTrack.ele ? (" · +" + selectedTrack.ele + " m") : "") + ` · Reljef ${Math.round(minElev)}–${Math.round(maxElev)} m n.v.`;
+        subEl.textContent = (selectedTrack.km ? selectedTrack.km + " km" : "") + (selectedTrack.ele ? (" · +" + selectedTrack.ele + " m") : "") + ` · ${tr("Reljef", "Relief")} ${Math.round(minElev)}–${Math.round(maxElev)} ${tr("m n.v.", "m a.s.l.")}`;
 
         const dispTexCanvas = document.createElement("canvas");
         dispTexCanvas.width = TEX_RES; dispTexCanvas.height = TEX_RES;
@@ -8608,7 +8615,7 @@
 
       exagBtn.addEventListener("click", () => {
         exagIdx = (exagIdx + 1) % EXAG_LIST.length;
-        exagBtn.textContent = "Reljef " + EXAG_LIST[exagIdx].toFixed(1) + "×";
+        setReliefLabel(exagBtn, EXAG_LIST[exagIdx]);
         applyExaggeration();
         kickCubeRender(20);
       });
