@@ -4,6 +4,13 @@
 
 Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
+## [Neobjavljeno]
+
+### Popravci
+- **Self-hosted prijava (Basic Auth):** `deploy/nginx_rute.conf` i `deploy/nginx_docker.conf` neprijavljenog korisnika s početne stranice vode na `/api/prijava`, koju *service worker* preskače. Prije je preglednik s instaliranim *service workerom* umjesto upita za lozinku prikazao grešku. Ikone, `sw.js` i PWA manifest više ne izazivaju drugi upit za lozinku.
+
+---
+
 ## [v0.9.6] — 2026-12-19
 
 ### Sigurnost

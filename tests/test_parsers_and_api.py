@@ -1391,6 +1391,33 @@ class ApiIntegrationTests(unittest.TestCase):
             self.assertIn(asset, rute_txt, f"nginx_rute.conf treba expires -1 za {asset}")
         self.assertIn("location = / {", rute_txt)
 
+    def test_nginx_configs_login_works_behind_service_worker(self) -> None:
+        import re as _re
+        for rel in ("deploy/nginx_docker.conf", "deploy/nginx_rute.conf"):
+            txt = (ROOT / rel).read_text(encoding="utf-8")
+
+            def block(name: str) -> str:
+                m = _re.search(r"location " + _re.escape(name) + r" \{(.*?)\n    \}", txt, _re.S)
+                self.assertIsNotNone(m, f"{rel}: nedostaje location {name}")
+                return m.group(1)
+
+            self.assertIn("absolute_redirect off;", txt, rel)
+            # Otvaranje stranice bez prijave vodi na adresu koju service worker preskače.
+            for page in ("= /", "= /index.html"):
+                self.assertIn("error_page 401 = @neprijavljen;", block(page), f"{rel} {page}")
+            self.assertIn("return 302 /api/prijava$is_args$args;", block("@neprijavljen"), rel)
+            # return se izvršava prije provjere lozinke, pa bi /api/prijava propustio svakoga.
+            self.assertNotIn("return", block("= /api/prijava"), rel)
+            self.assertNotIn("auth_basic off", block("= /api/prijava"), rel)
+            # Bez lozinke smiju biti samo javne datoteke iz repoa.
+            public = [m.group(1) for m in _re.finditer(r"location ([^{]+) \{\n        auth_basic off;", txt)]
+            self.assertEqual(len(public), txt.count("auth_basic off;"), rel)
+            self.assertEqual(
+                sorted(public),
+                sorted(["= /sw.js", "= /manifest.webmanifest", r"~ ^/(icon\.svg|icon-(192|512)\.png|icon-maskable-(192|512)\.png|apple-touch-icon\.png)$"]),
+                rel,
+            )
+
     def test_bike_classification_by_type_and_normalize_category(self) -> None:
         self.assertEqual(sync_garmin_map.classify_activity("road_biking", 5.0), "bike_road")
         self.assertEqual(sync_garmin_map.classify_activity("road_biking", 80.0), "bike_road")
