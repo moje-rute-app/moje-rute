@@ -52,6 +52,7 @@
     let serverApiAvailable = HAS_LIVE && !DEMO_ONLY;
     let serverAuthRequired = false;
     let serverTokenValid = false;
+    let serverHealth = null;
 
     let UNIT_MODE = "metric";
     try {
@@ -8948,8 +8949,30 @@
       const tokenNote = (serverApiAvailable && serverAuthRequired && !serverTokenValid)
         ? tr(" (Server aktivan — potreban API token.)", " (Server active — API token required.)")
         : "";
+      badge.classList.remove("ok", "warn", "neutral");
+      badge.removeAttribute("title");
       if (HAS_LIVE && !WANT_DEMO) {
-        badge.textContent = "Garmin Live";
+        let badgeState = "";
+        let badgeTitle = tr("Garmin Live (status poslužitelja nije provjeren)", "Garmin Live (server status unchecked)");
+        if (serverApiAvailable && serverAuthRequired && !serverTokenValid) {
+          badgeState = "warn";
+          badgeTitle = tr("Potreban API token za provjeru Garmin Connect veze", "API token required to check Garmin Connect status");
+        } else if (serverHealth && typeof serverHealth.garmin_connected === "boolean") {
+          const lastIso = typeof serverHealth.last_sync_at === "string" ? serverHealth.last_sync_at : "";
+          const lastTxt = lastIso ? (() => { const d = new Date(lastIso); return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(APP_LANG === "en" ? "en-GB" : "hr-HR", { dateStyle: "short", timeStyle: "short" }); })() : "";
+          if (serverHealth.garmin_connected) {
+            badgeState = "ok";
+            badgeTitle = lastTxt
+              ? tr(`Garmin Connect povezan · zadnji sync: ${lastTxt}`, `Garmin Connect connected · last sync: ${lastTxt}`)
+              : tr("Garmin Connect povezan", "Garmin Connect connected");
+          } else {
+            badgeState = "warn";
+            badgeTitle = tr("Garmin Connect nije povezan (potrebna prijava na poslužitelju)", "Garmin Connect not connected (sign-in required on server)");
+          }
+        }
+        if (badgeState) badge.classList.add(badgeState);
+        badge.title = badgeTitle;
+        badge.innerHTML = '<span class="src-pill-dot" aria-hidden="true"></span><span>Garmin Live</span>';
         meta.textContent = tr(
           `Učitano ${TRACKS.length} aktivnosti i ${PLANNED.length} planiranih ruta.${localCnt ? ` (+${localCnt} lokalno u IndexedDB)` : ""}${tokenNote}`,
           `Loaded ${TRACKS.length} activities and ${PLANNED.length} planned routes.${localCnt ? ` (+${localCnt} locally in IndexedDB)` : ""}${tokenNote}`
@@ -9946,7 +9969,9 @@
       let account = null; // { permissionId, displayName } samo u memoriji
       let fileId = null;
       let syncing = false;
+      const LAST_SYNC_KEY = "moje_rute_cloud_last_sync_v1";
       let lastSyncAt = 0;
+      try { lastSyncAt = Number(localStorage.getItem(LAST_SYNC_KEY) || 0) || 0; } catch (_) {}
       let gsiPromise = null;
 
       function embeddedClientId() {
@@ -10181,6 +10206,7 @@
             await deleteGarminInbox(cmPatch.fileIds);
           }
           lastSyncAt = Date.now();
+          try { localStorage.setItem(LAST_SYNC_KEY, String(lastSyncAt)); } catch (_) {}
           const compCnt = state.activeRoutes.filter(r => r && r.c !== "planned").length;
           const planCnt = state.activeRoutes.length - compCnt;
           const cntTxt = planCnt > 0 ? `${compCnt} + ${planCnt} ${tr("plan.", "planned")}` : `${compCnt}`;
@@ -10308,6 +10334,7 @@
       async function signOut({ ask = true } = {}) {
         const s = session;
         account = null; fileId = null; lastSyncAt = 0;
+        try { localStorage.removeItem(LAST_SYNC_KEY); } catch (_) {}
         if (s) await s.revoke();
         renderUi();
         if (!ask) return;
@@ -10325,7 +10352,10 @@
         const min = Math.round((Date.now() - ms) / 60000);
         if (min < 1) return tr("upravo", "just now");
         if (min < 60) return tr(`prije ${min} min`, `${min}m ago`);
-        return tr(`prije ${Math.round(min / 60)} h`, `${Math.round(min / 60)}h ago`);
+        const hrs = Math.round(min / 60);
+        if (hrs < 48) return tr(`prije ${hrs} h`, `${hrs}h ago`);
+        const days = Math.round(hrs / 24);
+        return tr(`prije ${days} d`, `${days}d ago`);
       }
       function isSignedIn() {
         return !!(session && account && !session.needsReauth());
@@ -10372,7 +10402,7 @@
         if (syncing) status = tr("Sinkroniziram…", "Syncing…");
         else if (reauth) status = tr("Prijavi se ponovno", "Sign in again");
         else if (signed) status = lastSyncAt ? `${tr("Sinkronizirano", "Synced")} ${agoText(lastSyncAt)}` : tr("Prijavljen", "Signed in");
-        else if (hasBoundOwner) status = tr("Google Drive povezan (lokalni prikaz)", "Google Drive linked (local view)");
+        else if (hasBoundOwner) status = lastSyncAt ? `${tr("Google Drive povezan · zadnji sync", "Google Drive linked · last synced")} ${agoText(lastSyncAt)}` : tr("Google Drive povezan (lokalni prikaz)", "Google Drive linked (local view)");
         else if (!cid) status = tr("Prijava nije postavljena", "Sign-in not configured");
         if (st) st.textContent = status;
         if (who) {
@@ -10608,10 +10638,11 @@
       }
       const tokHealth = getStoredApiToken();
       const healthHeaders = tokHealth ? { "X-API-Token": tokHealth } : {};
-      fetch("/api/health", { method: "GET", headers: healthHeaders }).then(r => {
+      fetch("/api/health", { method: "GET", headers: healthHeaders }).then(async r => {
         serverApiAvailable = r.ok || r.status === 401;
         serverAuthRequired = (r.status === 401);
         serverTokenValid = r.ok;
+        serverHealth = r.ok ? await r.json().catch(() => null) : null;
         if (r.status === 401 && tokHealth) setStoredApiToken("");
         document.getElementById("syncLatestBtn").style.display = serverApiAvailable ? "" : "none";
         renderHomeSourceCard();
@@ -10619,6 +10650,7 @@
         serverApiAvailable = false;
         serverAuthRequired = false;
         serverTokenValid = false;
+        serverHealth = null;
         document.getElementById("syncLatestBtn").style.display = "none";
         renderHomeSourceCard();
       });
@@ -10635,6 +10667,7 @@
               serverApiAvailable = true;
               serverAuthRequired = false;
               serverTokenValid = true;
+              serverHealth = await r.json().catch(() => null);
               renderHomeSourceCard();
               showSyncToast(tr("API token potvrđen.", "API token confirmed."), "ok");
             } else {

@@ -592,6 +592,8 @@ class ApiIntegrationTests(unittest.TestCase):
         code200, data = self._req("GET", "/api/health")
         self.assertEqual(code200, 200)
         self.assertTrue(data["ok"])
+        self.assertIsInstance(data.get("garmin_connected"), bool)
+        self.assertIsInstance(data.get("last_sync_at"), str)
         self.assertIn("sync_latest", data.get("features", []))
 
         code_bearer, _ = self._req("GET", "/api/health", headers={"Authorization": f"Bearer {self.test_token}"}, include_auth=False)
