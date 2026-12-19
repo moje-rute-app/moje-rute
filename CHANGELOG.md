@@ -4,6 +4,13 @@
 
 All notable changes to **Moje Rute** are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **Self-hosted sign-in (Basic Auth):** `deploy/nginx_rute.conf` and `deploy/nginx_docker.conf` now send signed-out users from the home page to `/api/prijava`, which the service worker skips. Previously, a browser with the service worker installed showed an error instead of the password prompt. Icons, `sw.js`, and the PWA manifest no longer trigger a second password prompt.
+
+---
+
 ## [v0.9.6] — 2026-12-19
 
 ### Security
