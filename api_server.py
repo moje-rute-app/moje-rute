@@ -1162,12 +1162,14 @@ class ApiHandler(BaseHTTPRequestHandler):
             parsed = urllib.parse.urlsplit(self.path)
             req_path = parsed.path
             if req_path == "/api/health":
-                last_sync_at = ""
-                try:
-                    if TRACKS_JS_FILE.is_file():
-                        last_sync_at = dt.datetime.fromtimestamp(TRACKS_JS_FILE.stat().st_mtime, tz=dt.timezone.utc).isoformat()
-                except OSError:
-                    pass
+                last_ts = 0.0
+                for p in (TRACKS_JS_FILE, BASE_DIR / ".last_garmin_sync"):
+                    try:
+                        if p.is_file():
+                            last_ts = max(last_ts, p.stat().st_mtime)
+                    except OSError:
+                        pass
+                last_sync_at = dt.datetime.fromtimestamp(last_ts, tz=dt.timezone.utc).isoformat() if last_ts > 0 else ""
                 self._send_json(200, {
                     "ok": True,
                     "garmin_connected": has_garmin_tokenstore(),
@@ -1466,6 +1468,10 @@ class ApiHandler(BaseHTTPRequestHandler):
         with acquire_sync_lock(timeout_s=2.0):
             try:
                 summary = run_sync_script(latest=True)
+                try:
+                    (BASE_DIR / ".last_garmin_sync").write_text(str(int(time.time())), encoding="utf-8")
+                except OSError:
+                    pass
             except Exception as exc:
                 print(f"[api] Garmin sync-latest greška: {exc}", file=sys.stderr, flush=True)
                 self._send_json(500, {"ok": False, "error": "Dohvat zadnje aktivnosti nije uspio"})
