@@ -21,8 +21,8 @@ def main() -> int:
 
     sw_txt = SW_JS.read_text(encoding="utf-8")
     new_sw = re.sub(
-        r'const CACHE_NAME = "moje-rute-v\d+(?:-[a-f0-9]+)?";',
-        f'const CACHE_NAME = "moje-rute-v69-{h8}";',
+        r'(const CACHE_NAME = "moje-rute-v\d+)(?:-[a-f0-9]+)?";',
+        rf'\g<1>-{h8}";',
         sw_txt,
         count=1,
     )

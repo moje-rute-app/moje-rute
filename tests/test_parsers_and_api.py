@@ -1614,6 +1614,45 @@ class ApiIntegrationTests(unittest.TestCase):
                 self.assertEqual([t["id"] for t in tracks], ["101"])
                 self.assertEqual((gear["cnt"], gear["km"]), (1, 10.0), f"prolaz {run}: ruta bez trase ne smije ući u kilometražu opreme")
 
+    def test_bump_sw_version_preserves_major_version_prefix(self) -> None:
+        import importlib.util
+        import hashlib
+
+        mod_path = Path(__file__).resolve().parent.parent / "tools" / "bump_sw_version.py"
+        spec = importlib.util.spec_from_file_location("bump_sw_version", mod_path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            www = root / "www"
+            www.mkdir(parents=True, exist_ok=True)
+            app_bytes = b"console.log('moje-rute-test');\n"
+            acc_bytes = b"console.log('cloud-test');\n"
+            h8 = hashlib.sha256(app_bytes).hexdigest()[:8]
+            acc8 = hashlib.sha256(acc_bytes).hexdigest()[:8]
+            (www / "app.js").write_bytes(app_bytes)
+            (www / "cloud-account.js").write_bytes(acc_bytes)
+            (www / "sw.js").write_text('const CACHE_NAME = "moje-rute-v70-00000000";\n', encoding="utf-8")
+            (www / "index.html").write_text(
+                '<script src="cloud-account.js?v=00000000"></script>\n<script src="app.js?v=00000000"></script>\n',
+                encoding="utf-8",
+            )
+            with mock.patch.multiple(
+                mod,
+                ROOT=root,
+                APP_JS=www / "app.js",
+                CLOUD_ACCOUNT_JS=www / "cloud-account.js",
+                SW_JS=www / "sw.js",
+                INDEX_HTML=www / "index.html",
+            ):
+                rc = mod.main()
+            self.assertEqual(rc, 0)
+            self.assertIn(f'const CACHE_NAME = "moje-rute-v70-{h8}";', (www / "sw.js").read_text(encoding="utf-8"))
+            idx_after = (www / "index.html").read_text(encoding="utf-8")
+            self.assertIn(f'<script src="app.js?v={h8}"></script>', idx_after)
+            self.assertIn(f'<script src="cloud-account.js?v={acc8}"></script>', idx_after)
+
 
 if __name__ == "__main__":
     unittest.main()
