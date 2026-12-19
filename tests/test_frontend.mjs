@@ -3042,3 +3042,42 @@ test("3D prikazi: gumbi i natpisi prate jezik i nakon klika", () => {
   assert.ok(script.includes('${tr("Pauza", "Pause")}'), "Play/Pause mora ići kroz tr()");
   assert.ok(!/textContent = "Reljef /.test(script), "bez hardkodiranog hrvatskog natpisa");
 });
+
+test("First-party metrike: šalju se samo na mojerute.app, poštuju opt-out i bez duplikata", () => {
+  const { script } = extractInlineAppScript();
+  const grab = (name) => {
+    const i = script.indexOf(`function ${name}(`);
+    let d = 0, k = script.indexOf("{", i);
+    for (; k < script.length; k++) {
+      if (script[k] === "{") d++;
+      else if (script[k] === "}" && --d === 0) return script.slice(i, k + 1);
+    }
+    throw new Error(name);
+  };
+  const src = `const SENT_APP_METRICS = new Set();\n${grab("isAppMetricsOptedOut")}\n${grab("sendAppMetric")}`;
+  const run = (hostname, optout = null) => {
+    const sent = [];
+    const localStorage = { getItem: (k) => (k === "moje_rute_metrics_optout" ? optout : null) };
+    const ctx = vm.createContext({
+      APP_LANG: "hr",
+      location: { hostname },
+      localStorage,
+      Blob: function (parts) { this.parts = parts; },
+      navigator: { sendBeacon: (url, blob) => { sent.push({ url, body: JSON.parse(blob.parts[0]) }); return true; } }
+    });
+    vm.runInContext(src, ctx);
+    return { ctx, sent };
+  };
+  const local = run("192.168.0.50");
+  assert.equal(local.ctx.sendAppMetric("app_session_own"), false, "self-hosted ne smije slati metrike");
+  assert.equal(local.sent.length, 0);
+  const opted = run("mojerute.app", "1");
+  assert.equal(opted.ctx.sendAppMetric("app_session_own"), false, "opt-out mora blokirati slanje");
+  assert.equal(opted.sent.length, 0);
+  const prod = run("mojerute.app");
+  assert.equal(prod.ctx.sendAppMetric("app_3d_flyover"), true);
+  assert.equal(prod.ctx.sendAppMetric("app_3d_flyover"), false, "duplikat u istoj sesiji se ne šalje");
+  assert.equal(prod.sent.length, 1);
+  assert.equal(prod.sent[0].url, "/metrics/event");
+  assert.equal(prod.sent[0].body.event, "app_3d_flyover");
+});

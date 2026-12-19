@@ -5,7 +5,16 @@ const ALLOWED_EVENTS = new Set([
   "cta_privacy",
   "cta_github",
   "cta_support",
-  "cta_lang_switch"
+  "cta_lang_switch",
+  "app_session_demo",
+  "app_session_own",
+  "app_import_file",
+  "app_import_zip",
+  "app_drive_connected",
+  "app_3d_flyover",
+  "app_3d_cube",
+  "app_share_card",
+  "app_stats_or_compare"
 ]);
 
 const ALLOWED_LANGS = new Set(["hr", "en"]);
@@ -84,18 +93,19 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
 
-    if (request.method === "OPTIONS" && url.pathname === "/event") {
+    const isEventPath = url.pathname === "/event" || url.pathname === "/metrics/event";
+    if (request.method === "OPTIONS" && isEventPath) {
       return new Response(null, {
         status: 204,
         headers: corsHeaders(request.headers.get("Origin") || "", env.ALLOWED_ORIGIN)
       });
     }
 
-    if (request.method === "POST" && url.pathname === "/event") {
+    if (request.method === "POST" && isEventPath) {
       return handleEvent(request, env);
     }
 
-    if (url.pathname === "/health") {
+    if (url.pathname === "/health" || url.pathname === "/metrics/health") {
       return new Response(JSON.stringify({ ok: true }), {
         headers: { "Content-Type": "application/json" }
       });

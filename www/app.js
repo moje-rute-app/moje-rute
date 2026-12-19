@@ -85,6 +85,27 @@
       btn.textContent = tr(btn.dataset.hrText, btn.dataset.en);
     }
 
+    const SENT_APP_METRICS = new Set();
+    function isAppMetricsOptedOut() {
+      try { return localStorage.getItem("moje_rute_metrics_optout") === "1"; } catch (_) { return false; }
+    }
+    function sendAppMetric(event, target = "") {
+      if (location.hostname !== "mojerute.app" || isAppMetricsOptedOut()) return false;
+      const key = target ? `${event}:${target}` : event;
+      if (SENT_APP_METRICS.has(key)) return false;
+      SENT_APP_METRICS.add(key);
+      try {
+        const payload = JSON.stringify({ event, lang: APP_LANG, path: "/app/", target });
+        if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+          return navigator.sendBeacon("/metrics/event", new Blob([payload], { type: "application/json" }));
+        }
+        if (typeof fetch !== "undefined") {
+          fetch("/metrics/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, keepalive: true }).catch(() => {});
+        }
+        return true;
+      } catch (_) { return false; }
+    }
+
     function fmtRuteWord(n) {
       if (APP_LANG === "en") return Math.abs(Number(n) || 0) === 1 ? "route" : "routes";
       const absN = Math.abs(Number(n) || 0);
@@ -5933,6 +5954,7 @@
       if (cmpKeyDown) { document.removeEventListener("keydown", cmpKeyDown); cmpKeyDown = null; }
     }
     function openCompareModal(curTrack, matches) {
+      sendAppMetric("app_stats_or_compare", "compare");
       const sameIds = new Set(matches.map(x => x.id));
       const bothMatches = getMatchedRides(curTrack, true);
       let includeReverse = false;
@@ -6790,6 +6812,7 @@
           if (uniqueAdded.length) {
             clearDriveTombstonesFor(uniqueAdded.map(r => r.id));
             await MojeRuteDB.putMany(uniqueAdded);
+            sendAppMetric(files.some(f => /\.zip$/i.test(f.name || "")) ? "app_import_zip" : "app_import_file");
             await refreshFromLocalDb(uniqueAdded.length === 1 ? uniqueAdded[0].id : null);
             maybeAutoHideDemoRoutes(uniqueAdded.length);
             await syncCloudIfSignedIn();
@@ -7734,6 +7757,7 @@
         m3dTitle.textContent = selectedTrack.n || tr("3D Teren", "3D Terrain");
         m3dSub.textContent = (selectedTrack.km ? selectedTrack.km + " km" : "") + (selectedTrack.ele ? (" · +" + selectedTrack.ele + " m") : "") + " · " + tr("Povuci za rotaciju / nagib", "Drag to rotate / tilt");
         modal3d.classList.add("open");
+        sendAppMetric("app_3d_flyover");
 
         const { lonLatSegs } = buildTrackData(selectedTrack);
         if (flatPts.length < 2) {
@@ -8384,6 +8408,7 @@
         }
 
         titleEl.innerHTML = ic("cube") + " " + esc(selectedTrack.n || tr("3D Teren", "3D Terrain"));
+        sendAppMetric("app_3d_cube");
         if (layerSel) layerSel.value = activeTex;
         subEl.textContent = (selectedTrack.km ? selectedTrack.km + " km" : "") + (selectedTrack.ele ? (" · +" + selectedTrack.ele + " m") : "") + " · CubeTrek 3D blok terena";
         loadEl.textContent = "Učitavam AWS Terrarium DEM i kartu terena...";
@@ -9529,6 +9554,7 @@
       document.body.classList.toggle("view-home", appView === "home");
       document.body.classList.toggle("view-map", appView === "map");
       document.body.classList.toggle("view-stats", appView === "stats");
+      if (appView === "stats") sendAppMetric("app_stats_or_compare", "stats");
 
       const mapEl = document.getElementById("map");
       const targetSlot = appView === "home" ? document.getElementById("homeMapSlot") : document.getElementById("mapFullHost");
@@ -10338,6 +10364,7 @@
         const cfgToggle = document.getElementById("gdriveCfgToggle");
         const cid = getClientId();
         const signed = isSignedIn();
+        if (signed) sendAppMetric("app_drive_connected");
         const reauth = !!(session && session.needsReauth());
         if (cid && !gisReady()) loadGsi().catch(() => {});
         const hasBoundOwner = Boolean(owner.get());
@@ -10560,6 +10587,16 @@
     applyFilters(false);
     setAppView("home");
     refreshFromLocalDb().then(() => {
+      sendAppMetric(DEMO_ONLY ? "app_session_demo" : "app_session_own");
+      const mRow = document.getElementById("metricsOptOutRow");
+      const mChk = document.getElementById("metricsOptOutChk");
+      if (mRow && mChk && location.hostname === "mojerute.app") {
+        mRow.style.display = "block";
+        mChk.checked = isAppMetricsOptedOut();
+        mChk.onchange = () => {
+          try { localStorage.setItem("moje_rute_metrics_optout", mChk.checked ? "1" : "0"); } catch (_) {}
+        };
+      }
       const isStaticHosted = isStaticHostedRuntime();
       GoogleDriveSync.maybeShowOnboarding();
       consumeSharedFiles().catch(() => {});
@@ -10967,6 +11004,7 @@
           modal.querySelectorAll("[data-sc-bm]").forEach(x => x.classList.toggle("active", x.dataset.scBm === "osm"));
         }
         modal.classList.add("open");
+        sendAppMetric("app_share_card", "2d");
         renderShareCardCanvas(selectedTrack);
       };
       const cubeShareBtn = document.getElementById("cubeShareBtn");
@@ -10983,6 +11021,7 @@
           document.getElementById("closeCubeBtn")?.click();
           if (selectedTrack) {
             modal.classList.add("open");
+            sendAppMetric("app_share_card", "cube");
             renderShareCardCanvas(selectedTrack);
           }
         };
