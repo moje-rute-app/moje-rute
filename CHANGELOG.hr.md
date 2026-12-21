@@ -10,6 +10,7 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 - **Privatnost i alati:** usklađen opis u `PRIVACY.hr.md` / `PRIVACY.md` s deduplikacijom po učitavanju stranice i kratkim oznakama, uklonjen `DEFAULT_ACCOUNT_ID` iz `tools/cf_metrics_report.py`, a `tools/bump_sw_version.py` sada čuva postojeći broj verzije u `www/sw.js` (`v70`).
 
 ### Popravci
+- **SEO nakon prelaska na `mojerute.app`:** stare stranice za preusmjeravanje na `moje-rute-app.github.io/moje-rute/` više nemaju `noindex` i postoje za svaki URL iz sitemapa, pa Google landing i dokumentaciju seli na novu adresu umjesto da staru drži kao kanonsku. Stari engleski URL-ovi dokumentacije na `mojerute.app` preusmjeravaju pravim 301 (`_redirects`), a canonical im pokazuje na `mojerute.app`; predložak za Issues vodi na novu dokumentaciju.
 - **Self-hosted prijava (Basic Auth):** `deploy/nginx_rute.conf` i `deploy/nginx_docker.conf` neprijavljenog korisnika s početne stranice vode na `/api/prijava`, koju *service worker* preskače. Prije je preglednik s instaliranim *service workerom* umjesto upita za lozinku prikazao grešku. Ikone, `sw.js` i PWA manifest više ne izazivaju drugi upit za lozinku.
 
 ---

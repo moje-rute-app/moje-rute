@@ -2791,10 +2791,25 @@ test("docs: stari EN URL-ovi preusmjeravaju na nove slugove, a mapa je ista u ma
     const stub = path.join(ROOT, "docs", "en", hr, "index.html");
     assert.ok(fs.existsSync(stub), `docs/en/${hr}/index.html mora preusmjeravati (stari, već indeksirani URL)`);
     const html = fs.readFileSync(stub, "utf8");
-    assert.ok(html.includes(`url=../${en}/`) && html.includes(`/docs/en/${en}/"`) && html.includes('content="noindex"'), `preusmjerenje ${hr} -> ${en} nije ispravno`);
+    assert.ok(html.includes(`url=../${en}/`) && html.includes(`href="https://mojerute.app/docs/en/${en}/"`), `preusmjerenje ${hr} -> ${en} nije ispravno (canonical mora biti na mojerute.app)`);
+    assert.ok(!html.includes("noindex") && !html.includes("github.io"), `preusmjerenje ${hr}: bez noindexa i bez stare github.io adrese`);
     assert.ok(tpl.includes(`"${hr}/": "${en}/"`) && tpl.includes(`"${en}/": "${hr}/"`), `overrides/main.html hreflang mapa mora imati ${hr} <-> ${en}`);
   }
   assert.ok(fs.readFileSync(path.join(ROOT, "tools", "gen_sitemap.py"), "utf8").includes("docs_en_slugs.json"), "gen_sitemap.py mora koristiti istu mapu slugova");
+});
+
+test("SEO: stara github.io adresa trajno preusmjerava na mojerute.app (bez noindexa, svi URL-ovi iz sitemapa)", () => {
+  const issueCfg = path.join(ROOT, ".github", "ISSUE_TEMPLATE", "config.yml");
+  if (fs.existsSync(issueCfg)) assert.ok(!fs.readFileSync(issueCfg, "utf8").includes("github.io"), "ISSUE_TEMPLATE link mora biti na mojerute.app");
+  const wfPath = path.join(ROOT, ".github", "workflows", "pages.yml");
+  if (!fs.existsSync(wfPath)) return; // privatni repo nema pages.yml
+  const wf = fs.readFileSync(wfPath, "utf8");
+  const gh = wf.slice(wf.indexOf("Pripremi redirect za stari GitHub Pages"));
+  const tpl = gh.slice(gh.indexOf('tpl = """'), gh.indexOf('"""', gh.indexOf('tpl = """') + 9));
+  assert.ok(tpl.includes('rel="canonical" href="{url}"') && tpl.includes('http-equiv="refresh" content="0; url={url}"'), "stub mora imati canonical i meta refresh 0");
+  assert.ok(!tpl.includes("noindex"), "stub na github.io ne smije imati noindex (Google tada ne prenosi signale na mojerute.app)");
+  assert.ok(gh.includes("_pages/sitemap.xml") && gh.includes("docs_en_slugs.json"), "stubovi se generiraju za sve URL-ove iz sitemapa i stare EN slugove");
+  assert.ok(wf.includes("_pages/_redirects"), "Cloudflare Pages _redirects (301) za stare EN slugove");
 });
 
 test("Pregled karta: gumb Bez vožnji na posao (#homeMapMtbHikeBtn) isključuje rute s cm=1", () => {
