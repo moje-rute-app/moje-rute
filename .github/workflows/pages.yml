@@ -72,6 +72,14 @@ jobs:
           mkdocs build --strict -d _pages/docs
           mkdocs build --strict -f mkdocs.en.yml -d _pages/docs/en
           python3 tools/gen_sitemap.py _pages
+          python3 - <<'PY'
+          import json, pathlib
+          slugs = json.loads(pathlib.Path("tools/docs_en_slugs.json").read_text(encoding="utf-8"))
+          lines = [f"/docs/en/{hr}/ /docs/en/{en}/ 301" for hr, en in slugs.items()]
+          lines += [f"/docs/en/{hr} /docs/en/{en}/ 301" for hr, en in slugs.items()]
+          pathlib.Path("_pages/_redirects").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print(f"_redirects: {len(lines)} pravila")
+          PY
           touch _pages/.nojekyll
           python3 - <<'PY'
           import os, pathlib, re
@@ -155,18 +163,19 @@ jobs:
           mkdir -p _gh_pages/en _gh_pages/app _gh_pages/docs/en _gh_pages/demo
           python3 - <<'PY'
           import pathlib
-          targets = {
-              "": "https://mojerute.app/",
-              "en": "https://mojerute.app/en/",
-              "app": "https://mojerute.app/app/",
-              "docs": "https://mojerute.app/docs/",
-              "docs/en": "https://mojerute.app/docs/en/",
-          }
+          import json, re
+          # Stub za SVAKI javni URL iz sitemapa + /app/ + stare EN slugove, da Google
+          # svaku staru github.io adresu poveže s novom (meta refresh 0 = trajno preusmjerenje).
+          locs = re.findall(r"<loc>https://mojerute\.app/([^<]*)</loc>", pathlib.Path("_pages/sitemap.xml").read_text(encoding="utf-8"))
+          assert locs, "sitemap.xml nema URL-ova"
+          targets = {loc.rstrip("/"): "https://mojerute.app/" + loc for loc in locs}
+          targets["app"] = "https://mojerute.app/app/"
+          for hr, en in json.loads(pathlib.Path("tools/docs_en_slugs.json").read_text(encoding="utf-8")).items():
+              targets[f"docs/en/{hr}"] = f"https://mojerute.app/docs/en/{en}/"
           tpl = """<!DOCTYPE html>
           <html lang="hr">
           <head>
             <meta charset="utf-8" />
-            <meta name="robots" content="noindex, follow" />
             <link rel="canonical" href="{url}" />
             <meta http-equiv="refresh" content="0; url={url}" />
             <title>Moje Rute — nova adresa: mojerute.app</title>
