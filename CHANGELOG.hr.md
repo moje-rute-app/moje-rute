@@ -11,6 +11,8 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 - **Privatnost i alati:** usklađen opis u `PRIVACY.hr.md` / `PRIVACY.md` s deduplikacijom po učitavanju stranice i kratkim oznakama, uklonjen `DEFAULT_ACCOUNT_ID` iz `tools/cf_metrics_report.py`, a `tools/bump_sw_version.py` sada čuva postojeći broj verzije u `www/sw.js` (`v70`).
 
 ### Popravci
+- **Jezik natpisa na karti:** Google podloge sada prate jezik aplikacije (HR/EN) umjesto miješanja ćirilice, mađarskih i engleskih naziva. Pločice već spremljene za offline i dalje vrijede.
+- **Visinski profil:** kratke rute s gustim točkama više ne prikazuju "maks. 0.0%".
 - **Uvoz datoteka u preglednik:** Učitaj (GPX/FIT/TCX/KML/ZIP) više ne završava greškom "files is not defined". Otkad su dodani brojači korištenja, rute su se spremile, ali se prikaz nije osvježio, a sinkronizacija na Google Drive preskočila se do idućeg učitavanja stranice.
 - **Brisanje lokalne rute u Pregledu:** sinkronizacija na Google Drive sada kreće odmah nakon brisanja; prije ju je zaustavila nedefinirana varijabla.
 - **Privacy zone & Posao:** "Uzmi centar karte" ponovno upisuje koordinate kad se otvori iz Pregleda.

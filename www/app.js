@@ -78,6 +78,10 @@
     } catch (_) {}
 
     function tr(hr, en) { return APP_LANG === "en" ? en : hr; }
+    // Bez hl Google sam bira jezik natpisa, pa ih miješa (ćirilica, mađarski, engleski).
+    function googleTileUrl(lyrs, { s = "{s}", x = "{x}", y = "{y}", z = "{z}" } = {}) {
+      return `https://mt${s}.google.com/vt/lyrs=${lyrs}&hl=${APP_LANG === "en" ? "en" : "hr"}&x=${x}&y=${y}&z=${z}`;
+    }
     // Gumb ima data-en: osvježi i izvornik, inače promjena jezika vrati početnu vrijednost.
     function setReliefLabel(btn, val) {
       const x = val.toFixed(1) + "×";
@@ -1596,9 +1600,9 @@
     L.control.zoom({ position: "topright" }).addTo(map);
 
     const BASEMAPS = {
-      gmap: L.tileLayer("https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", { subdomains: "0123", maxZoom: 20, attribution: "&copy; Google" }),
-      ghyb: L.tileLayer("https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", { subdomains: "0123", maxZoom: 20, attribution: "&copy; Google" }),
-      gter: L.tileLayer("https://mt{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}", { subdomains: "0123", maxZoom: 20, attribution: "&copy; Google" }),
+      gmap: L.tileLayer(googleTileUrl("m"), { subdomains: "0123", maxZoom: 20, attribution: "&copy; Google" }),
+      ghyb: L.tileLayer(googleTileUrl("y"), { subdomains: "0123", maxZoom: 20, attribution: "&copy; Google" }),
+      gter: L.tileLayer(googleTileUrl("p"), { subdomains: "0123", maxZoom: 20, attribution: "&copy; Google" }),
       cyclosm: L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", { subdomains: "abc", maxZoom: 19, attribution: "&copy; CyclOSM &amp; OpenStreetMap" }),
       dark: L.layerGroup([
         L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 16, maxZoom: 19, attribution: "&copy; Esri" }),
@@ -1611,6 +1615,11 @@
         L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 })
       ])
     };
+    function syncGoogleTileLang() {
+      BASEMAPS.gmap.setUrl(googleTileUrl("m"));
+      BASEMAPS.ghyb.setUrl(googleTileUrl("y"));
+      BASEMAPS.gter.setUrl(googleTileUrl("p"));
+    }
     let currentBm = BASEMAPS.gmap.addTo(map);
     const TRAIL_OVERLAYS = {
       mtb:     L.tileLayer("https://tile.waymarkedtrails.org/mtb/{z}/{x}/{y}.png", { maxZoom: 18, opacity: 0.88, zIndex: 230, attribution: "&copy; Waymarked Trails" }),
@@ -3156,6 +3165,18 @@
       return hw ? "dirt" : "unknown";
     }
 
+    // Najveći nagib mjeri se na odsječku duljem od 20 m, jer je na kraćem šum visine prevelik.
+    function maxProfileGrade(ep, totalKm) {
+      const stepKm = totalKm / (ep.length - 1);
+      const w = Math.floor(0.02 / stepKm) + 1;
+      let maxGrade = 0;
+      for (let i = w; i < ep.length; i++) {
+        const g = Math.abs(((ep[i] - ep[i - w]) / (w * stepKm * 1000)) * 100);
+        if (g > maxGrade && g <= 35) maxGrade = g;
+      }
+      return maxGrade;
+    }
+
     function drawElevationSvg(ep, mine, maxe, t, coords) {
       const box = document.getElementById("eleBox");
       const wrap = document.getElementById("eleWrap");
@@ -3178,14 +3199,7 @@
       if (wrap) wrap.style.display = "";
       box.style.display = "block";
       const mn = Math.min(...ep), mx = Math.max(...ep), span = Math.max(5, mx - mn);
-      let maxGrade = 0;
-      const stepKm = (t.km || 1) / (ep.length - 1);
-      for (let i = 1; i < ep.length; i++) {
-        if (stepKm > 0.02) {
-          const g = Math.abs(((ep[i] - ep[i - 1]) / (stepKm * 1000)) * 100);
-          if (g > maxGrade && g <= 35) maxGrade = g;
-        }
-      }
+      const maxGrade = maxProfileGrade(ep, t.km || 1);
       document.getElementById("eleRange").textContent = `${eleVal(mine ?? mn)}–${eleVal(maxe ?? mx)} ${eleUnit()} · ${tr("maks.", "max")} ${maxGrade.toFixed(1)}%`;
       const pts = ep.map((v, i) => {
         const x = (i / (ep.length - 1)) * 300;
@@ -4212,14 +4226,14 @@
     let statsReturnCtx = null;
 
     function createMiniTileLayer(bmKey) {
-      if (bmKey === "ghyb") return L.tileLayer("https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", { subdomains: "0123", maxZoom: 20 });
-      if (bmKey === "gter") return L.tileLayer("https://mt{s}.google.com/vt/lyrs=p&x={x}&y={y}&z={z}", { subdomains: "0123", maxZoom: 20 });
+      if (bmKey === "ghyb") return L.tileLayer(googleTileUrl("y"), { subdomains: "0123", maxZoom: 20 });
+      if (bmKey === "gter") return L.tileLayer(googleTileUrl("p"), { subdomains: "0123", maxZoom: 20 });
       if (bmKey === "dark") return L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", { maxNativeZoom: 16, maxZoom: 19 });
       if (bmKey === "topo") return L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 });
       if (bmKey === "otm") return L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", { maxZoom: 17 });
       if (bmKey === "cyclosm") return L.tileLayer("https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png", { subdomains: "abc", maxZoom: 19 });
       if (bmKey === "sat") return L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19 });
-      return L.tileLayer("https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}", { subdomains: "0123", maxZoom: 20 });
+      return L.tileLayer(googleTileUrl("m"), { subdomains: "0123", maxZoom: 20 });
     }
 
     function closeStatsTrackPreview() {
@@ -6324,9 +6338,9 @@
       const s4 = "0123"[Math.abs(x + y) % 4];
       const s3 = "abc"[Math.abs(x + y) % 3];
       switch (bmKey) {
-        case "gmap": return [`https://mt${s4}.google.com/vt/lyrs=m&x=${x}&y=${y}&z=${z}`];
-        case "ghyb": return [`https://mt${s4}.google.com/vt/lyrs=y&x=${x}&y=${y}&z=${z}`];
-        case "gter": return [`https://mt${s4}.google.com/vt/lyrs=p&x=${x}&y=${y}&z=${z}`];
+        case "gmap": return [googleTileUrl("m", { s: s4, x, y, z })];
+        case "ghyb": return [googleTileUrl("y", { s: s4, x, y, z })];
+        case "gter": return [googleTileUrl("p", { s: s4, x, y, z })];
         case "dark": return [
           `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/${z}/${y}/${x}`,
           `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/${z}/${y}/${x}`
@@ -6337,7 +6351,7 @@
           `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`,
           `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/${z}/${y}/${x}`
         ];
-        default: return [`https://mt${s4}.google.com/vt/lyrs=m&x=${x}&y=${y}&z=${z}`];
+        default: return [googleTileUrl("m", { s: s4, x, y, z })];
       }
     }
 
@@ -7413,7 +7427,7 @@
         sat:  { tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"], maxzoom: 19, attribution: "© Esri" },
         etopo: { tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}"], maxzoom: 19, attribution: "© Esri" },
         otm:  { tiles: ["https://a.tile.opentopomap.org/{z}/{x}/{y}.png", "https://b.tile.opentopomap.org/{z}/{x}/{y}.png"], maxzoom: 17, attribution: "© OpenTopoMap" },
-        ghyb: { tiles: ["https://mt0.google.com/vt/lyrs=y&x={x}&y={y}&z={z}", "https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"], maxzoom: 20, attribution: "© Google" }
+        get ghyb() { return { tiles: [googleTileUrl("y", { s: 0 }), googleTileUrl("y", { s: 1 })], maxzoom: 20, attribution: "© Google" }; }
       };
       const PLACES_OVERLAY_URL = "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}";
       const EXAG_STEPS = [1.0, 1.4, 2.0];
@@ -8266,7 +8280,7 @@
       const CUBE_PLACES_URL = (z, x, y) => `https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/${z}/${y}/${x}`;
       function tileUrl(kind, z, x, y) {
         if (kind === "gsat_places" || kind === "gsat") return `https://mt${(x + y) & 1}.google.com/vt/lyrs=s&x=${x}&y=${y}&z=${z}`;
-        if (kind === "ghyb") return `https://mt${(x + y) & 1}.google.com/vt/lyrs=y&x=${x}&y=${y}&z=${z}`;
+        if (kind === "ghyb") return googleTileUrl("y", { s: (x + y) & 1, x, y, z });
         if (kind === "etopo") return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/${z}/${y}/${x}`;
         if (kind === "otm")  return `https://${"abc"[(x + y) % 3]}.tile.opentopomap.org/${z}/${x}/${y}.png`;
         return `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
@@ -8998,6 +9012,7 @@
           if (sp) sp.textContent = placeRadiusTxt;
         }
       }
+      if (typeof syncGoogleTileLang === "function") syncGoogleTileLang();
       if (typeof syncDemoBanner === "function") syncDemoBanner();
       if (typeof syncUploadTargetUi === "function") syncUploadTargetUi();
       if (typeof updateSidebarModeCounts === "function") updateSidebarModeCounts();

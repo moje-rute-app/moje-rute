@@ -3246,3 +3246,36 @@ test("demoFitTracks: demo karta se uklapa na europske rute, korisničke rute ne 
   assert.deepEqual([...ctx.demoFitTracks([hr, own])], [hr, own], "vlastite rute se nikad ne izostavljaju");
   assert.deepEqual([...ctx.demoFitTracks([far, far])], [far, far], "bez europskih ruta ostaju sve");
 });
+
+test("Visinski profil: maxProfileGrade radi i kad je razmak točaka manji od 20 m", () => {
+  const ctx = loadPureNavAndGeoHelpers();
+  // 0,7 km, 48 točaka (korak ~15 m), jednolik uspon 10 %
+  const dense = Array.from({ length: 48 }, (_, i) => (i * 700 * 0.1) / 47);
+  assert.ok(Math.abs(ctx.maxProfileGrade(dense, 0.7) - 10) < 0.01);
+  // Rjeđi profil: nagib između susjednih točaka (100 m), a iznad 35 % je šum
+  assert.ok(Math.abs(ctx.maxProfileGrade([0, 5, 25, 25], 0.3) - 20) < 0.01);
+  assert.equal(ctx.maxProfileGrade([0, 90, 90], 0.2), 0);
+});
+
+test("Google pločice prate jezik aplikacije, a offline vrijede i ranije spremljene", async () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("function googleTileUrl(");
+  const ctx = vm.createContext({ APP_LANG: "hr" });
+  vm.runInContext(script.slice(i0, script.indexOf("// Gumb ima data-en", i0)), ctx);
+  assert.equal(ctx.googleTileUrl("m"), "https://mt{s}.google.com/vt/lyrs=m&hl=hr&x={x}&y={y}&z={z}");
+  ctx.APP_LANG = "en";
+  assert.equal(ctx.googleTileUrl("y", { s: 1, x: 5, y: 6, z: 7 }), "https://mt1.google.com/vt/lyrs=y&hl=en&x=5&y=6&z=7");
+  assert.doesNotMatch(script, /vt\/lyrs=[myp]&x=/, "podloga s natpisima mora ići kroz googleTileUrl");
+
+  const sw = fs.readFileSync(path.join(ROOT, "www", "sw.js"), "utf8");
+  const j0 = sw.indexOf("async function matchTileInAnyLang(");
+  const swCtx = vm.createContext({});
+  vm.runInContext(sw.slice(j0, sw.indexOf("\n}", j0) + 2), swCtx);
+  const cacheWith = (...urls) => ({ match: async (u) => (urls.includes(u) ? u : undefined) });
+  const req = new URL("https://mt1.google.com/vt/lyrs=m&hl=hr&x=5&y=6&z=7");
+  const old = "https://mt1.google.com/vt/lyrs=m&x=5&y=6&z=7";
+  const en = "https://mt1.google.com/vt/lyrs=m&hl=en&x=5&y=6&z=7";
+  assert.equal(await swCtx.matchTileInAnyLang(cacheWith(old), req), old);
+  assert.equal(await swCtx.matchTileInAnyLang(cacheWith(en), req), en);
+  assert.equal(await swCtx.matchTileInAnyLang(cacheWith(), req), undefined);
+});
