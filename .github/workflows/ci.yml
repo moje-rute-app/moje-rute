@@ -49,6 +49,9 @@ jobs:
           python -m py_compile api_server.py sync_garmin_map.py
           python -m unittest discover -s tests -v
 
+      - name: Frontend nedefinirane varijable (ESLint no-undef)
+        run: npx --yes eslint@10.17.0 --no-warn-ignored -c tools/eslint.config.mjs www/*.js
+
       - name: Frontend sintaksa i testovi navigacije/geom
         run: |
           node --test tests/test_frontend.mjs
