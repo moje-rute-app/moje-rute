@@ -11,6 +11,8 @@ All notable changes to **Moje Rute** are documented in this file.
 - **Privacy & tooling:** aligned `PRIVACY.md` / `PRIVACY.hr.md` with per-page-load metric deduplication and labels, removed hardcoded `DEFAULT_ACCOUNT_ID` from `tools/cf_metrics_report.py`, and preserved the existing `sw.js` version prefix (`v70`) in `tools/bump_sw_version.py`.
 
 ### Fixed
+- **Map label language:** Google basemaps now follow the app language (HR/EN) instead of mixing Cyrillic, Hungarian, and English names. Tiles already saved for offline use keep working.
+- **Elevation profile:** short routes with dense points no longer show "max 0.0%".
 - **Importing files into the browser:** Upload (GPX/FIT/TCX/KML/ZIP) no longer ends with "files is not defined". Since the usage counters were added, routes were saved, but the view was not refreshed and Google Drive sync was skipped until the next page load.
 - **Deleting a local route in Overview:** Google Drive sync now runs right after the delete; an undefined variable used to stop it.
 - **Privacy zones & Work:** "Use map center" fills in the coordinates again when opened from Overview.

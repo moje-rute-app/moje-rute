@@ -1,4 +1,4 @@
-const CACHE_NAME = "moje-rute-v70-8d5bf515";
+const CACHE_NAME = "moje-rute-v70-f159706c";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
 // Datoteke dijeljene iz drugih aplikacija (Web Share Target) čekaju ovdje dok ih app ne preuzme.
@@ -16,6 +16,16 @@ const TILE_HOSTS = [
   "gps-a.tile.openstreetmap.org", "gps-b.tile.openstreetmap.org", "gps-c.tile.openstreetmap.org",
   "tile.waymarkedtrails.org"
 ];
+
+// Bez mreže vrijedi i pločica spremljena na drugom jeziku ili prije uvođenja parametra hl.
+async function matchTileInAnyLang(cache, url) {
+  if (!url.hostname.endsWith(".google.com")) return undefined;
+  for (const hl of ["", "&hl=hr", "&hl=en"]) {
+    const hit = await cache.match(url.href.replace(/&hl=\w+/, "").replace("&x=", `${hl}&x=`), { ignoreVary: true });
+    if (hit) return hit;
+  }
+  return undefined;
+}
 
 async function pruneCache(cache, maxEntries) {
   try {
@@ -128,7 +138,7 @@ self.addEventListener("fetch", (event) => {
               }
               return res;
             })
-            .catch(() => Response.error());
+            .catch(async () => (await matchTileInAnyLang(cache, url)) || Response.error());
         })
       )
     );
