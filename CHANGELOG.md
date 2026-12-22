@@ -11,6 +11,11 @@ All notable changes to **Moje Rute** are documented in this file.
 
 ### Fixed
 - **Importing files into the browser:** Upload (GPX/FIT/TCX/KML/ZIP) no longer ends with "files is not defined". Since the usage counters were added, routes were saved, but the view was not refreshed and Google Drive sync was skipped until the next page load.
+- **Deleting a local route in Overview:** Google Drive sync now runs right after the delete; an undefined variable used to stop it.
+- **Privacy zones & Work:** "Use map center" fills in the coordinates again when opened from Overview.
+- **Demo map:** opens on all demo routes instead of zoomed in on the start of the first one, and "Fit view" works again.
+- **Overview after Planned:** the map and its counter return to completed routes.
+- **CI:** ESLint `no-undef` check for `www/*.js`, which catches undefined variables before deploy.
 - **SEO after moving to `mojerute.app`:** the old `moje-rute-app.github.io/moje-rute/` redirect pages no longer carry `noindex` and now exist for every sitemap URL, so Google moves the landing page and docs to the new address instead of keeping the old one as canonical. Old English doc URLs on `mojerute.app` redirect with a real 301 (`_redirects`) and their canonical points to `mojerute.app`; the issue template links to the new docs.
 - **Self-hosted sign-in (Basic Auth):** `deploy/nginx_rute.conf` and `deploy/nginx_docker.conf` now send signed-out users from the home page to `/api/prijava`, which the service worker skips. Previously, a browser with the service worker installed showed an error instead of the password prompt. Icons, `sw.js`, and the PWA manifest no longer trigger a second password prompt.
 

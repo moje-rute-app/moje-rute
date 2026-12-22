@@ -11,6 +11,11 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
 ### Popravci
 - **Uvoz datoteka u preglednik:** Učitaj (GPX/FIT/TCX/KML/ZIP) više ne završava greškom "files is not defined". Otkad su dodani brojači korištenja, rute su se spremile, ali se prikaz nije osvježio, a sinkronizacija na Google Drive preskočila se do idućeg učitavanja stranice.
+- **Brisanje lokalne rute u Pregledu:** sinkronizacija na Google Drive sada kreće odmah nakon brisanja; prije ju je zaustavila nedefinirana varijabla.
+- **Privacy zone & Posao:** "Uzmi centar karte" ponovno upisuje koordinate kad se otvori iz Pregleda.
+- **Demo karta:** otvara se na svim demo rutama umjesto zumirana na početak prve, a "Prilagodi prikaz" ponovno radi.
+- **Pregled nakon Planirano:** karta i brojač vraćaju se na odrađene rute.
+- **CI:** ESLint provjera `no-undef` za `www/*.js`, koja hvata nedefinirane varijable prije objave.
 - **SEO nakon prelaska na `mojerute.app`:** stare stranice za preusmjeravanje na `moje-rute-app.github.io/moje-rute/` više nemaju `noindex` i postoje za svaki URL iz sitemapa, pa Google landing i dokumentaciju seli na novu adresu umjesto da staru drži kao kanonsku. Stari engleski URL-ovi dokumentacije na `mojerute.app` preusmjeravaju pravim 301 (`_redirects`), a canonical im pokazuje na `mojerute.app`; predložak za Issues vodi na novu dokumentaciju.
 - **Self-hosted prijava (Basic Auth):** `deploy/nginx_rute.conf` i `deploy/nginx_docker.conf` neprijavljenog korisnika s početne stranice vode na `/api/prijava`, koju *service worker* preskače. Prije je preglednik s instaliranim *service workerom* umjesto upita za lozinku prikazao grešku. Ikone, `sw.js` i PWA manifest više ne izazivaju drugi upit za lozinku.
 

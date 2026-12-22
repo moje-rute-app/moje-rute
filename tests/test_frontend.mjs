@@ -3152,3 +3152,18 @@ test("Učitaj: lokalni uvoz GPX-a i ZIP-a prolazi do prikaza, Drive synca i poru
   assert.match(zip.status, /^Spremljeno u IndexedDB: 1 ruta/);
   assert.deepEqual(zip.calls, ["db:1", "app_import_zip", "refresh:r1", "sync"]);
 });
+
+test("demoFitTracks: demo karta se uklapa na europske rute, korisničke rute ne dira", () => {
+  const { script } = extractInlineAppScript();
+  const start = script.indexOf("function demoFitTracks(");
+  const src = script.slice(start, script.indexOf("// SEARCH_HELPERS_START", start));
+  const ctx = vm.createContext({ isDemoTrack: (t) => !!t.demo, getBBox: (t) => t.bbox });
+  vm.runInContext(src, ctx);
+  const hr = { demo: true, bbox: [44, 15, 45, 16] };
+  const si = { demo: true, bbox: [46, 14, 46.5, 15] };
+  const far = { demo: true, bbox: [-14, -73, -13, -72] };
+  const own = { bbox: [-14, -73, -13, -72] };
+  assert.deepEqual([...ctx.demoFitTracks([hr, si, far])], [hr, si]);
+  assert.deepEqual([...ctx.demoFitTracks([hr, own])], [hr, own], "vlastite rute se nikad ne izostavljaju");
+  assert.deepEqual([...ctx.demoFitTracks([far, far])], [far, far], "bez europskih ruta ostaju sve");
+});
