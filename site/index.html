@@ -251,11 +251,67 @@
     }
     .hero h1 { font-size: clamp(30px, 4.4vw, 48px); line-height: 1.12; margin: 0; max-width: 820px; letter-spacing: -0.025em; }
     .hero p { color: var(--muted); font-size: 16.5px; max-width: 700px; margin: 0; }
-    .cta-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+    .cta-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
     .showcase {
-      margin-top: 18px; width: 100%; border-radius: 16px; border: 1px solid var(--border);
+      margin-top: 14px; width: 100%; border-radius: 16px; border: 1px solid var(--border);
       background: linear-gradient(160deg, var(--panel), var(--panel-inset));
-      padding: 20px; text-align: left; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+      padding: 16px; text-align: left; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+      overflow-x: hidden;
+    }
+    .preview-tabs {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .preview-tab {
+      appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--muted);
+      border-radius: 8px; padding: 7px 8px; font: inherit; font-size: 12px; font-weight: 600;
+      cursor: pointer; text-align: center; transition: background .15s, color .15s, border-color .15s;
+    }
+    .preview-tab:hover { color: var(--text); border-color: rgba(41, 169, 248, 0.45); }
+    .preview-tab.active {
+      background: linear-gradient(135deg, var(--brand), var(--accent));
+      color: #fff; border-color: transparent;
+    }
+    .preview-panel { padding-top: 12px; }
+    .preview-panel[hidden] { display: none; }
+    .preview-meta {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      font-size: 12.5px; color: var(--muted); margin-bottom: 10px;
+    }
+    .preview-badge {
+      padding: 2px 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border);
+      color: var(--accent); font-weight: 600; font-size: 12px;
+    }
+    .preview-map {
+      position: relative; border-radius: 11px; border: 1px solid var(--border); overflow: hidden;
+      background: radial-gradient(circle at 60% 35%, #1c2c3d 0%, var(--bg) 75%);
+    }
+    .preview-map svg { display: block; width: 100%; height: 190px; }
+    .preview-map .preview-route { height: 150px; margin-bottom: 40px; }
+    .preview-map .preview-profile { position: absolute; left: 0; bottom: 0; height: 60px; }
+    .preview-pills {
+      position: absolute; bottom: 8px; left: 8px; display: flex; gap: 6px; flex-wrap: wrap;
+    }
+    .preview-pill {
+      padding: 2px 8px; border-radius: 6px; font-size: 11.5px;
+      background: rgba(16, 20, 26, 0.9); border: 1px solid var(--border); color: var(--text);
+    }
+    .preview-stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .explorer-box {
+      display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--bg); margin-bottom: 10px;
+    }
+    .compare-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg);
+      font-size: 12.5px;
+    }
+    @media (max-width: 640px) {
+      .hero { padding: 28px 0 22px; gap: 12px; }
+      .cta-row { width: 100%; flex-direction: column; }
+      .cta-row .btn { width: 100%; justify-content: center; align-items: center !important; text-align: center; }
+      .preview-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .preview-stats-grid { grid-template-columns: 1fr; }
     }
     .showcase-head {
       display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
@@ -386,50 +442,125 @@
 
   <main class="wrap">
     <section class="hero">
-      <span class="pill">Besplatno i otvoreno · Bez oglasa i praćenja · Vaši podaci ostaju samo vaši</span>
-      <h1>Sve vaše GPS rute i aktivnosti na jednoj karti.<br/>Napredna analitika bez pretplate.</h1>
+      <span class="pill">0 € zauvijek · Bez oglasa · Podaci ostaju tvoji</span>
+      <h1>Sve tvoje GPS rute na jednoj karti.<br/>Napredna analitika bez pretplate.</h1>
       <p>
-        Svi vaši biciklistički, pješački i planinarski GPS tragovi, biciklističke staze, planinarske staze i planirane rute vidljivi odjednom na jednoj brzoj karti — karta svih GPS ruta uz trenutno filtriranje po sportu, godini, mjestu ili vožnjama na posao.
-        Heatmapa biciklističkih ruta, 3D prikaz terena i Flyover, analiza uspona, osvojeni kvadrati i praćenje forme — besplatna alternativa za Stravin heatmap koja čuva vašu privatnost.
+        Biciklističke, pješačke i planinarske aktivnosti s Garmina ili Strave na jednoj brzoj karti — uz heatmapu, 3D reljef, Flyover i analizu uspona.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="./app/?app=1" style="flex-direction:column;align-items:flex-start;gap:2px;line-height:1.2;">
-          <span style="display:inline-flex;align-items:center;gap:7px;"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Otvori aplikaciju</span>
-          <small style="font-size:11px;font-weight:500;opacity:0.88;">prijava s Googleom ili lokalno u pregledniku</small>
+        <a id="heroDemoBtn" class="btn btn-primary" href="./app/?demo=1" style="flex-direction:column;align-items:flex-start;gap:2px;line-height:1.2;">
+          <span style="display:inline-flex;align-items:center;gap:7px;"><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg> Isprobaj interaktivni demo</span>
+          <small style="font-size:11px;font-weight:500;opacity:0.9;">11 stvarnih ruta, 3D Flyover i statistika — bez prijave</small>
         </a>
-        <a class="btn btn-sec" href="./app/?demo=1">
-          <svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> Isprobaj demo (bez prijave)
-        </a>
-        <a class="btn btn-sec" href="./docs/" target="_blank" rel="noopener">
-          <svg class="ico" aria-hidden="true"><use href="#i-book"/></svg> Dokumentacija
-        </a>
-        <a class="btn btn-sec" href="#bez-pretplate">
-          <svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg> Privatnost &amp; 0 € zauvijek
+        <a id="heroAppBtn" class="btn btn-sec" href="./app/?app=1" style="flex-direction:column;align-items:flex-start;gap:2px;line-height:1.2;">
+          <span style="display:inline-flex;align-items:center;gap:7px;"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> Otvori svoju kartu</span>
+          <small style="font-size:11px;font-weight:500;color:var(--muted);">Google Drive ili uvoz GPX / FIT / ZIP datoteka</small>
         </a>
       </div>
 
       <div class="showcase">
-        <div class="showcase-head">
-          <span><strong style="color:var(--accent);">Ugrađeni demo</strong> · 11 demo aktivnosti + 2 planirane rute + uvoz vaših GPX/FIT/ZIP datoteka</span>
-          <span>Radi u pregledniku · Bez registracije i pretplate</span>
+        <div class="preview-tabs" role="tablist" aria-label="Pregled funkcionalnosti">
+          <button type="button" class="preview-tab active" role="tab" aria-selected="true" data-tab="map">Karta &amp; Smjer</button>
+          <button type="button" class="preview-tab" role="tab" aria-selected="false" data-tab="3d">3D &amp; Flyover</button>
+          <button type="button" class="preview-tab" role="tab" aria-selected="false" data-tab="stats">Statistika &amp; Forma</button>
+          <button type="button" class="preview-tab" role="tab" aria-selected="false" data-tab="compare">Usporedba &amp; Kvadrati</button>
         </div>
-        <div class="showcase-grid">
-          <div>
-            <h2 style="margin:0 0 8px;font-size:18px;">Sve rute odjednom na jednoj karti + pametno filtriranje</h2>
-            <p style="margin:0;color:var(--muted);font-size:13.5px;">
-              Umjesto pretraživanja aktivnosti jednu po jednu, na jednoj karti odmah vidite cijelu svoju arhivu i filtrirate je u sekundi — po sportu, datumu, krugu oko mjesta ili bez vožnji na posao.
-              Klikom na bilo koju rutu otvarate visinski profil s usponima, podlogu staze (asfalt, makadam, šumski put), 3D reljef i animirani 3D prelet (Flyover).
-            </p>
-            <p style="margin:10px 0 0;color:var(--muted);font-size:12.5px;">
-              <strong style="color:var(--text);">Uključene stvarne rute:</strong> Passo dello Stelvio, Alpe d'Huez, Dolomiti (Sella Ronda), Velebit (Majstorska cesta, Dabarska cesta, HIGHLANDER), Highlander Pegasus (Slovenija), Istra (Učka &amp; Labin), Otok Krk, Fužine, Papuk i Risnjak — <a href="./app/?demo=1" style="color:var(--accent);text-decoration:underline;text-underline-offset:2px;">otvori u 3D demou</a>.
-            </p>
+
+        <div id="preview-map" class="preview-panel" role="tabpanel">
+          <div class="preview-meta">
+            <span><strong style="color:var(--text);">Velebit — Majstorska cesta MTB</strong> · stvarni demo zapis</span>
+            <span class="preview-badge">21.9 km · +934 m · 1h 20m</span>
           </div>
-          <div class="kpi-grid">
-            <div class="kpi"><strong style="color:var(--accent);">U pregledniku</strong><span>Rute ostaju na vašem uređaju</span></div>
-            <div class="kpi"><strong style="color:var(--green);">Google Drive</strong><span>Sinkronizacija bez tuđeg servera</span></div>
-            <div class="kpi"><strong style="color:var(--amber);">3D &amp; Heatmapa</strong><span>Reljef, Flyover i toplinska karta</span></div>
-            <div class="kpi"><strong style="color:var(--hr);">Forma &amp; Usponi</strong><span>Opterećenje, puls i težina uspona</span></div>
+          <div class="preview-map">
+            <svg class="preview-route" viewBox="20 12 360 132" aria-hidden="true">
+              <path d="M0 40 Q120 20 240 50 T400 35" fill="none" stroke="#1e2a38" stroke-width="1"/>
+              <path d="M0 90 Q140 65 260 100 T400 80" fill="none" stroke="#1e2a38" stroke-width="1"/>
+              <path d="M370.0,134.5 L342.4,134.9 L316.4,133.2 L287.1,131.2 L257.5,130.4 L236.6,128.9 L257.0,126.1 L261.4,121.4 L248.5,118.3 L271.7,117.1 L273.4,115.3 L258.4,112.3 L279.7,109.5 L283.3,107.9 L266.1,104.0 L243.6,101.0 L245.2,100.6 L271.2,102.2 L279.2,102.2 L255.2,100.2 L233.5,97.2 L224.2,94.2 L200.0,93.3 L177.6,90.4 L160.2,86.3 L147.0,82.6 L133.4,81.3 L125.1,78.3 L137.5,74.5 L116.9,75.8 L98.8,77.3 L72.6,78.1 L50.4,79.9 L30.3,81.8 L47.0,78.9 L68.4,76.2 L81.9,72.9 L84.7,71.7 L69.8,75.1 L46.0,76.5 L39.2,74.1 L55.8,71.5 L75.7,69.1 L93.0,66.5 L111.3,66.4 L134.9,68.1 L116.8,66.0 L118.9,65.3 L115.2,63.3 L90.4,61.8 L80.5,57.4 L90.1,54.8 L100.4,51.4 L94.0,50.3 L98.0,46.9 L87.0,43.3 L86.7,38.2 L82.1,33.7 L78.4,29.1 L99.4,28.0 L122.7,29.6 L141.4,30.1 L148.4,27.1 L151.3,25.0" fill="none" stroke="#facc15" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <polygon points="247,129 258,124 256,135" fill="#10141a" stroke="#ffffff" stroke-width="1.1"/>
+              <polygon points="150,83 161,80 157,91" fill="#10141a" stroke="#ffffff" stroke-width="1.1"/>
+              <polygon points="90,46 82,38 93,36" fill="#10141a" stroke="#ffffff" stroke-width="1.1"/>
+              <circle cx="370.0" cy="134.5" r="5.5" fill="#22c55e" stroke="#14532d" stroke-width="2"/>
+              <circle cx="151.3" cy="25.0" r="5.5" fill="#ef4444" stroke="#7f1d1d" stroke-width="2"/>
+            </svg>
+            <svg class="preview-profile" viewBox="0 120 400 60" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M0,180 L0.0,171.9 L10.3,171.7 L20.5,171.7 L30.8,172.0 L41.0,170.5 L51.3,169.0 L61.5,167.7 L71.8,166.5 L82.1,165.3 L92.3,163.7 L102.6,162.7 L112.8,161.5 L123.1,160.0 L133.3,158.9 L143.6,158.0 L153.8,156.4 L164.1,155.2 L174.4,154.3 L184.6,152.9 L194.9,151.5 L205.1,150.0 L215.4,148.7 L225.6,147.2 L235.9,146.2 L246.2,144.9 L256.4,144.1 L266.7,142.9 L276.9,141.6 L287.2,140.4 L297.4,139.3 L307.7,138.2 L317.9,136.2 L328.2,134.9 L338.5,133.7 L348.7,133.0 L359.0,132.6 L369.2,131.7 L379.5,131.2 L389.7,130.4 L400.0,130.0 L400,180 Z" fill="#007cc3" fill-opacity="0.25"/>
+              <path d="M0.0,171.9 L10.3,171.7 L20.5,171.7 L30.8,172.0 L41.0,170.5 L51.3,169.0 L61.5,167.7 L71.8,166.5 L82.1,165.3 L92.3,163.7 L102.6,162.7 L112.8,161.5 L123.1,160.0 L133.3,158.9 L143.6,158.0 L153.8,156.4 L164.1,155.2 L174.4,154.3 L184.6,152.9 L194.9,151.5 L205.1,150.0 L215.4,148.7 L225.6,147.2 L235.9,146.2 L246.2,144.9 L256.4,144.1 L266.7,142.9 L276.9,141.6 L287.2,140.4 L297.4,139.3 L307.7,138.2 L317.9,136.2 L328.2,134.9 L338.5,133.7 L348.7,133.0 L359.0,132.6 L369.2,131.7 L379.5,131.2 L389.7,130.4 L400.0,130.0" fill="none" stroke="#38bdf8" stroke-width="2" vector-effect="non-scaling-stroke"/>
+            </svg>
+            <div class="preview-pills">
+              <span class="preview-pill">118 → 1 051 m n.m.</span>
+              <span class="preview-pill">Strelice smjera</span>
+            </div>
           </div>
+        </div>
+
+        <div id="preview-3d" class="preview-panel" role="tabpanel" hidden>
+          <div class="preview-meta">
+            <span><strong style="color:var(--text);">3D Kocka reljefa · Animirani Flyover · Share Card PNG</strong></span>
+            <span class="preview-badge">Reljef 2.0×</span>
+          </div>
+          <div class="preview-map">
+            <svg viewBox="0 0 360 130" aria-hidden="true">
+              <polygon points="40,95 140,45 310,60 210,115" fill="#182738" stroke="#2c445e" stroke-width="1.2"/>
+              <path d="M70 86 Q135 30 205 55 T280 58" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>
+              <path d="M70 95 Q135 55 205 78 T280 72" fill="none" stroke="#007cc3" stroke-opacity="0.4" stroke-width="1.5" stroke-dasharray="3 3"/>
+              <circle cx="205" cy="55" r="5" fill="#facc15"/>
+            </svg>
+            <div class="preview-pills">
+              <span class="preview-pill">Izvoz PNG kartice (privatne zone odrezane)</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="preview-stats" class="preview-panel" role="tabpanel" hidden>
+          <div class="preview-meta">
+            <span><strong style="color:var(--text);">Demo arhiva (11 aktivnosti + 2 planirane)</strong></span>
+            <span class="preview-badge" style="color:var(--green);">6 MTB · 3 Cesta · 1 Gravel · 1 Hike</span>
+          </div>
+          <div class="preview-stats-grid">
+            <div class="kpi"><strong style="color:var(--accent);">521 km</strong><span>Ukupna duljina u demou</span></div>
+            <div class="kpi"><strong style="color:var(--amber);">+12 146 m</strong><span>Ukupni savladani uspon</span></div>
+            <div class="kpi"><strong style="color:#a855f7;">254 kvadrata</strong><span>Osvojeno na razini z14</span></div>
+          </div>
+        </div>
+
+        <div id="preview-compare" class="preview-panel" role="tabpanel" hidden>
+          <div class="preview-meta">
+            <span><strong style="color:var(--text);">Usporedba prolazaka &amp; Osvojeni kvadrati</strong></span>
+            <span class="preview-badge" style="color:#a855f7;">254 z14 kvadrata</span>
+          </div>
+          <div class="explorer-box">
+            <svg viewBox="0 0 120 84" width="110" height="76" style="flex-shrink:0;border-radius:6px;border:1px solid var(--border);background:#0d1218;" aria-hidden="true">
+              <g stroke="#1c2633" stroke-width="0.8">
+                <line x1="20" y1="0" x2="20" y2="84"/><line x1="40" y1="0" x2="40" y2="84"/>
+                <line x1="60" y1="0" x2="60" y2="84"/><line x1="80" y1="0" x2="80" y2="84"/>
+                <line x1="100" y1="0" x2="100" y2="84"/>
+                <line x1="0" y1="14" x2="120" y2="14"/><line x1="0" y1="28" x2="120" y2="28"/>
+                <line x1="0" y1="42" x2="120" y2="42"/><line x1="0" y1="56" x2="120" y2="56"/>
+                <line x1="0" y1="70" x2="120" y2="70"/>
+              </g>
+              <g fill="#a855f7" fill-opacity="0.32" stroke="#a855f7" stroke-opacity="0.6" stroke-width="0.6">
+                <rect x="20" y="14" width="20" height="14"/><rect x="40" y="14" width="20" height="14"/><rect x="60" y="14" width="20" height="14"/>
+                <rect x="20" y="28" width="20" height="14"/><rect x="40" y="28" width="20" height="14"/><rect x="60" y="28" width="20" height="14"/><rect x="80" y="28" width="20" height="14"/>
+                <rect x="20" y="42" width="20" height="14"/><rect x="40" y="42" width="20" height="14"/><rect x="60" y="42" width="20" height="14"/><rect x="80" y="42" width="20" height="14"/>
+                <rect x="0" y="56" width="20" height="14"/><rect x="40" y="56" width="20" height="14"/><rect x="60" y="56" width="20" height="14"/>
+              </g>
+              <rect x="20" y="14" width="60" height="42" fill="none" stroke="#22c55e" stroke-width="1.6"/>
+              <path d="M8 64 L32 48 L52 34 L72 22 L92 38" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+            <div style="font-size:12px;color:var(--muted);">
+              <strong style="display:block;color:var(--text);margin-bottom:2px;">Explorer mreža bez pretplate</strong>
+              Zeleni okvir označava najveći puni kvadrat; na ruti koju si prošao više puta otvori usporedbu svih prolazaka.
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <div class="compare-row"><span>Velebit — Majstorska cesta</span><span style="color:var(--green);font-weight:600;">21.9 km · 1h 20m</span></div>
+            <div class="compare-row"><span>Passo dello Stelvio · Dolomiti</span><span style="color:var(--muted);">20.8 km · 72.3 km Sella Ronda</span></div>
+          </div>
+        </div>
+
+        <div class="showcase-head" style="padding-top:12px;padding-bottom:0;border-bottom:none;border-top:1px solid var(--border);margin-top:12px;">
+          <span><strong style="color:var(--text);">Uključeno u demou:</strong> Stelvio, Alpe d'Huez, Sella Ronda, Velebit, Učka, Krk, Papuk</span>
+          <a id="showcaseDemoBtn" href="./app/?demo=1" style="color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px;">Otvori interaktivni demo →</a>
         </div>
       </div>
     </section>
@@ -628,6 +759,19 @@
           if (ev.key === "Escape") closeNavMenu();
         });
       }
+      document.querySelectorAll(".preview-tab").forEach((tabBtn) => {
+        tabBtn.addEventListener("click", () => {
+          const targetId = "preview-" + tabBtn.getAttribute("data-tab");
+          document.querySelectorAll(".preview-tab").forEach((b) => {
+            const active = b === tabBtn;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          document.querySelectorAll(".preview-panel").forEach((panel) => {
+            panel.hidden = panel.id !== targetId;
+          });
+        });
+      });
       const EVENT_URL = "https://moje-rute-analytics.moje-rute.workers.dev/event";
       document.addEventListener("click", (ev) => {
         try {
