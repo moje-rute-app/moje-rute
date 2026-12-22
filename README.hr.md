@@ -113,7 +113,7 @@ Konfiguracija ruta (`routes_config`) učitava se iz prve pronađene datoteke: `M
 
 * `MOJE_RUTE_BASE_DIR` — bazna mapa podataka (zadano `/opt/garmin-map`; sadrži `planned_gpx/`, `courses_gpx/`, `archive_gpx/`, `.garminconnect/`, `www/`).
 * `MOJE_RUTE_API_TOKEN` — **obavezan** token (`>= 32` znaka, `X-API-Token` ili `Authorization: Bearer`) za sve `/api/*` endpointe (`--insecure-no-auth` dopušten samo na `127.0.0.1`/`::1`).
-* `MOJE_RUTE_ALLOWED_HOSTS` — lista dopuštenih `Host`/`Origin` unosa (`host` ili `host:port`, zadano loopback + bind host).
+* `MOJE_RUTE_ALLOWED_HOSTS` — lista dopuštenih `Host`/`Origin` unosa (`host` ili `host:port`, zadano loopback + bind host; `*` nije dopušten bez `--insecure-no-auth`).
 * `MOJE_RUTE_TRUSTED_PROXY` — `1` samo iza pouzdanog lokalnog proxyja koji čisti `X-Forwarded-Host`.
 * `MOJE_RUTE_SYNC_TIMEOUT` — maksimalno trajanje sync skripte u sekundama (zadano `900` za puni/--incremental, `180` za `MOJE_RUTE_SHORT_SYNC_TIMEOUT`).
 * `MOJE_RUTE_ROUTES_CONFIG` — eksplicitna putanja do JSON konfiguracije ruta i `privacy_zones`.

@@ -146,7 +146,7 @@ U `routes_config.json` možeš definirati jednu ili više kružnih zona privatno
 | :--- | :--- | :--- |
 | `MOJE_RUTE_BASE_DIR` | `/opt/garmin-map` | Bazna mapa podataka (`archive_gpx/`, `planned_gpx/`, `courses_gpx/`, `.garminconnect/`, `www/`). U systemd jedinicama postavljena je na `/var/lib/garmin-map`. |
 | `MOJE_RUTE_API_TOKEN` | *(obavezno, ≥ 32 znaka)* | Obavezan token za `/api/*` (`X-API-Token` / `Authorization: Bearer`). Server odbija start bez snažnog tokena (osim s `--insecure-no-auth` na `127.0.0.1`/`::1`). |
-| `MOJE_RUTE_ALLOWED_HOSTS` | `127.0.0.1,localhost,::1` | Allowlista dopuštenih `Host`/`Origin` unosa (`host` ili `host:port`, npr. `moje-rute.example.com,127.0.0.1:8080`) protiv DNS rebindinga |
+| `MOJE_RUTE_ALLOWED_HOSTS` | `127.0.0.1,localhost,::1` | Allowlista dopuštenih `Host`/`Origin` unosa (`host` ili `host:port`, npr. `moje-rute.example.com,127.0.0.1:8080`) protiv DNS rebindinga (`*` nije dopušten bez `--insecure-no-auth`) |
 | `MOJE_RUTE_TRUSTED_PROXY` | `0` | Postavi `1` samo iza lokalnog reverse proxyja koji pouzdano postavlja `X-Forwarded-Host` |
 | `MOJE_RUTE_SYNC_TIMEOUT` | `900` | Timeout sync skripte u sekundama (`900` s za puni/`--incremental`; `180` s za `MOJE_RUTE_SHORT_SYNC_TIMEOUT`) |
 | `MOJE_RUTE_ROUTES_CONFIG` | *(vidi redoslijed iznad)* | Eksplicitna putanja do JSON konfiguracije poznatih ruta i `privacy_zones` |

@@ -538,11 +538,13 @@ class ApiIntegrationTests(unittest.TestCase):
         )
         self.orig_env_token = os.environ.get("MOJE_RUTE_API_TOKEN")
         self.orig_allowed_hosts = os.environ.get("MOJE_RUTE_ALLOWED_HOSTS")
-        self.orig_trust_proxy = os.environ.get("MOJE_RUTE_TRUST_PROXY")
+        self.orig_trust_proxy = os.environ.get("MOJE_RUTE_TRUSTED_PROXY")
+        self.orig_trust_proxy_legacy = os.environ.get("MOJE_RUTE_TRUST_PROXY")
         self.orig_insecure = api_server.INSECURE_NO_AUTH
         self.test_token = "t" * 36 + "-test-api-token"
         os.environ["MOJE_RUTE_API_TOKEN"] = self.test_token
         os.environ.pop("MOJE_RUTE_ALLOWED_HOSTS", None)
+        os.environ.pop("MOJE_RUTE_TRUSTED_PROXY", None)
         os.environ.pop("MOJE_RUTE_TRUST_PROXY", None)
         api_server.INSECURE_NO_AUTH = False
         api_server.configure_paths(self.base)
@@ -564,7 +566,11 @@ class ApiIntegrationTests(unittest.TestCase):
         else:
             os.environ.pop("MOJE_RUTE_ALLOWED_HOSTS", None)
         if self.orig_trust_proxy is not None:
-            os.environ["MOJE_RUTE_TRUST_PROXY"] = self.orig_trust_proxy
+            os.environ["MOJE_RUTE_TRUSTED_PROXY"] = self.orig_trust_proxy
+        else:
+            os.environ.pop("MOJE_RUTE_TRUSTED_PROXY", None)
+        if self.orig_trust_proxy_legacy is not None:
+            os.environ["MOJE_RUTE_TRUST_PROXY"] = self.orig_trust_proxy_legacy
         else:
             os.environ.pop("MOJE_RUTE_TRUST_PROXY", None)
         api_server.INSECURE_NO_AUTH = self.orig_insecure
@@ -685,7 +691,8 @@ class ApiIntegrationTests(unittest.TestCase):
             )
             self.assertEqual(code_rebind, 403)
 
-            # Spoofani X-Forwarded-Host ignorira se kad MOJE_RUTE_TRUSTED_PROXY != 1
+            # Spoofani X-Forwarded-Host ignorira se kad MOJE_RUTE_TRUSTED_PROXY != 1 (uključujući uklonjeni alias MOJE_RUTE_TRUST_PROXY)
+            os.environ["MOJE_RUTE_TRUST_PROXY"] = "1"
             code_xfh, _ = self._req(
                 "POST",
                 "/api/sync-latest",
@@ -697,6 +704,36 @@ class ApiIntegrationTests(unittest.TestCase):
                 },
             )
             self.assertEqual(code_xfh, 403)
+            os.environ.pop("MOJE_RUTE_TRUST_PROXY", None)
+
+            # Kanonski MOJE_RUTE_TRUSTED_PROXY=1 s loopback klijenta uvažava X-Forwarded-Host
+            os.environ["MOJE_RUTE_TRUSTED_PROXY"] = "1"
+            os.environ["MOJE_RUTE_ALLOWED_HOSTS"] = "moje-rute.example.com"
+            code_trusted_xfh, _ = self._req(
+                "GET",
+                "/api/health",
+                headers={
+                    "Host": f"127.0.0.1:{self.port}",
+                    "X-Forwarded-Host": "moje-rute.example.com",
+                },
+            )
+            self.assertEqual(code_trusted_xfh, 200)
+            os.environ.pop("MOJE_RUTE_TRUSTED_PROXY", None)
+            os.environ.pop("MOJE_RUTE_ALLOWED_HOSTS", None)
+
+            # MOJE_RUTE_ALLOWED_HOSTS=* odbijen bez --insecure-no-auth, dopušten uz njega
+            os.environ["MOJE_RUTE_ALLOWED_HOSTS"] = "*"
+            ok_star, msg_star = api_server.validate_allowed_hosts(insecure_no_auth=False)
+            self.assertFalse(ok_star)
+            self.assertIn("MOJE_RUTE_ALLOWED_HOSTS=*", msg_star)
+            with self.assertRaises(ValueError):
+                api_server.get_allowed_hosts(insecure_no_auth=False)
+            with mock.patch("sys.argv", ["api_server.py", "--base-dir", str(self.base)]):
+                self.assertEqual(api_server.main(), 2)
+            ok_star_dev, _ = api_server.validate_allowed_hosts(insecure_no_auth=True)
+            self.assertTrue(ok_star_dev)
+            self.assertEqual(api_server.get_allowed_hosts(insecure_no_auth=True), {"*"})
+            os.environ.pop("MOJE_RUTE_ALLOWED_HOSTS", None)
 
             # Origin s host:port (npr. Docker nginx na 127.0.0.1:8080) prolazi prema MOJE_RUTE_ALLOWED_HOSTS
             os.environ["MOJE_RUTE_ALLOWED_HOSTS"] = "127.0.0.1:8080,moje-rute.example.com"

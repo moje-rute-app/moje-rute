@@ -7,6 +7,7 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 ## [Neobjavljeno]
 
 ### Izmjene
+- **Breaking — self-hosted `MOJE_RUTE_ALLOWED_HOSTS=*` i čišćenje proxy varijable:** `api_server.py` sada odbija pokretanje s `MOJE_RUTE_ALLOWED_HOSTS=*` bez `--insecure-no-auth` (u produkciji su obavezni eksplicitni hostovi), te uklanja stari alias `MOJE_RUTE_TRUST_PROXY` u korist kanonskog `MOJE_RUTE_TRUSTED_PROXY=1`.
 - **Privatnost i alati:** usklađen opis u `PRIVACY.hr.md` / `PRIVACY.md` s deduplikacijom po učitavanju stranice i kratkim oznakama, uklonjen `DEFAULT_ACCOUNT_ID` iz `tools/cf_metrics_report.py`, a `tools/bump_sw_version.py` sada čuva postojeći broj verzije u `www/sw.js` (`v70`).
 
 ### Popravci
