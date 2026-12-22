@@ -2283,7 +2283,142 @@
     });
     const explorerLayer = new ExplorerTileLayer({ tileSize: 256, zIndex: 220, keepBuffer: 2, updateWhenZooming: false });
     const highlightLayer = L.layerGroup().addTo(map);
+    let arrowLayer = null;
+    let activeArrowSegs = null;
+    let arrowProjCache = null;
+    let arrowRenderTimer = null;
     let myLocMarker = null;
+
+    function computeRouteDirectionArrows(pixelSegs, opts = {}) {
+      const spacingPx = opts.spacingPx || 90;
+      const edgeClearPx = opts.edgeClearPx || 20;
+      const maxArrows = opts.maxArrows || 40;
+      const sizePx = opts.sizePx || 10;
+      const viewBounds = opts.viewBounds || null;
+      if (!Array.isArray(pixelSegs) || !pixelSegs.length) return [];
+
+      let startPt = null;
+      let endPt = null;
+      const segInfos = [];
+
+      for (let si = 0; si < pixelSegs.length; si++) {
+        const seg = pixelSegs[si];
+        if (!Array.isArray(seg) || seg.length < 2) continue;
+        if (!startPt) startPt = seg[0];
+        endPt = seg[seg.length - 1];
+        const cum = [0];
+        let len = 0;
+        let minX = seg[0].x, maxX = seg[0].x;
+        let minY = seg[0].y, maxY = seg[0].y;
+        for (let i = 1; i < seg.length; i++) {
+          const p = seg[i];
+          const dx = p.x - seg[i - 1].x;
+          const dy = p.y - seg[i - 1].y;
+          len += Math.hypot(dx, dy);
+          cum.push(len);
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
+        }
+        if (len < spacingPx) continue;
+        if (viewBounds && (maxX < viewBounds.minX || minX > viewBounds.maxX || maxY < viewBounds.minY || minY > viewBounds.maxY)) {
+          continue;
+        }
+        segInfos.push({ seg, cum, len });
+      }
+      if (!segInfos.length || !startPt || !endPt) return [];
+
+      const step = spacingPx;
+      const halfLen = sizePx * 0.5;
+      const halfW = sizePx * 0.42;
+      const edgeSq = edgeClearPx * edgeClearPx;
+      const arrows = [];
+
+      for (let s = 0; s < segInfos.length && arrows.length < maxArrows; s++) {
+        const { seg, cum, len } = segInfos[s];
+        let target = Math.min(len * 0.5, step * 0.6);
+        let idx = 1;
+        while (target <= len && arrows.length < maxArrows) {
+          while (idx < cum.length - 1 && cum[idx] < target) idx++;
+          const segDx = seg[idx].x - seg[idx - 1].x;
+          const segDy = seg[idx].y - seg[idx - 1].y;
+          const subLen = cum[idx] - cum[idx - 1];
+          if (subLen > 1e-6) {
+            const t = (target - cum[idx - 1]) / subLen;
+            const px = seg[idx - 1].x + segDx * t;
+            const py = seg[idx - 1].y + segDy * t;
+            if (!viewBounds || (px >= viewBounds.minX && px <= viewBounds.maxX && py >= viewBounds.minY && py <= viewBounds.maxY)) {
+              const dStartSq = (px - startPt.x) ** 2 + (py - startPt.y) ** 2;
+              const dEndSq = (px - endPt.x) ** 2 + (py - endPt.y) ** 2;
+              if (dStartSq >= edgeSq && dEndSq >= edgeSq) {
+                const ux = segDx / subLen;
+                const uy = segDy / subLen;
+                const nx = -uy;
+                const ny = ux;
+                arrows.push([
+                  { x: px + ux * halfLen, y: py + uy * halfLen },
+                  { x: px - ux * halfLen + nx * halfW, y: py - uy * halfLen + ny * halfW },
+                  { x: px - ux * halfLen - nx * halfW, y: py - uy * halfLen - ny * halfW }
+                ]);
+              }
+            }
+          }
+          target += step;
+        }
+      }
+      return arrows;
+    }
+
+    function renderDirectionArrows(segs) {
+      if (!arrowLayer) return;
+      arrowLayer.clearLayers();
+      const zoom = map.getZoom();
+      if (!Array.isArray(segs) || !segs.length || zoom < 12) return;
+      if (!arrowProjCache || arrowProjCache.segs !== segs || arrowProjCache.zoom !== zoom) {
+        arrowProjCache = {
+          segs,
+          zoom,
+          pixelSegs: segs.map(seg => seg.map(pt => map.project(pt, zoom)))
+        };
+      }
+      const b = map.getBounds().pad(0.2);
+      const nw = map.project(b.getNorthWest(), zoom);
+      const se = map.project(b.getSouthEast(), zoom);
+      const viewBounds = {
+        minX: Math.min(nw.x, se.x),
+        maxX: Math.max(nw.x, se.x),
+        minY: Math.min(nw.y, se.y),
+        maxY: Math.max(nw.y, se.y)
+      };
+      const tris = computeRouteDirectionArrows(arrowProjCache.pixelSegs, { viewBounds });
+      for (let i = 0; i < tris.length; i++) {
+        const tri = tris[i];
+        L.polygon(
+          [map.unproject(tri[0], zoom), map.unproject(tri[1], zoom), map.unproject(tri[2], zoom)],
+          {
+            renderer: hiRenderer,
+            interactive: false,
+            color: "#ffffff",
+            weight: 1,
+            opacity: 0.95,
+            fillColor: "#10141a",
+            fillOpacity: 0.92
+          }
+        ).addTo(arrowLayer);
+      }
+    }
+
+    function scheduleDirectionArrows() {
+      if (!selectedTrack || !activeArrowSegs) return;
+      if (arrowRenderTimer) clearTimeout(arrowRenderTimer);
+      arrowRenderTimer = setTimeout(() => {
+        arrowRenderTimer = null;
+        if (selectedTrack && activeArrowSegs) renderDirectionArrows(activeArrowSegs);
+      }, 100);
+    }
+
+    map.on("zoomend moveend", scheduleDirectionArrows);
 
     function distSqPtSeg(px, py, ax, ay, bx, by) {
       const dx = bx - ax, dy = by - ay;
@@ -3201,6 +3336,13 @@
       card.classList.remove("open", "minimized");
       card.style.transform = "";
       highlightLayer.clearLayers();
+      arrowLayer = null;
+      activeArrowSegs = null;
+      arrowProjCache = null;
+      if (arrowRenderTimer) {
+        clearTimeout(arrowRenderTimer);
+        arrowRenderTimer = null;
+      }
       eleCursorMarker = null;
       selectedTrack = null;
       isReversed = false;
@@ -3215,12 +3357,16 @@
       const segs = isReversed ? [...segsRaw].reverse().map(s => [...s].reverse()) : segsRaw;
       const coords = segs.length === 1 ? segs[0] : segs.flat();
       highlightLayer.clearLayers();
+      arrowLayer = L.layerGroup().addTo(highlightLayer);
+      activeArrowSegs = segs;
+      arrowProjCache = null;
       eleCursorMarker = null;
       const isPlan = t.c === "planned";
       let bounds = null;
       const gaps = [];
       if (coords.length >= 2) {
         const hi = L.polyline(segs, { renderer: hiRenderer, interactive: false, color: isPlan ? "#e879f9" : "#facc15", weight: 4.5, opacity: 1, dashArray: isPlan ? "8 5" : null }).addTo(highlightLayer);
+        renderDirectionArrows(segs);
         L.circleMarker(coords[0], { renderer: hiRenderer, interactive: false, radius: 6, color: "#14532d", fillColor: "#22c55e", fillOpacity: 1, weight: 2 }).bindTooltip("Start").addTo(highlightLayer);
         L.circleMarker(coords[coords.length - 1], { renderer: hiRenderer, interactive: false, radius: 6, color: "#7f1d1d", fillColor: "#ef4444", fillOpacity: 1, weight: 2 }).bindTooltip(tr("Cilj", "Finish")).addTo(highlightLayer);
         // Prekidi GPS zapisa (segmenti koje sync nije premostio): isprekidana siva linija + tooltip s razmakom,

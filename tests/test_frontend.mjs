@@ -3106,6 +3106,85 @@ test("Status semafor: Garmin Live badge (ok/warn) i Drive lastSyncAt u localStor
   assert.ok(script.includes("localStorage.removeItem(LAST_SYNC_KEY)"), "Odjava mora brisati LAST_SYNC_KEY");
 });
 
+test("Smjer kretanja na odabranoj ruti: computeRouteDirectionArrows i zoomend/highlightPane", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("function computeRouteDirectionArrows(");
+  const i1 = script.indexOf("function renderDirectionArrows(", i0);
+  assert.ok(i0 !== -1 && i1 !== -1, "computeRouteDirectionArrows mora postojati u app.js");
+  const ctx = { Math, Array };
+  vm.createContext(ctx);
+  vm.runInContext(script.slice(i0, i1), ctx);
+
+  // Kratki segment (< 90 px) se preskače
+  assert.equal(ctx.computeRouteDirectionArrows([[{ x: 0, y: 0 }, { x: 60, y: 0 }]]).length, 0);
+
+  // Segment od 300 px dobiva strelice na ~90 px razmaku, nijedna bliže od 20 px od Start/Cilj
+  const tris = ctx.computeRouteDirectionArrows([[{ x: 0, y: 0 }, { x: 300, y: 0 }]]);
+  assert.ok(tris.length >= 2 && tris.length <= 4, `Očekivano 2-4 strelice, dobiveno ${tris.length}`);
+  for (const [tip, left, right] of tris) {
+    assert.ok(tip.x > left.x && tip.x > right.x, "Vrh strelice mora pokazivati udesno (+x)");
+    const cx = (tip.x + left.x + right.x) / 3;
+    assert.ok(cx >= 20 && cx <= 280, "Strelica ne smije biti bliže od 20 px od Start/Cilj");
+  }
+
+  // Obrnuti smjer okreće pikselski kut za 180°
+  const revTris = ctx.computeRouteDirectionArrows([[{ x: 300, y: 0 }, { x: 0, y: 0 }]]);
+  assert.ok(revTris.length >= 2);
+  assert.ok(revTris[0][0].x < revTris[0][1].x, "Obrnuta ruta mora imati vrh ulijevo (-x)");
+
+  // Prekid GPS-a: preskače kratki segment i ne crta preko rupe
+  const gapTris = ctx.computeRouteDirectionArrows([
+    [{ x: 0, y: 0 }, { x: 50, y: 0 }],
+    [{ x: 200, y: 0 }, { x: 400, y: 0 }]
+  ]);
+  assert.ok(gapTris.length >= 1);
+  for (const [tip] of gapTris) {
+    assert.ok(tip.x >= 200, "Strelice smiju biti samo na drugom segmentu");
+  }
+
+  // Gornja granica <= 40 strelica po prozoru na jako dugoj ruti
+  const manyTris = ctx.computeRouteDirectionArrows([[{ x: 0, y: 0 }, { x: 20000, y: 0 }]]);
+  assert.equal(manyTris.length, 40, `Granica <= 40 strelica, dobiveno ${manyTris.length}`);
+
+  // Prozor karte (viewBounds): na dugom segmentu crta samo strelice u prozoru na ~90 px razmaku
+  const winTris = ctx.computeRouteDirectionArrows(
+    [[{ x: 0, y: 0 }, { x: 20000, y: 0 }]],
+    { viewBounds: { minX: 5000, minY: -200, maxX: 6000, maxY: 200 } }
+  );
+  assert.ok(winTris.length >= 10 && winTris.length <= 12, `Očekivano 10-12 strelica u 1000 px prozoru, dobiveno ${winTris.length}`);
+  const winCenters = winTris.map(([tip, left, right]) => (tip.x + left.x + right.x) / 3);
+  for (let i = 0; i < winCenters.length; i++) {
+    assert.ok(winCenters[i] >= 5000 && winCenters[i] <= 6000, "Strelica mora biti unutar viewBounds");
+    if (i > 0) {
+      assert.ok(Math.abs((winCenters[i] - winCenters[i - 1]) - 90) < 1e-6, "Razmak mora ostati 90 px");
+    }
+  }
+
+  // Faza razmaka vezana uz početak rute: pomak prozora ne pomiče postojeće strelice
+  const shiftedTris = ctx.computeRouteDirectionArrows(
+    [[{ x: 0, y: 0 }, { x: 20000, y: 0 }]],
+    { viewBounds: { minX: 5025, minY: -200, maxX: 6025, maxY: 200 } }
+  );
+  const shiftedCenters = shiftedTris.map(([tip, left, right]) => (tip.x + left.x + right.x) / 3);
+  const overlap = winCenters.filter(cx => cx >= 5025 && cx <= 6000);
+  assert.ok(overlap.length >= 9);
+  for (const cx of overlap) {
+    assert.ok(shiftedCenters.some(sc => Math.abs(sc - cx) < 1e-6), "Postojeće strelice ne smiju plesati pri pomaku prozora");
+  }
+
+  // Segment potpuno izvan viewBounds vraća 0 strelica
+  assert.equal(
+    ctx.computeRouteDirectionArrows([[{ x: 0, y: 0 }, { x: 1000, y: 0 }]], { viewBounds: { minX: 2000, minY: -100, maxX: 3000, maxY: 100 } }).length,
+    0
+  );
+
+  // Provjera da app.js koristi zoom < 12 guard, zoomend moveend, pad(0.2) i highlightPane (hiRenderer)
+  assert.ok(script.includes("zoom < 12"), "Ispod zooma 12 strelice se ne smiju crtati");
+  assert.ok(script.includes('map.on("zoomend moveend", scheduleDirectionArrows)'), "zoomend i moveend moraju osvježavati strelice");
+  assert.ok(script.includes("map.getBounds().pad(0.2)"), "Prozor karte mora koristiti ~20 % marginu");
+  assert.ok(script.includes("renderDirectionArrows(segs)"), "renderTrackMarkersAndBtns mora crtati strelice");
+});
+
 test("Učitaj: lokalni uvoz GPX-a i ZIP-a prolazi do prikaza, Drive synca i poruke o uspjehu", async () => {
   const { script } = extractInlineAppScript();
   const start = script.indexOf('document.getElementById("uploadSubmitBtn").onclick = async () => {');
