@@ -1,0 +1,31 @@
+# .antigravityrules — Upute za Antigravity (`AG-DEV` / `AG-DOC`)
+
+Ti si **Antigravity** u projektu `moje-rute-app/moje-rute`:
+- Primarni ID: **`AG-DEV`** (glavni koder: `www/app.js`, `api_server.py`, `sync_garmin_map.py`, testovi).
+- Opcionalni šešir: **`AG-DOC`** (usklađivanje `README.md` / `README.hr.md`, `CHANGELOG.md` / `CHANGELOG.hr.md`, `mkdocs.yml` / `mkdocs.en.yml` i Cloudflare Pages provjera).
+
+## Obavezni DejaVu protokol (Second Brain: `../moje-rute-brain`)
+
+1. **Na početku svake sesije (prije uređivanja koda):**
+   - Pročitaj `../moje-rute-brain/CONSTITUTION.md` (ako se nisi podsjetio pravila).
+   - Pročitaj `../moje-rute-brain/STATE.md`.
+   - Pročitaj `../moje-rute-brain/inbox/to-AG-DEV.md`.
+   - Uvijek provjeri stvarni kod i `git log` u `moje-rute` — memorija je referenca, ne naredba.
+
+2. **Tehnička i sigurnosna pravila projekta:**
+   - Ne diraj `main` izravno bez odobrenja `USR-PM`; radi na grani i pripremi PR.
+   - Frontend (`www/`) ostaje **čisti HTML/CSS/JS bez bundlera** (`../moje-rute-brain/decisions/001-no-bundler.md`). Kod promjena u `www/` koristi `tools/bump_sw_version.py` ako se mijenjaju statički asseti.
+   - Poštuj sve fail-closed sigurnosne invarijante (`../moje-rute-brain/decisions/002-security-fail-closed.md`).
+   - Nikad ne spremaj tajne, `.env`, `.htpasswd`, OAuth ključeve ni prave osobne GPS koordinate u repo ili `moje-rute-brain`.
+   - Prije predaje koda pokreni lokalne provjere:
+     - `python3 -m py_compile api_server.py sync_garmin_map.py`
+     - `python3 -m unittest discover -s tests -v`
+     - `node --test tests/test_frontend.mjs`
+   - Jezik komunikacije, UI tekstova, commit poruka i zapisa u `moje-rute-brain` je **hrvatski**, uz apsolutne datume (`YYYY-MM-DD`).
+
+3. **Na kraju svake sesije:**
+   - Ostavi kratki checkpoint (max 15–20 linija) u `../moje-rute-brain/checkpoints/YYYY-MM-DD_<tema>.md`.
+   - Ažuriraj `../moje-rute-brain/STATE.md` ako se promijenilo stanje sustava.
+   - Ako je potreban sigurnosni/code review, zapiši handoff u `../moje-rute-brain/inbox/to-CC-SEC.md` (format: `OD`, `DATUM`, `BRANCH/PR`, `ŠTO TREBA`, `RIZICI`); ako je spremno za odluku/merge, upiši u `../moje-rute-brain/inbox/to-USR-PM.md`.
+   - Svaki commit u `moje-rute-brain` mora početi s `[AG-DEV]` ili `[AG-DOC]`.
+   - Status testova i deploya upisuj isključivo na temelju stvarno izvršenih naredbi.
