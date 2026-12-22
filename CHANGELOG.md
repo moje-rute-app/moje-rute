@@ -10,6 +10,7 @@ All notable changes to **Moje Rute** are documented in this file.
 - **Privacy & tooling:** aligned `PRIVACY.md` / `PRIVACY.hr.md` with per-page-load metric deduplication and labels, removed hardcoded `DEFAULT_ACCOUNT_ID` from `tools/cf_metrics_report.py`, and preserved the existing `sw.js` version prefix (`v70`) in `tools/bump_sw_version.py`.
 
 ### Fixed
+- **Importing files into the browser:** Upload (GPX/FIT/TCX/KML/ZIP) no longer ends with "files is not defined". Since the usage counters were added, routes were saved, but the view was not refreshed and Google Drive sync was skipped until the next page load.
 - **SEO after moving to `mojerute.app`:** the old `moje-rute-app.github.io/moje-rute/` redirect pages no longer carry `noindex` and now exist for every sitemap URL, so Google moves the landing page and docs to the new address instead of keeping the old one as canonical. Old English doc URLs on `mojerute.app` redirect with a real 301 (`_redirects`) and their canonical points to `mojerute.app`; the issue template links to the new docs.
 - **Self-hosted sign-in (Basic Auth):** `deploy/nginx_rute.conf` and `deploy/nginx_docker.conf` now send signed-out users from the home page to `/api/prijava`, which the service worker skips. Previously, a browser with the service worker installed showed an error instead of the password prompt. Icons, `sw.js`, and the PWA manifest no longer trigger a second password prompt.
 
