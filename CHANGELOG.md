@@ -6,7 +6,16 @@ All notable changes to **Moje Rute** are documented in this file.
 
 ## [Unreleased]
 
+---
+
+## [v0.9.7] — 2026-12-22
+
+### Added
+- **Route direction arrows:** selected routes at zoom `>= 12` display direction arrows along visible viewport segments (`~90 px` fixed spacing, phase anchored to segment start, reversed with **Reverse**).
+- **Single-source `VERSION`:** added root `VERSION` file and `tools/sync_version.py` (`--check`) so `site/index.html`, `site/en/index.html`, `www/index.html`, and changelogs always read from one place.
+
 ### Changed
+- **Landing page (`mojerute.app`):** mobile-first hero with interactive demo (`?demo=1`) as primary CTA, real app screenshots (`site/img/app-*-{hr,en}.webp`), and unified Croatian tone.
 - **Breaking — self-hosted `MOJE_RUTE_ALLOWED_HOSTS=*` & proxy env cleanup:** `api_server.py` now refuses to start with `MOJE_RUTE_ALLOWED_HOSTS=*` unless `--insecure-no-auth` is enabled (explicit hosts are required in production), and removes the legacy `MOJE_RUTE_TRUST_PROXY` alias in favor of `MOJE_RUTE_TRUSTED_PROXY=1`.
 - **Privacy & tooling:** aligned `PRIVACY.md` / `PRIVACY.hr.md` with per-page-load metric deduplication and labels, removed hardcoded `DEFAULT_ACCOUNT_ID` from `tools/cf_metrics_report.py`, and preserved the existing `sw.js` version prefix (`v70`) in `tools/bump_sw_version.py`.
 

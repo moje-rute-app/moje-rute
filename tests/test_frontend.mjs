@@ -1618,7 +1618,7 @@ test("fix/i18n-2: guard za prijevode u index.html, fmtNum bez hardkodiranog hr-H
     assert.ok(siteEnHtml.includes('<html lang="en">'), "site/en/index.html mora imati lang='en'");
     assert.ok(siteEnHtml.includes("Three ways to use it"), "site/en/index.html mora imati EN prijevod za #nacini-rada");
     assert.ok(siteEnHtml.includes("Key app features"), "site/en/index.html mora imati EN prijevod za #mogucnosti");
-    assert.ok(siteEnHtml.includes("My Routes v0.9.2"), "site/en/index.html mora imati EN prijevod za footer");
+    assert.match(siteEnHtml, /My Routes v\d+\.\d+\.\d+/, "site/en/index.html mora imati EN prijevod za footer");
   }
 
   assert.ok(script.includes("function updateSidebarModeCounts("), "Nedostaje updateSidebarModeCounts u www/app.js");
@@ -3278,4 +3278,19 @@ test("Google pločice prate jezik aplikacije, a offline vrijede i ranije spremlj
   assert.equal(await swCtx.matchTileInAnyLang(cacheWith(old), req), old);
   assert.equal(await swCtx.matchTileInAnyLang(cacheWith(en), req), en);
   assert.equal(await swCtx.matchTileInAnyLang(cacheWith(), req), undefined);
+});
+
+test("VERSION je jedini izvor verzije u site/, www/ i CHANGELOG*", () => {
+  const ver = fs.readFileSync(path.join(ROOT, "VERSION"), "utf8").trim();
+  assert.match(ver, /^\d+\.\d+\.\d+$/, "VERSION mora biti u formatu X.Y.Z");
+  const siteHr = fs.readFileSync(path.join(ROOT, "site/index.html"), "utf8");
+  const siteEn = fs.readFileSync(path.join(ROOT, "site/en/index.html"), "utf8");
+  const appHtml = fs.readFileSync(path.join(ROOT, "www/index.html"), "utf8");
+  const chEn = fs.readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8");
+  const chHr = fs.readFileSync(path.join(ROOT, "CHANGELOG.hr.md"), "utf8");
+  assert.ok(siteHr.includes(`"softwareVersion": "${ver}"`) && siteHr.includes(`Moje Rute v${ver}`), "site/index.html mora pratiti VERSION");
+  assert.ok(siteEn.includes(`"softwareVersion": "${ver}"`) && siteEn.includes(`My Routes v${ver}`), "site/en/index.html mora pratiti VERSION");
+  assert.match(appHtml, new RegExp(`releases/tag/v${ver.replace(/\./g, "\\.")}"[^>]*>v${ver.replace(/\./g, "\\.")}</a>`), "www/index.html mora pratiti VERSION");
+  assert.ok(chEn.includes(`## [v${ver}]`), "CHANGELOG.md mora imati sekciju za VERSION");
+  assert.ok(chHr.includes(`## [v${ver}]`), "CHANGELOG.hr.md mora imati sekciju za VERSION");
 });

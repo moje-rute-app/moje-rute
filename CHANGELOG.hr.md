@@ -6,7 +6,16 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
 ## [Neobjavljeno]
 
+---
+
+## [v0.9.7] — 2026-12-22
+
+### Dodano
+- **Strelice smjera na odabranoj ruti:** odabrane rute na zoomu `>= 12` prikazuju strelice smjera samo u vidljivom prozoru karte (`~90 px` razmak, faza vezana uz početak segmenta, okreću se uz **Obrni**).
+- **Jedinstveni izvor verzije (`VERSION`):** dodana datoteka `VERSION` u korijenu i skripta `tools/sync_version.py` (`--check`) kako bi se verzija u `site/index.html`, `site/en/index.html`, `www/index.html` i changelogu uvijek čitala s jednog mjesta.
+
 ### Izmjene
+- **Naslovnica (`mojerute.app`):** sažetiji hero za mobitel s interaktivnim demoom (`?demo=1`) kao primarnim CTA-om, stvarnim snimkama aplikacije (`site/img/app-*-{hr,en}.webp`) i usklađenim obraćanjem („vi”).
 - **Breaking — self-hosted `MOJE_RUTE_ALLOWED_HOSTS=*` i čišćenje proxy varijable:** `api_server.py` sada odbija pokretanje s `MOJE_RUTE_ALLOWED_HOSTS=*` bez `--insecure-no-auth` (u produkciji su obavezni eksplicitni hostovi), te uklanja stari alias `MOJE_RUTE_TRUST_PROXY` u korist kanonskog `MOJE_RUTE_TRUSTED_PROXY=1`.
 - **Privatnost i alati:** usklađen opis u `PRIVACY.hr.md` / `PRIVACY.md` s deduplikacijom po učitavanju stranice i kratkim oznakama, uklonjen `DEFAULT_ACCOUNT_ID` iz `tools/cf_metrics_report.py`, a `tools/bump_sw_version.py` sada čuva postojeći broj verzije u `www/sw.js` (`v70`).
 
