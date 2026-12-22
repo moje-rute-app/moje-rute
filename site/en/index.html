@@ -68,9 +68,9 @@
         },
         "image": "https://mojerute.app/img/og-landing-2.jpg",
         "screenshot": [
-          "https://mojerute.app/img/demo-sve-rute.jpg",
-          "https://mojerute.app/img/demo-heatmapa.jpg",
-          "https://mojerute.app/img/demo-3d-kocka.jpg"
+          "https://mojerute.app/img/app-sve-rute-en.webp",
+          "https://mojerute.app/img/app-heatmapa-en.webp",
+          "https://mojerute.app/img/app-3d-kocka-en.webp"
         ],
         "featureList": [
           "All GPS routes on one map with filters",
@@ -252,81 +252,17 @@
     .hero h1 { font-size: clamp(30px, 4.4vw, 48px); line-height: 1.12; margin: 0; max-width: 820px; letter-spacing: -0.025em; }
     .hero p { color: var(--muted); font-size: 16.5px; max-width: 700px; margin: 0; }
     .cta-row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
-    .showcase {
-      margin-top: 14px; width: 100%; border-radius: 16px; border: 1px solid var(--border);
-      background: linear-gradient(160deg, var(--panel), var(--panel-inset));
-      padding: 16px; text-align: left; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
-      overflow-x: hidden;
+    .hero-shot {
+      display: block; width: 100%; margin-top: 14px; border-radius: 16px; overflow: hidden;
+      border: 1px solid var(--border); box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55); transition: border-color .15s;
     }
-    .preview-tabs {
-      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
-      padding-bottom: 12px; border-bottom: 1px solid var(--border);
-    }
-    .preview-tab {
-      appearance: none; border: 1px solid var(--border); background: var(--bg); color: var(--muted);
-      border-radius: 8px; padding: 7px 8px; font: inherit; font-size: 12px; font-weight: 600;
-      cursor: pointer; text-align: center; transition: background .15s, color .15s, border-color .15s;
-    }
-    .preview-tab:hover { color: var(--text); border-color: rgba(41, 169, 248, 0.45); }
-    .preview-tab.active {
-      background: linear-gradient(135deg, var(--brand), var(--accent));
-      color: #fff; border-color: transparent;
-    }
-    .preview-panel { padding-top: 12px; }
-    .preview-panel[hidden] { display: none; }
-    .preview-meta {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
-      font-size: 12.5px; color: var(--muted); margin-bottom: 10px;
-    }
-    .preview-badge {
-      padding: 2px 8px; border-radius: 6px; background: var(--bg); border: 1px solid var(--border);
-      color: var(--accent); font-weight: 600; font-size: 12px;
-    }
-    .preview-map {
-      position: relative; border-radius: 11px; border: 1px solid var(--border); overflow: hidden;
-      background: radial-gradient(circle at 60% 35%, #1c2c3d 0%, var(--bg) 75%);
-    }
-    .preview-map svg { display: block; width: 100%; height: 190px; }
-    .preview-map .preview-route { height: 150px; margin-bottom: 40px; }
-    .preview-map .preview-profile { position: absolute; left: 0; bottom: 0; height: 60px; }
-    .preview-pills {
-      position: absolute; bottom: 8px; left: 8px; display: flex; gap: 6px; flex-wrap: wrap;
-    }
-    .preview-pill {
-      padding: 2px 8px; border-radius: 6px; font-size: 11.5px;
-      background: rgba(16, 20, 26, 0.9); border: 1px solid var(--border); color: var(--text);
-    }
-    .preview-stats-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .explorer-box {
-      display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 10px;
-      border: 1px solid var(--border); background: var(--bg); margin-bottom: 10px;
-    }
-    .compare-row {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg);
-      font-size: 12.5px;
-    }
+    .hero-shot:hover { border-color: rgba(41, 169, 248, 0.6); }
+    .hero-shot img { display: block; width: 100%; height: auto; }
     @media (max-width: 640px) {
       .hero { padding: 28px 0 22px; gap: 12px; }
       .cta-row { width: 100%; flex-direction: column; }
       .cta-row .btn { width: 100%; justify-content: center; align-items: center !important; text-align: center; }
-      .preview-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .preview-stats-grid { grid-template-columns: 1fr; }
     }
-    .showcase-head {
-      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
-      font-size: 12.5px; color: var(--muted); padding-bottom: 14px; border-bottom: 1px solid var(--border);
-    }
-    .showcase-grid {
-      display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; padding-top: 16px; align-items: center;
-    }
-    @media (max-width: 800px) { .showcase-grid { grid-template-columns: 1fr; } }
-    .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .kpi {
-      background: var(--bg); border: 1px solid var(--border); border-radius: 11px; padding: 12px 14px;
-    }
-    .kpi strong { display: block; font-size: 17px; margin-bottom: 2px; }
-    .kpi span { font-size: 12px; color: var(--muted); }
     section { padding: 38px 0; }
     .sec-head { margin-bottom: 22px; }
     .sec-head h2 { margin: 0 0 6px; font-size: 26px; letter-spacing: -0.015em; }
@@ -458,111 +394,12 @@
         </a>
       </div>
 
-      <div class="showcase">
-        <div class="preview-tabs" role="tablist" aria-label="Feature preview">
-          <button type="button" class="preview-tab active" role="tab" aria-selected="true" data-tab="map">Map &amp; Direction</button>
-          <button type="button" class="preview-tab" role="tab" aria-selected="false" data-tab="3d">3D &amp; Flyover</button>
-          <button type="button" class="preview-tab" role="tab" aria-selected="false" data-tab="stats">Stats &amp; Form</button>
-          <button type="button" class="preview-tab" role="tab" aria-selected="false" data-tab="compare">Compare &amp; Squares</button>
-        </div>
-
-        <div id="preview-map" class="preview-panel" role="tabpanel">
-          <div class="preview-meta">
-            <span><strong style="color:var(--text);">Velebit — Master Road MTB</strong> · real demo track</span>
-            <span class="preview-badge">21.9 km · +934 m · 1h 20m</span>
-          </div>
-          <div class="preview-map">
-            <svg class="preview-route" viewBox="20 12 360 132" aria-hidden="true">
-              <path d="M0 40 Q120 20 240 50 T400 35" fill="none" stroke="#1e2a38" stroke-width="1"/>
-              <path d="M0 90 Q140 65 260 100 T400 80" fill="none" stroke="#1e2a38" stroke-width="1"/>
-              <path d="M370.0,134.5 L342.4,134.9 L316.4,133.2 L287.1,131.2 L257.5,130.4 L236.6,128.9 L257.0,126.1 L261.4,121.4 L248.5,118.3 L271.7,117.1 L273.4,115.3 L258.4,112.3 L279.7,109.5 L283.3,107.9 L266.1,104.0 L243.6,101.0 L245.2,100.6 L271.2,102.2 L279.2,102.2 L255.2,100.2 L233.5,97.2 L224.2,94.2 L200.0,93.3 L177.6,90.4 L160.2,86.3 L147.0,82.6 L133.4,81.3 L125.1,78.3 L137.5,74.5 L116.9,75.8 L98.8,77.3 L72.6,78.1 L50.4,79.9 L30.3,81.8 L47.0,78.9 L68.4,76.2 L81.9,72.9 L84.7,71.7 L69.8,75.1 L46.0,76.5 L39.2,74.1 L55.8,71.5 L75.7,69.1 L93.0,66.5 L111.3,66.4 L134.9,68.1 L116.8,66.0 L118.9,65.3 L115.2,63.3 L90.4,61.8 L80.5,57.4 L90.1,54.8 L100.4,51.4 L94.0,50.3 L98.0,46.9 L87.0,43.3 L86.7,38.2 L82.1,33.7 L78.4,29.1 L99.4,28.0 L122.7,29.6 L141.4,30.1 L148.4,27.1 L151.3,25.0" fill="none" stroke="#facc15" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-              <polygon points="247,129 258,124 256,135" fill="#10141a" stroke="#ffffff" stroke-width="1.1"/>
-              <polygon points="150,83 161,80 157,91" fill="#10141a" stroke="#ffffff" stroke-width="1.1"/>
-              <polygon points="90,46 82,38 93,36" fill="#10141a" stroke="#ffffff" stroke-width="1.1"/>
-              <circle cx="370.0" cy="134.5" r="5.5" fill="#22c55e" stroke="#14532d" stroke-width="2"/>
-              <circle cx="151.3" cy="25.0" r="5.5" fill="#ef4444" stroke="#7f1d1d" stroke-width="2"/>
-            </svg>
-            <svg class="preview-profile" viewBox="0 120 400 60" preserveAspectRatio="none" aria-hidden="true">
-              <path d="M0,180 L0.0,171.9 L10.3,171.7 L20.5,171.7 L30.8,172.0 L41.0,170.5 L51.3,169.0 L61.5,167.7 L71.8,166.5 L82.1,165.3 L92.3,163.7 L102.6,162.7 L112.8,161.5 L123.1,160.0 L133.3,158.9 L143.6,158.0 L153.8,156.4 L164.1,155.2 L174.4,154.3 L184.6,152.9 L194.9,151.5 L205.1,150.0 L215.4,148.7 L225.6,147.2 L235.9,146.2 L246.2,144.9 L256.4,144.1 L266.7,142.9 L276.9,141.6 L287.2,140.4 L297.4,139.3 L307.7,138.2 L317.9,136.2 L328.2,134.9 L338.5,133.7 L348.7,133.0 L359.0,132.6 L369.2,131.7 L379.5,131.2 L389.7,130.4 L400.0,130.0 L400,180 Z" fill="#007cc3" fill-opacity="0.25"/>
-              <path d="M0.0,171.9 L10.3,171.7 L20.5,171.7 L30.8,172.0 L41.0,170.5 L51.3,169.0 L61.5,167.7 L71.8,166.5 L82.1,165.3 L92.3,163.7 L102.6,162.7 L112.8,161.5 L123.1,160.0 L133.3,158.9 L143.6,158.0 L153.8,156.4 L164.1,155.2 L174.4,154.3 L184.6,152.9 L194.9,151.5 L205.1,150.0 L215.4,148.7 L225.6,147.2 L235.9,146.2 L246.2,144.9 L256.4,144.1 L266.7,142.9 L276.9,141.6 L287.2,140.4 L297.4,139.3 L307.7,138.2 L317.9,136.2 L328.2,134.9 L338.5,133.7 L348.7,133.0 L359.0,132.6 L369.2,131.7 L379.5,131.2 L389.7,130.4 L400.0,130.0" fill="none" stroke="#38bdf8" stroke-width="2" vector-effect="non-scaling-stroke"/>
-            </svg>
-            <div class="preview-pills">
-              <span class="preview-pill">118 → 1 051 m elev.</span>
-              <span class="preview-pill">Direction arrows</span>
-            </div>
-          </div>
-        </div>
-
-        <div id="preview-3d" class="preview-panel" role="tabpanel" hidden>
-          <div class="preview-meta">
-            <span><strong style="color:var(--text);">3D Terrain Cube · Animated Flyover · Share Card PNG</strong></span>
-            <span class="preview-badge">Relief 2.0×</span>
-          </div>
-          <div class="preview-map">
-            <svg viewBox="0 0 360 130" aria-hidden="true">
-              <polygon points="40,95 140,45 310,60 210,115" fill="#182738" stroke="#2c445e" stroke-width="1.2"/>
-              <path d="M70 86 Q135 30 205 55 T280 58" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>
-              <path d="M70 95 Q135 55 205 78 T280 72" fill="none" stroke="#007cc3" stroke-opacity="0.4" stroke-width="1.5" stroke-dasharray="3 3"/>
-              <circle cx="205" cy="55" r="5" fill="#facc15"/>
-            </svg>
-            <div class="preview-pills">
-              <span class="preview-pill">Export PNG card (privacy zones trimmed)</span>
-            </div>
-          </div>
-        </div>
-
-        <div id="preview-stats" class="preview-panel" role="tabpanel" hidden>
-          <div class="preview-meta">
-            <span><strong style="color:var(--text);">Demo archive (11 activities + 2 planned)</strong></span>
-            <span class="preview-badge" style="color:var(--green);">6 MTB · 3 Road · 1 Gravel · 1 Hike</span>
-          </div>
-          <div class="preview-stats-grid">
-            <div class="kpi"><strong style="color:var(--accent);">521 km</strong><span>Total demo distance</span></div>
-            <div class="kpi"><strong style="color:var(--amber);">+12 146 m</strong><span>Total elevation gain</span></div>
-            <div class="kpi"><strong style="color:#a855f7;">254 squares</strong><span>Explorer z14 tiles</span></div>
-          </div>
-        </div>
-
-        <div id="preview-compare" class="preview-panel" role="tabpanel" hidden>
-          <div class="preview-meta">
-            <span><strong style="color:var(--text);">Passage Comparison &amp; Explorer Squares</strong></span>
-            <span class="preview-badge" style="color:#a855f7;">254 z14 squares</span>
-          </div>
-          <div class="explorer-box">
-            <svg viewBox="0 0 120 84" width="110" height="76" style="flex-shrink:0;border-radius:6px;border:1px solid var(--border);background:#0d1218;" aria-hidden="true">
-              <g stroke="#1c2633" stroke-width="0.8">
-                <line x1="20" y1="0" x2="20" y2="84"/><line x1="40" y1="0" x2="40" y2="84"/>
-                <line x1="60" y1="0" x2="60" y2="84"/><line x1="80" y1="0" x2="80" y2="84"/>
-                <line x1="100" y1="0" x2="100" y2="84"/>
-                <line x1="0" y1="14" x2="120" y2="14"/><line x1="0" y1="28" x2="120" y2="28"/>
-                <line x1="0" y1="42" x2="120" y2="42"/><line x1="0" y1="56" x2="120" y2="56"/>
-                <line x1="0" y1="70" x2="120" y2="70"/>
-              </g>
-              <g fill="#a855f7" fill-opacity="0.32" stroke="#a855f7" stroke-opacity="0.6" stroke-width="0.6">
-                <rect x="20" y="14" width="20" height="14"/><rect x="40" y="14" width="20" height="14"/><rect x="60" y="14" width="20" height="14"/>
-                <rect x="20" y="28" width="20" height="14"/><rect x="40" y="28" width="20" height="14"/><rect x="60" y="28" width="20" height="14"/><rect x="80" y="28" width="20" height="14"/>
-                <rect x="20" y="42" width="20" height="14"/><rect x="40" y="42" width="20" height="14"/><rect x="60" y="42" width="20" height="14"/><rect x="80" y="42" width="20" height="14"/>
-                <rect x="0" y="56" width="20" height="14"/><rect x="40" y="56" width="20" height="14"/><rect x="60" y="56" width="20" height="14"/>
-              </g>
-              <rect x="20" y="14" width="60" height="42" fill="none" stroke="#22c55e" stroke-width="1.6"/>
-              <path d="M8 64 L32 48 L52 34 L72 22 L92 38" fill="none" stroke="#facc15" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-            <div style="font-size:12px;color:var(--muted);">
-              <strong style="display:block;color:var(--text);margin-bottom:2px;">Explorer grid without subscriptions</strong>
-              Green frame marks the largest full square; on a route you have done more than once, open a comparison of all your rides.
-            </div>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:6px;">
-            <div class="compare-row"><span>Velebit — Master Road MTB</span><span style="color:var(--green);font-weight:600;">21.9 km · 1h 20m</span></div>
-            <div class="compare-row"><span>Passo dello Stelvio · Dolomites</span><span style="color:var(--muted);">20.8 km · 72.3 km Sella Ronda</span></div>
-          </div>
-        </div>
-
-        <div class="showcase-head" style="padding-top:12px;padding-bottom:0;border-bottom:none;border-top:1px solid var(--border);margin-top:12px;">
-          <span><strong style="color:var(--text);">Included in demo:</strong> Stelvio, Alpe d'Huez, Sella Ronda, Velebit, Učka, Krk, Papuk</span>
-          <a id="showcaseDemoBtn" href="../app/?demo=1&amp;lang=en" style="color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:2px;">Open interactive demo →</a>
-        </div>
-      </div>
+      <a id="heroShotLink" class="hero-shot" href="../app/?demo=1&amp;lang=en">
+        <picture>
+          <source media="(max-width: 640px)" srcset="../img/app-hero-m-en.webp" width="780" height="1120" />
+          <img src="../img/app-hero-en.webp" alt="Velebit — Master Road route in the app: map with direction arrows, stats, elevation profile and climb" width="1920" height="1020" fetchpriority="high" />
+        </picture>
+      </a>
     </section>
 
     <section id="no-subscription">
@@ -592,42 +429,42 @@
       </div>
       <div class="grid-2">
         <div class="shot-card">
-          <img class="shot-img" src="../img/demo-sve-rute.jpg" alt="All cycling and hiking routes on one map" width="1024" height="504" loading="lazy" />
+          <img class="shot-img" src="../img/app-sve-rute-en.webp" alt="All cycling and hiking routes on one map" width="1280" height="800" loading="lazy" />
           <div class="shot-cap">
             <h3><svg class="ico" style="color:var(--accent);" aria-hidden="true"><use href="#i-map"/></svg> All routes on one map</h3>
             <p>Your entire archive visible at once with fast filters by sport, year, location and commutes.</p>
           </div>
         </div>
         <div class="shot-card">
-          <img class="shot-img" src="../img/demo-heatmapa.jpg" alt="Personal route heatmap on a dark basemap" width="1024" height="504" loading="lazy" />
+          <img class="shot-img" src="../img/app-heatmapa-en.webp" alt="Personal route heatmap on a dark basemap" width="1280" height="800" loading="lazy" />
           <div class="shot-cap">
             <h3><svg class="ico" style="color:var(--accent);" aria-hidden="true"><use href="#i-map"/></svg> Personal Heatmap &amp; Layers</h3>
             <p>Personal route density heatmap alongside cycling, hiking and public GPS trail overlays.</p>
           </div>
         </div>
         <div class="shot-card">
-          <img class="shot-img" src="../img/demo-3d-kocka.jpg" alt="3D terrain cube showing elevation and steepness" width="1024" height="504" loading="lazy" />
+          <img class="shot-img" src="../img/app-3d-kocka-en.webp" alt="3D terrain cube showing elevation and steepness" width="1280" height="800" loading="lazy" />
           <div class="shot-cap">
             <h3><svg class="ico" style="color:var(--amber);" aria-hidden="true"><use href="#i-cube"/></svg> 3D Terrain Cube &amp; 3D Flyover</h3>
             <p>Interactive 3D terrain relief and slope angles plus an animated 3D route flyover with peak &amp; speed markers.</p>
           </div>
         </div>
         <div class="shot-card">
-          <img class="shot-img" src="../img/demo-usponi.jpg" alt="Route elevation profile and climb grading" width="1024" height="504" loading="lazy" />
+          <img class="shot-img" src="../img/app-usponi-en.webp" alt="Route elevation profile and climb grading" width="1280" height="800" loading="lazy" />
           <div class="shot-cap">
             <h3><svg class="ico" style="color:var(--green);" aria-hidden="true"><use href="#i-activity"/></svg> Elevation Profile &amp; Climbs (ClimbPro)</h3>
             <p>Automatic climb categorization, trail surface breakdown and interactive elevation scrubbing.</p>
           </div>
         </div>
         <div class="shot-card">
-          <img class="shot-img" src="../img/demo-trendovi.jpg" alt="Trends, seasonality and distance distribution charts" width="1024" height="504" loading="lazy" />
+          <img class="shot-img" src="../img/app-trendovi-en.webp" alt="Trends, seasonality and distance distribution charts" width="1280" height="800" loading="lazy" />
           <div class="shot-cap">
             <h3><svg class="ico" style="color:var(--green);" aria-hidden="true"><use href="#i-activity"/></svg> Stats, Trends &amp; Training Form</h3>
             <p>Monthly and yearly trends, seasonality, heart rate zones, fitness/fatigue curve and personal records.</p>
           </div>
         </div>
         <div class="shot-card">
-          <img class="shot-img" src="../img/demo-kvadrati.jpg" alt="Explorer tiles grid and Max Square 3x3 on map" width="1024" height="504" loading="lazy" />
+          <img class="shot-img" src="../img/app-kvadrati-en.webp" alt="Explorer tiles grid and Max Square 3x3 on map" width="1280" height="800" loading="lazy" />
           <div class="shot-cap">
             <h3><svg class="ico" style="color:var(--hr);" aria-hidden="true"><use href="#i-shield"/></svg> Explorer Squares, Navigation &amp; Privacy</h3>
             <p>Explorer Tiles &amp; Max Square tracking, live turn-by-turn navigation and built-in Privacy Zones — zero tracking.</p>
@@ -753,19 +590,6 @@
           if (ev.key === "Escape") closeNavMenu();
         });
       }
-      document.querySelectorAll(".preview-tab").forEach((tabBtn) => {
-        tabBtn.addEventListener("click", () => {
-          const targetId = "preview-" + tabBtn.getAttribute("data-tab");
-          document.querySelectorAll(".preview-tab").forEach((b) => {
-            const active = b === tabBtn;
-            b.classList.toggle("active", active);
-            b.setAttribute("aria-selected", active ? "true" : "false");
-          });
-          document.querySelectorAll(".preview-panel").forEach((panel) => {
-            panel.hidden = panel.id !== targetId;
-          });
-        });
-      });
       const EVENT_URL = "https://moje-rute-analytics.moje-rute.workers.dev/event";
       document.addEventListener("click", (ev) => {
         try {
