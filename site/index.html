@@ -269,7 +269,7 @@
     }
     .preview-tab:hover { color: var(--text); border-color: rgba(41, 169, 248, 0.45); }
     .preview-tab.active {
-      background: linear-gradient(135deg, var(--accent-2), var(--accent));
+      background: linear-gradient(135deg, var(--brand), var(--accent));
       color: #fff; border-color: transparent;
     }
     .preview-panel { padding-top: 12px; }
@@ -287,6 +287,8 @@
       background: radial-gradient(circle at 60% 35%, #1c2c3d 0%, var(--bg) 75%);
     }
     .preview-map svg { display: block; width: 100%; height: 190px; }
+    .preview-map .preview-route { height: 150px; margin-bottom: 40px; }
+    .preview-map .preview-profile { position: absolute; left: 0; bottom: 0; height: 60px; }
     .preview-pills {
       position: absolute; bottom: 8px; left: 8px; display: flex; gap: 6px; flex-wrap: wrap;
     }
@@ -467,10 +469,10 @@
         <div id="preview-map" class="preview-panel" role="tabpanel">
           <div class="preview-meta">
             <span><strong style="color:var(--text);">Velebit — Majstorska cesta MTB</strong> · stvarni demo zapis</span>
-            <span class="preview-badge">21.9 km · +313 m · 1h 20m</span>
+            <span class="preview-badge">21.9 km · +934 m · 1h 20m</span>
           </div>
           <div class="preview-map">
-            <svg viewBox="0 0 400 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <svg class="preview-route" viewBox="20 12 360 132" aria-hidden="true">
               <path d="M0 40 Q120 20 240 50 T400 35" fill="none" stroke="#1e2a38" stroke-width="1"/>
               <path d="M0 90 Q140 65 260 100 T400 80" fill="none" stroke="#1e2a38" stroke-width="1"/>
               <path d="M370.0,134.5 L342.4,134.9 L316.4,133.2 L287.1,131.2 L257.5,130.4 L236.6,128.9 L257.0,126.1 L261.4,121.4 L248.5,118.3 L271.7,117.1 L273.4,115.3 L258.4,112.3 L279.7,109.5 L283.3,107.9 L266.1,104.0 L243.6,101.0 L245.2,100.6 L271.2,102.2 L279.2,102.2 L255.2,100.2 L233.5,97.2 L224.2,94.2 L200.0,93.3 L177.6,90.4 L160.2,86.3 L147.0,82.6 L133.4,81.3 L125.1,78.3 L137.5,74.5 L116.9,75.8 L98.8,77.3 L72.6,78.1 L50.4,79.9 L30.3,81.8 L47.0,78.9 L68.4,76.2 L81.9,72.9 L84.7,71.7 L69.8,75.1 L46.0,76.5 L39.2,74.1 L55.8,71.5 L75.7,69.1 L93.0,66.5 L111.3,66.4 L134.9,68.1 L116.8,66.0 L118.9,65.3 L115.2,63.3 L90.4,61.8 L80.5,57.4 L90.1,54.8 L100.4,51.4 L94.0,50.3 L98.0,46.9 L87.0,43.3 L86.7,38.2 L82.1,33.7 L78.4,29.1 L99.4,28.0 L122.7,29.6 L141.4,30.1 L148.4,27.1 L151.3,25.0" fill="none" stroke="#facc15" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -479,8 +481,10 @@
               <polygon points="90,46 82,38 93,36" fill="#10141a" stroke="#ffffff" stroke-width="1.1"/>
               <circle cx="370.0" cy="134.5" r="5.5" fill="#22c55e" stroke="#14532d" stroke-width="2"/>
               <circle cx="151.3" cy="25.0" r="5.5" fill="#ef4444" stroke="#7f1d1d" stroke-width="2"/>
+            </svg>
+            <svg class="preview-profile" viewBox="0 120 400 60" preserveAspectRatio="none" aria-hidden="true">
               <path d="M0,180 L0.0,171.9 L10.3,171.7 L20.5,171.7 L30.8,172.0 L41.0,170.5 L51.3,169.0 L61.5,167.7 L71.8,166.5 L82.1,165.3 L92.3,163.7 L102.6,162.7 L112.8,161.5 L123.1,160.0 L133.3,158.9 L143.6,158.0 L153.8,156.4 L164.1,155.2 L174.4,154.3 L184.6,152.9 L194.9,151.5 L205.1,150.0 L215.4,148.7 L225.6,147.2 L235.9,146.2 L246.2,144.9 L256.4,144.1 L266.7,142.9 L276.9,141.6 L287.2,140.4 L297.4,139.3 L307.7,138.2 L317.9,136.2 L328.2,134.9 L338.5,133.7 L348.7,133.0 L359.0,132.6 L369.2,131.7 L379.5,131.2 L389.7,130.4 L400.0,130.0 L400,180 Z" fill="#007cc3" fill-opacity="0.25"/>
-              <path d="M0.0,171.9 L10.3,171.7 L20.5,171.7 L30.8,172.0 L41.0,170.5 L51.3,169.0 L61.5,167.7 L71.8,166.5 L82.1,165.3 L92.3,163.7 L102.6,162.7 L112.8,161.5 L123.1,160.0 L133.3,158.9 L143.6,158.0 L153.8,156.4 L164.1,155.2 L174.4,154.3 L184.6,152.9 L194.9,151.5 L205.1,150.0 L215.4,148.7 L225.6,147.2 L235.9,146.2 L246.2,144.9 L256.4,144.1 L266.7,142.9 L276.9,141.6 L287.2,140.4 L297.4,139.3 L307.7,138.2 L317.9,136.2 L328.2,134.9 L338.5,133.7 L348.7,133.0 L359.0,132.6 L369.2,131.7 L379.5,131.2 L389.7,130.4 L400.0,130.0" fill="none" stroke="#38bdf8" stroke-width="2"/>
+              <path d="M0.0,171.9 L10.3,171.7 L20.5,171.7 L30.8,172.0 L41.0,170.5 L51.3,169.0 L61.5,167.7 L71.8,166.5 L82.1,165.3 L92.3,163.7 L102.6,162.7 L112.8,161.5 L123.1,160.0 L133.3,158.9 L143.6,158.0 L153.8,156.4 L164.1,155.2 L174.4,154.3 L184.6,152.9 L194.9,151.5 L205.1,150.0 L215.4,148.7 L225.6,147.2 L235.9,146.2 L246.2,144.9 L256.4,144.1 L266.7,142.9 L276.9,141.6 L287.2,140.4 L297.4,139.3 L307.7,138.2 L317.9,136.2 L328.2,134.9 L338.5,133.7 L348.7,133.0 L359.0,132.6 L369.2,131.7 L379.5,131.2 L389.7,130.4 L400.0,130.0" fill="none" stroke="#38bdf8" stroke-width="2" vector-effect="non-scaling-stroke"/>
             </svg>
             <div class="preview-pills">
               <span class="preview-pill">118 → 1 051 m n.m.</span>
@@ -514,7 +518,7 @@
           </div>
           <div class="preview-stats-grid">
             <div class="kpi"><strong style="color:var(--accent);">521 km</strong><span>Ukupna duljina u demou</span></div>
-            <div class="kpi"><strong style="color:var(--amber);">+11 525 m</strong><span>Ukupni savladani uspon</span></div>
+            <div class="kpi"><strong style="color:var(--amber);">+12 146 m</strong><span>Ukupni savladani uspon</span></div>
             <div class="kpi"><strong style="color:#a855f7;">254 kvadrata</strong><span>Osvojeno na razini z14</span></div>
           </div>
         </div>
@@ -545,7 +549,7 @@
             </svg>
             <div style="font-size:12px;color:var(--muted);">
               <strong style="display:block;color:var(--text);margin-bottom:2px;">Explorer mreža bez pretplate</strong>
-              Zeleni okvir označava najveći puni kvadrat; klik na bilo koji segment uspoređuje prolaske u oba smjera.
+              Zeleni okvir označava najveći puni kvadrat; na ruti koju si prošao više puta otvori usporedbu svih prolazaka.
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;">
