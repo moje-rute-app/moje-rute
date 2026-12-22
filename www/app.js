@@ -6813,7 +6813,7 @@
           if (uniqueAdded.length) {
             clearDriveTombstonesFor(uniqueAdded.map(r => r.id));
             await MojeRuteDB.putMany(uniqueAdded);
-            sendAppMetric(files.some(f => /\.zip$/i.test(f.name || "")) ? "app_import_zip" : "app_import_file");
+            sendAppMetric(uploadFiles.some(f => /\.zip$/i.test(f.name || "")) ? "app_import_zip" : "app_import_file");
             await refreshFromLocalDb(uniqueAdded.length === 1 ? uniqueAdded[0].id : null);
             maybeAutoHideDemoRoutes(uniqueAdded.length);
             await syncCloudIfSignedIn();
