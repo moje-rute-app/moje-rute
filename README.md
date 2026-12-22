@@ -113,7 +113,7 @@ Open `http://127.0.0.1:8080/` (or your HTTPS domain behind a reverse proxy) with
 
 * `MOJE_RUTE_BASE_DIR` — base data directory (default `/opt/garmin-map`; holds `planned_gpx/`, `courses_gpx/`, `archive_gpx/`, `.garminconnect/`, `www/`).
 * `MOJE_RUTE_API_TOKEN` — **required** token (`>= 32` chars, `X-API-Token` or `Authorization: Bearer`) for all `/api/*` endpoints (`--insecure-no-auth` allowed only on `127.0.0.1`/`::1`).
-* `MOJE_RUTE_ALLOWED_HOSTS` — allowed `Host`/`Origin` entries (`host` or `host:port`, default loopback + bind host).
+* `MOJE_RUTE_ALLOWED_HOSTS` — allowed `Host`/`Origin` entries (`host` or `host:port`, default loopback + bind host; `*` is rejected unless `--insecure-no-auth` is set).
 * `MOJE_RUTE_TRUSTED_PROXY` — `1` only behind a trusted local proxy that strips `X-Forwarded-Host`.
 * `MOJE_RUTE_SYNC_TIMEOUT` — sync script timeout in seconds (default `900` for full/--incremental, `180` for `MOJE_RUTE_SHORT_SYNC_TIMEOUT`).
 * `MOJE_RUTE_ROUTES_CONFIG` — explicit path to JSON routes & `privacy_zones` config.

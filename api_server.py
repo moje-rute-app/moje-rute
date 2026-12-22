@@ -241,15 +241,31 @@ def _host_matches_allowed(cand_host_port: str, allowed: set[str], allow_bare_hos
     return False
 
 
-def get_allowed_hosts() -> set[str]:
+def _has_wildcard_allowed_hosts() -> bool:
+    raw = os.environ.get("MOJE_RUTE_ALLOWED_HOSTS", "").strip()
+    if not raw:
+        return False
+    return any(item.strip() == "*" for item in raw.split(","))
+
+
+def validate_allowed_hosts(insecure_no_auth: bool = False) -> tuple[bool, str]:
+    if _has_wildcard_allowed_hosts() and not insecure_no_auth:
+        return False, "MOJE_RUTE_ALLOWED_HOSTS=* nije dopušten bez --insecure-no-auth; navedite eksplicitne hostove."
+    return True, ""
+
+
+def get_allowed_hosts(insecure_no_auth: bool | None = None) -> set[str]:
     """Vrati dopustene Host/Origin unose za zastitu od DNS rebindinga."""
+    allow_wildcard = INSECURE_NO_AUTH if insecure_no_auth is None else bool(insecure_no_auth)
     raw = os.environ.get("MOJE_RUTE_ALLOWED_HOSTS", "").strip()
     if raw:
         hosts: set[str] = set()
         for item in raw.split(","):
             item_clean = item.strip().lower()
             if item_clean == "*":
-                return {"*"}
+                if allow_wildcard:
+                    return {"*"}
+                raise ValueError("MOJE_RUTE_ALLOWED_HOSTS=* nije dopušten bez --insecure-no-auth")
             if item_clean:
                 hosts.add(item_clean)
         if hosts:
@@ -1081,10 +1097,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         return
 
     def _is_trusted_proxy_client(self) -> bool:
-        trusted_flag = (
-            os.environ.get("MOJE_RUTE_TRUSTED_PROXY", "").strip() == "1"
-            or os.environ.get("MOJE_RUTE_TRUST_PROXY", "").strip() == "1"
-        )
+        trusted_flag = os.environ.get("MOJE_RUTE_TRUSTED_PROXY", "").strip() == "1"
         if not trusted_flag:
             return False
         client_ip = (self.client_address[0] if self.client_address else "").strip()
@@ -1098,7 +1111,13 @@ class ApiHandler(BaseHTTPRequestHandler):
         return (self.headers.get("Host") or "").split(",")[0].strip().lower()
 
     def _check_host(self) -> bool:
-        allowed = get_allowed_hosts()
+        try:
+            allowed = get_allowed_hosts()
+        except ValueError as exc:
+            if self.command == "POST":
+                self._drain_small_body()
+            self._send_json(403, {"ok": False, "error": str(exc)})
+            return False
         if "*" in allowed:
             return True
         req_hp = self._effective_request_host()
@@ -1140,7 +1159,12 @@ class ApiHandler(BaseHTTPRequestHandler):
         origin = (self.headers.get("Origin") or "").strip()
         if origin:
             o_host = urllib.parse.urlsplit(origin).netloc.lower()
-            allowed = get_allowed_hosts()
+            try:
+                allowed = get_allowed_hosts()
+            except ValueError as exc:
+                self._drain_small_body()
+                self._send_json(403, {"ok": False, "error": str(exc)})
+                return False
             if not o_host or not _host_matches_allowed(o_host, allowed, allow_bare_host=False):
                 self._drain_small_body()
                 self._send_json(403, {"ok": False, "error": "Neodgovarajući Origin zahtjeva"})
@@ -1831,6 +1855,10 @@ def main() -> int:
     ok_tok, err_msg = validate_api_token(get_api_token(), insecure_no_auth=INSECURE_NO_AUTH, bind_host=args.host)
     if not ok_tok:
         print(f"[api] GREŠKA: {err_msg}", file=sys.stderr, flush=True)
+        return 2
+    ok_hosts, host_err = validate_allowed_hosts(insecure_no_auth=INSECURE_NO_AUTH)
+    if not ok_hosts:
+        print(f"[api] GREŠKA: {host_err}", file=sys.stderr, flush=True)
         return 2
     ok_wr, wr_msg = check_writable_dirs(BASE_DIR)
     if not ok_wr:

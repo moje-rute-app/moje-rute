@@ -146,7 +146,7 @@ In `routes_config.json`, define one or more circular privacy zones (`privacy_zon
 | :--- | :--- | :--- |
 | `MOJE_RUTE_BASE_DIR` | `/opt/garmin-map` | Base data directory (`archive_gpx/`, `planned_gpx/`, `courses_gpx/`, `.garminconnect/`, `www/`). Set to `/var/lib/garmin-map` in systemd units. |
 | `MOJE_RUTE_API_TOKEN` | *(required, ≥ 32 chars)* | Required token for `/api/*` (`X-API-Token` / `Authorization: Bearer`). Server refuses to start without a strong token (except with `--insecure-no-auth` on `127.0.0.1`/`::1`). |
-| `MOJE_RUTE_ALLOWED_HOSTS` | `127.0.0.1,localhost,::1` | Allowlist of permitted `Host`/`Origin` entries (`host` or `host:port`, e.g. `my-routes.example.com,127.0.0.1:8080`) against DNS rebinding |
+| `MOJE_RUTE_ALLOWED_HOSTS` | `127.0.0.1,localhost,::1` | Allowlist of permitted `Host`/`Origin` entries (`host` or `host:port`, e.g. `my-routes.example.com,127.0.0.1:8080`) against DNS rebinding (`*` is rejected without `--insecure-no-auth`) |
 | `MOJE_RUTE_TRUSTED_PROXY` | `0` | Set `1` only behind a local reverse proxy that reliably sets `X-Forwarded-Host` |
 | `MOJE_RUTE_SYNC_TIMEOUT` | `900` | Sync script timeout in seconds (`900` s for full/`--incremental`; `180` s for `MOJE_RUTE_SHORT_SYNC_TIMEOUT`) |
 | `MOJE_RUTE_ROUTES_CONFIG` | *(see order above)* | Explicit path to JSON config of known routes and `privacy_zones` |
