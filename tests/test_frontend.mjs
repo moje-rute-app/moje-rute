@@ -3105,3 +3105,65 @@ test("Status semafor: Garmin Live badge (ok/warn) i Drive lastSyncAt u localStor
   assert.ok(script.includes('LAST_SYNC_KEY = "moje_rute_cloud_last_sync_v1"'), "Drive sync mora pamtiti zadnji sync u localStorage");
   assert.ok(script.includes("localStorage.removeItem(LAST_SYNC_KEY)"), "Odjava mora brisati LAST_SYNC_KEY");
 });
+
+test("Učitaj: lokalni uvoz GPX-a i ZIP-a prolazi do prikaza, Drive synca i poruke o uspjehu", async () => {
+  const { script } = extractInlineAppScript();
+  const start = script.indexOf('document.getElementById("uploadSubmitBtn").onclick = async () => {');
+  const end = script.indexOf("let syncToastTimer", start);
+  assert.ok(start !== -1 && end !== -1, "Nije pronađen handler gumba Učitaj");
+  const runUpload = async (fileName) => {
+    const els = {};
+    const el = (id) => (els[id] ??= { value: "", checked: false, style: {}, textContent: "" });
+    const calls = [];
+    // Bez globala "files": svaka nedefinirana varijabla u handleru mora srušiti test.
+    const ctx = vm.createContext({
+      document: { getElementById: el },
+      uploadFiles: [{ name: fileName, size: 10, arrayBuffer: async () => new ArrayBuffer(10) }],
+      uploadTargetSel: { value: "idb_completed" },
+      uploadStatus: el("uploadStatus"),
+      uploadInput: el("uploadInput"),
+      uploadModal: { classList: { remove() {} } },
+      uploadTypeUserChanged: false,
+      uploadAutoCloseTimer: null,
+      setTimeout: () => 0,
+      clearTimeout() {},
+      LOCAL_ROUTES: [],
+      tr: (hr) => hr,
+      fmtRuteWord: () => "ruta",
+      fmtDist: (km) => `${km} km`,
+      fmtCount: () => "",
+      parseAnyRouteFile: async () => [{ id: "r1", km: 5 }],
+      filterDuplicateImportedRoutes: (added) => ({ unique: added, duplicates: 0 }),
+      clearDriveTombstonesFor() {},
+      MojeRuteDB: { putMany: async (rows) => { calls.push(`db:${rows.length}`); } },
+      sendAppMetric: (event) => { calls.push(event); },
+      refreshFromLocalDb: async (id) => { calls.push(`refresh:${id}`); },
+      maybeAutoHideDemoRoutes() {},
+      syncCloudIfSignedIn: async () => { calls.push("sync"); }
+    });
+    vm.runInContext(script.slice(start, end), ctx);
+    await els.uploadSubmitBtn.onclick();
+    return { calls, status: els.uploadStatus.textContent };
+  };
+  const gpx = await runUpload("ruta.gpx");
+  assert.match(gpx.status, /^Spremljeno u IndexedDB: 1 ruta/);
+  assert.deepEqual(gpx.calls, ["db:1", "app_import_file", "refresh:r1", "sync"]);
+  const zip = await runUpload("Export.ZIP");
+  assert.match(zip.status, /^Spremljeno u IndexedDB: 1 ruta/);
+  assert.deepEqual(zip.calls, ["db:1", "app_import_zip", "refresh:r1", "sync"]);
+});
+
+test("demoFitTracks: demo karta se uklapa na europske rute, korisničke rute ne dira", () => {
+  const { script } = extractInlineAppScript();
+  const start = script.indexOf("function demoFitTracks(");
+  const src = script.slice(start, script.indexOf("// SEARCH_HELPERS_START", start));
+  const ctx = vm.createContext({ isDemoTrack: (t) => !!t.demo, getBBox: (t) => t.bbox });
+  vm.runInContext(src, ctx);
+  const hr = { demo: true, bbox: [44, 15, 45, 16] };
+  const si = { demo: true, bbox: [46, 14, 46.5, 15] };
+  const far = { demo: true, bbox: [-14, -73, -13, -72] };
+  const own = { bbox: [-14, -73, -13, -72] };
+  assert.deepEqual([...ctx.demoFitTracks([hr, si, far])], [hr, si]);
+  assert.deepEqual([...ctx.demoFitTracks([hr, own])], [hr, own], "vlastite rute se nikad ne izostavljaju");
+  assert.deepEqual([...ctx.demoFitTracks([far, far])], [far, far], "bez europskih ruta ostaju sve");
+});
