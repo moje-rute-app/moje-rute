@@ -1534,6 +1534,7 @@
       scrollWheelZoom: false,
       inertiaDeceleration: 2400
     }).setView(initCenter, initZoom);
+    const hadSavedViewport = !!savedViewport;
     if (!savedViewport) {
       savedViewport = { lat: initCenter[0], lng: initCenter[1], z: initZoom };
     }
@@ -2761,6 +2762,16 @@
       }
     }
 
+    // Kad su na karti samo demo rute, prikaz se uklapa na one u Europi (izvan nje bi karta bila predaleka).
+    function demoFitTracks(items) {
+      if (items.length < 2 || !items.every(isDemoTrack)) return items;
+      const inEurope = items.filter(t => {
+        const b = getBBox(t); // [jug, zapad, sjever, istok]
+        return b && b[0] >= 35 && b[2] <= 65 && b[1] >= -10 && b[3] <= 30;
+      });
+      return inEurope.length ? inEurope : items;
+    }
+
     // SEARCH_HELPERS_START
     const MONTHS_FULL_HR = ["sijecanj", "veljaca", "ozujak", "travanj", "svibanj", "lipanj", "srpanj", "kolovoz", "rujan", "listopad", "studeni", "prosinac"];
     function normSearchStr(s) {
@@ -2931,10 +2942,7 @@
         drawPlanOverlay = [];
         rebuildSpatialIndices();
         if (doFit) {
-          const fitList = (!effQ && !activePlaceFilter && filteredTracks.length > 1 && filteredTracks.every(isDemoTrack))
-            ? filteredTracks.filter(t => { const bb = getTrackBounds(t); return bb && bb.s >= 35 && bb.n <= 65 && bb.w >= -10 && bb.e <= 30; })
-            : filteredTracks;
-          extendBoundsFast(fitList.length ? fitList : filteredTracks, bounds);
+          extendBoundsFast((!effQ && !activePlaceFilter) ? demoFitTracks(filteredTracks) : filteredTracks, bounds);
           if (bounds.isValid()) map.fitBounds(bounds, { padding: [36, 36] });
         }
         fastRoutesLayer.forceRedraw();
@@ -2964,10 +2972,7 @@
         drawPlanOverlay = showPlannedOverlay ? PLANNED : [];
         rebuildSpatialIndices();
         if (doFit) {
-          const fitList = (!effQ && !activePlaceFilter && filteredTracks.length > 1 && filteredTracks.every(isDemoTrack))
-            ? filteredTracks.filter(t => { const bb = getTrackBounds(t); return bb && bb.s >= 35 && bb.n <= 65 && bb.w >= -10 && bb.e <= 30; })
-            : filteredTracks;
-          extendBoundsFast(fitList.length ? fitList : filteredTracks, bounds);
+          extendBoundsFast((!effQ && !activePlaceFilter) ? demoFitTracks(filteredTracks) : filteredTracks, bounds);
           if (bounds.isValid()) map.fitBounds(bounds, { padding: [36, 36] });
         }
         fastRoutesLayer.forceRedraw();
@@ -6959,7 +6964,7 @@
           if (uniqueAdded.length) {
             clearDriveTombstonesFor(uniqueAdded.map(r => r.id));
             await MojeRuteDB.putMany(uniqueAdded);
-            sendAppMetric(files.some(f => /\.zip$/i.test(f.name || "")) ? "app_import_zip" : "app_import_file");
+            sendAppMetric(uploadFiles.some(f => /\.zip$/i.test(f.name || "")) ? "app_import_zip" : "app_import_file");
             await refreshFromLocalDb(uniqueAdded.length === 1 ? uniqueAdded[0].id : null);
             maybeAutoHideDemoRoutes(uniqueAdded.length);
             await syncCloudIfSignedIn();
@@ -9595,7 +9600,6 @@
               recordDriveTombstone(track.id);
               await MojeRuteDB.remove(track.id);
               await refreshFromLocalDb(null);
-          if (state.activeRoutes.length > 0) maybeAutoHideDemoRoutes();
               await syncCloudIfSignedIn();
             } else {
               openTrackAction(track, act);
@@ -9747,6 +9751,8 @@
       } else if (selectedTrack) {
         closeDetailCard();
       }
+      // Pregled prikazuje odrađene rute, osim kad je u feedu odabrano Planirano.
+      if (appView === "home" && viewMode === "planned" && homeFeedFilter !== "planned") setViewMode("completed", false);
 
       const isPlanMode = appView === "map" && viewMode === "planned";
       document.getElementById("navHomeBtn")?.classList.toggle("active", appView === "home");
@@ -10680,9 +10686,8 @@
       const centerBtn = document.getElementById("privUseMapCenterBtn");
       if (centerBtn) {
         centerBtn.onclick = () => {
-          const activeMap = (appView === "home" && homeMapObj) ? homeMapObj : map;
-          if (!activeMap || typeof activeMap.getCenter !== "function") return;
-          const c = activeMap.getCenter();
+          // Pregled i Karta ruta dijele istu Leaflet kartu.
+          const c = map.getCenter();
           const latInp = document.getElementById("privLatInp");
           const lonInp = document.getElementById("privLonInp");
           if (latInp) latInp.value = c.lat.toFixed(5);
@@ -10769,6 +10774,16 @@
     renderCatButtons();
     applyFilters(false);
     setAppView("home");
+    if (IS_DEMO_MODE && !hadSavedViewport) {
+      const demoBounds = L.latLngBounds([]);
+      extendBoundsFast(demoFitTracks(filteredTracks), demoBounds);
+      if (demoBounds.isValid()) {
+        restoringViewport = true; // demo prikaz se ne sprema kao korisnikov
+        try { map.fitBounds(demoBounds, { padding: [36, 36], animate: false }); } finally { restoringViewport = false; }
+        const c = map.getCenter();
+        savedViewport = { lat: c.lat, lng: c.lng, z: map.getZoom() };
+      }
+    }
     refreshFromLocalDb().then(() => {
       sendAppMetric(DEMO_ONLY ? "app_session_demo" : "app_session_own");
       const mRow = document.getElementById("metricsOptOutRow");
@@ -11065,7 +11080,7 @@
         // Header & title
         const lx = 48, maxTextW = isSq ? (W - 96) : 472;
         let ty = 44;
-        const catLbl = typeof catLabel === "function" ? catLabel(track.c) : (CATS[track.c]?.label || track.c || "GPS");
+        const catLbl = CATS[track.c]?.label || track.c || "GPS";
         ctx.font = "700 14.5px system-ui, sans-serif";
         const catW = ctx.measureText(catLbl).width + 28;
         rr(ctx, lx, ty, catW, 30, 15);

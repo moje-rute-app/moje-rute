@@ -124,6 +124,7 @@ assert.equal(await page.evaluate(() => caches.has("moje-rute-share-v1")), false,
 assert.deepEqual(posts, [], "POST ne smije doći do poslužitelja");
 await page.click("#uploadSubmitBtn");
 await page.waitForFunction(async () => (await MojeRuteDB.getAll()).length >= 4, null, { timeout: 30000 });
+await page.waitForFunction(() => /^Spremljeno u IndexedDB/.test(document.getElementById("uploadStatus").textContent), null, { timeout: 10000 });
 step("dijeljena datoteka ide u Učitaj i uvozi se tek na klik");
 
 // 4. Strava/Garmin mobilna app dijeli samo poveznicu: objašnjenje, bez dohvaćanja poveznice
