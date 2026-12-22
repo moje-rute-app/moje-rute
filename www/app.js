@@ -2284,19 +2284,21 @@
     const highlightLayer = L.layerGroup().addTo(map);
     let arrowLayer = null;
     let activeArrowSegs = null;
+    let arrowProjCache = null;
+    let arrowRenderTimer = null;
     let myLocMarker = null;
 
     function computeRouteDirectionArrows(pixelSegs, opts = {}) {
       const spacingPx = opts.spacingPx || 90;
       const edgeClearPx = opts.edgeClearPx || 20;
-      const maxArrows = opts.maxArrows || 60;
+      const maxArrows = opts.maxArrows || 40;
       const sizePx = opts.sizePx || 10;
+      const viewBounds = opts.viewBounds || null;
       if (!Array.isArray(pixelSegs) || !pixelSegs.length) return [];
 
       let startPt = null;
       let endPt = null;
       const segInfos = [];
-      let totalEligibleLen = 0;
 
       for (let si = 0; si < pixelSegs.length; si++) {
         const seg = pixelSegs[si];
@@ -2305,20 +2307,28 @@
         endPt = seg[seg.length - 1];
         const cum = [0];
         let len = 0;
+        let minX = seg[0].x, maxX = seg[0].x;
+        let minY = seg[0].y, maxY = seg[0].y;
         for (let i = 1; i < seg.length; i++) {
-          const dx = seg[i].x - seg[i - 1].x;
-          const dy = seg[i].y - seg[i - 1].y;
+          const p = seg[i];
+          const dx = p.x - seg[i - 1].x;
+          const dy = p.y - seg[i - 1].y;
           len += Math.hypot(dx, dy);
           cum.push(len);
+          if (p.x < minX) minX = p.x;
+          if (p.x > maxX) maxX = p.x;
+          if (p.y < minY) minY = p.y;
+          if (p.y > maxY) maxY = p.y;
         }
-        if (len >= spacingPx) {
-          segInfos.push({ seg, cum, len });
-          totalEligibleLen += len;
+        if (len < spacingPx) continue;
+        if (viewBounds && (maxX < viewBounds.minX || minX > viewBounds.maxX || maxY < viewBounds.minY || minY > viewBounds.maxY)) {
+          continue;
         }
+        segInfos.push({ seg, cum, len });
       }
       if (!segInfos.length || !startPt || !endPt) return [];
 
-      const step = Math.max(spacingPx, totalEligibleLen / maxArrows);
+      const step = spacingPx;
       const halfLen = sizePx * 0.5;
       const halfW = sizePx * 0.42;
       const edgeSq = edgeClearPx * edgeClearPx;
@@ -2337,18 +2347,20 @@
             const t = (target - cum[idx - 1]) / subLen;
             const px = seg[idx - 1].x + segDx * t;
             const py = seg[idx - 1].y + segDy * t;
-            const dStartSq = (px - startPt.x) ** 2 + (py - startPt.y) ** 2;
-            const dEndSq = (px - endPt.x) ** 2 + (py - endPt.y) ** 2;
-            if (dStartSq >= edgeSq && dEndSq >= edgeSq) {
-              const ux = segDx / subLen;
-              const uy = segDy / subLen;
-              const nx = -uy;
-              const ny = ux;
-              arrows.push([
-                { x: px + ux * halfLen, y: py + uy * halfLen },
-                { x: px - ux * halfLen + nx * halfW, y: py - uy * halfLen + ny * halfW },
-                { x: px - ux * halfLen - nx * halfW, y: py - uy * halfLen - ny * halfW }
-              ]);
+            if (!viewBounds || (px >= viewBounds.minX && px <= viewBounds.maxX && py >= viewBounds.minY && py <= viewBounds.maxY)) {
+              const dStartSq = (px - startPt.x) ** 2 + (py - startPt.y) ** 2;
+              const dEndSq = (px - endPt.x) ** 2 + (py - endPt.y) ** 2;
+              if (dStartSq >= edgeSq && dEndSq >= edgeSq) {
+                const ux = segDx / subLen;
+                const uy = segDy / subLen;
+                const nx = -uy;
+                const ny = ux;
+                arrows.push([
+                  { x: px + ux * halfLen, y: py + uy * halfLen },
+                  { x: px - ux * halfLen + nx * halfW, y: py - uy * halfLen + ny * halfW },
+                  { x: px - ux * halfLen - nx * halfW, y: py - uy * halfLen - ny * halfW }
+                ]);
+              }
             }
           }
           target += step;
@@ -2360,13 +2372,29 @@
     function renderDirectionArrows(segs) {
       if (!arrowLayer) return;
       arrowLayer.clearLayers();
-      if (!Array.isArray(segs) || !segs.length || map.getZoom() < 12) return;
-      const pixelSegs = segs.map(seg => seg.map(pt => map.latLngToLayerPoint(pt)));
-      const tris = computeRouteDirectionArrows(pixelSegs);
+      const zoom = map.getZoom();
+      if (!Array.isArray(segs) || !segs.length || zoom < 12) return;
+      if (!arrowProjCache || arrowProjCache.segs !== segs || arrowProjCache.zoom !== zoom) {
+        arrowProjCache = {
+          segs,
+          zoom,
+          pixelSegs: segs.map(seg => seg.map(pt => map.project(pt, zoom)))
+        };
+      }
+      const b = map.getBounds().pad(0.2);
+      const nw = map.project(b.getNorthWest(), zoom);
+      const se = map.project(b.getSouthEast(), zoom);
+      const viewBounds = {
+        minX: Math.min(nw.x, se.x),
+        maxX: Math.max(nw.x, se.x),
+        minY: Math.min(nw.y, se.y),
+        maxY: Math.max(nw.y, se.y)
+      };
+      const tris = computeRouteDirectionArrows(arrowProjCache.pixelSegs, { viewBounds });
       for (let i = 0; i < tris.length; i++) {
         const tri = tris[i];
         L.polygon(
-          [map.layerPointToLatLng(tri[0]), map.layerPointToLatLng(tri[1]), map.layerPointToLatLng(tri[2])],
+          [map.unproject(tri[0], zoom), map.unproject(tri[1], zoom), map.unproject(tri[2], zoom)],
           {
             renderer: hiRenderer,
             interactive: false,
@@ -2380,9 +2408,16 @@
       }
     }
 
-    map.on("zoomend", () => {
-      if (selectedTrack && activeArrowSegs) renderDirectionArrows(activeArrowSegs);
-    });
+    function scheduleDirectionArrows() {
+      if (!selectedTrack || !activeArrowSegs) return;
+      if (arrowRenderTimer) clearTimeout(arrowRenderTimer);
+      arrowRenderTimer = setTimeout(() => {
+        arrowRenderTimer = null;
+        if (selectedTrack && activeArrowSegs) renderDirectionArrows(activeArrowSegs);
+      }, 100);
+    }
+
+    map.on("zoomend moveend", scheduleDirectionArrows);
 
     function distSqPtSeg(px, py, ax, ay, bx, by) {
       const dx = bx - ax, dy = by - ay;
@@ -3298,6 +3333,11 @@
       highlightLayer.clearLayers();
       arrowLayer = null;
       activeArrowSegs = null;
+      arrowProjCache = null;
+      if (arrowRenderTimer) {
+        clearTimeout(arrowRenderTimer);
+        arrowRenderTimer = null;
+      }
       eleCursorMarker = null;
       selectedTrack = null;
       isReversed = false;
@@ -3314,6 +3354,7 @@
       highlightLayer.clearLayers();
       arrowLayer = L.layerGroup().addTo(highlightLayer);
       activeArrowSegs = segs;
+      arrowProjCache = null;
       eleCursorMarker = null;
       const isPlan = t.c === "planned";
       let bounds = null;
