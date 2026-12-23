@@ -44,6 +44,12 @@ def sync_targets(ver: str, check_only: bool = False) -> list[str]:
                 ),
             ],
         ),
+        (
+            ROOT / "www" / "app.js",
+            [
+                (r'(const APP_VERSION = "v)\d+\.\d+\.\d+(";)', rf"\g<1>{ver}\g<2>"),
+            ],
+        ),
     ]
 
     mismatches: list[str] = []
@@ -77,7 +83,7 @@ def main() -> int:
         print(f"Sve datoteke su usklađene s VERSION ({ver}).")
         return 0
 
-    print(f"Verzija {ver} sinkronizirana u site/index.html, site/en/index.html i www/index.html.")
+    print(f"Verzija {ver} sinkronizirana u site/index.html, site/en/index.html, www/index.html i www/app.js.")
     return 0
 
 

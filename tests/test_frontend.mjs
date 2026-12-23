@@ -3291,6 +3291,8 @@ test("VERSION je jedini izvor verzije u site/, www/ i CHANGELOG*", () => {
   assert.ok(siteHr.includes(`"softwareVersion": "${ver}"`) && siteHr.includes(`Moje Rute v${ver}`), "site/index.html mora pratiti VERSION");
   assert.ok(siteEn.includes(`"softwareVersion": "${ver}"`) && siteEn.includes(`My Routes v${ver}`), "site/en/index.html mora pratiti VERSION");
   assert.match(appHtml, new RegExp(`releases/tag/v${ver.replace(/\./g, "\\.")}"[^>]*>v${ver.replace(/\./g, "\\.")}</a>`), "www/index.html mora pratiti VERSION");
+  const appJs = fs.readFileSync(path.join(ROOT, "www/app.js"), "utf8");
+  assert.ok(appJs.includes(`const APP_VERSION = "v${ver}";`), "www/app.js mora pratiti VERSION");
   assert.ok(chEn.includes(`## [v${ver}]`), "CHANGELOG.md mora imati sekciju za VERSION");
   assert.ok(chHr.includes(`## [v${ver}]`), "CHANGELOG.hr.md mora imati sekciju za VERSION");
 });
