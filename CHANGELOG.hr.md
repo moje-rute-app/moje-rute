@@ -6,6 +6,9 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
 ## [Neobjavljeno]
 
+### Popravci
+- **Prikaz verzije u aplikaciji:** podnožje i prozor pomoći pokazuju v0.9.7 umjesto v0.9.6. `tools/sync_version.py` i test sada pokrivaju i `www/app.js`.
+
 ---
 
 ## [v0.9.7] — 2026-12-22

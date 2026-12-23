@@ -6,6 +6,9 @@ All notable changes to **Moje Rute** are documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+- **Version shown in the app:** the footer and the Help dialog show v0.9.7 instead of v0.9.6. `tools/sync_version.py` and the test now cover `www/app.js` too.
+
 ---
 
 ## [v0.9.7] — 2026-12-22
