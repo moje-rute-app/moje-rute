@@ -137,7 +137,7 @@ My Routes (Moje Rute) is a personal project by Igor Mihevc ([LinkedIn](https://w
 
 **Architecture.** Static PWA with no backend (vanilla JS, Leaflet, MapLibre, Three.js), data in browser IndexedDB. Cross-device sync runs directly through the user's Google Drive (`appDataFolder`, `drive.appdata` scope), with no server of ours. For advanced users there is a self-hosted option: Python API and Garmin Connect sync behind nginx, in Docker or systemd. Landing, demo and docs are deployed to GitHub Pages via GitHub Actions.
 
-**Privacy as a requirement, not an add-on.** Privacy zones trim the start and end of tracks around configured locations, the OAuth token exists only in memory (never in `localStorage`), strict CSP with SRI for external libraries, and zero analytics inside the app. Details in [PRIVACY.md](PRIVACY.md) / [PRIVACY.hr.md](PRIVACY.hr.md).
+**Privacy as a requirement, not an add-on.** Privacy zones trim the start and end of tracks around configured locations, the OAuth token exists only in memory (never in `localStorage`), strict CSP with SRI for external libraries, and no third-party analytics or user identifiers inside the app (only anonymous aggregate counters on `mojerute.app`, with opt-out). Details in [PRIVACY.md](PRIVACY.md) / [PRIVACY.hr.md](PRIVACY.hr.md).
 
 **Working with AI tools.** Implementation was done with Antigravity, and Claude served as security and code reviewer, for E2E tests (Playwright, Docker) and round-by-round specs. The author led the architecture, privacy decisions and acceptance of every change. Tests: Python `unittest`, `node --test` and CI on every push.
 

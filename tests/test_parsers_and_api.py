@@ -1782,6 +1782,27 @@ class ApiIntegrationTests(unittest.TestCase):
             self.assertIn(f'<script src="app.js?v={h8}"></script>', idx_after)
             self.assertIn(f'<script src="cloud-account.js?v={acc8}"></script>', idx_after)
 
+    def test_metrics_report_counts_active_periods_without_ids(self) -> None:
+        import datetime as dt
+
+        sys.path.insert(0, str(ROOT / "tools"))
+        try:
+            import cf_metrics_report as report
+        finally:
+            sys.path.pop(0)
+        rows = [
+            {"day": "2026-12-25", "period": "day", "total": "3"},
+            {"day": "2026-12-24", "period": "day", "total": "9"},
+            {"day": "2026-12-21", "period": "week", "total": 5},
+            {"day": "2026-12-20", "period": "week", "total": 7},
+            {"day": "2026-12-01", "period": "month", "total": 11},
+            {"day": "2026-11-30", "period": "month", "total": 13},
+        ]
+        active = report.summarize_active(rows, dt.date(2026, 12, 25))
+        self.assertEqual(active, {"day": 3, "week": 5, "month": 11})
+        page = report.render_html_dashboard([], [], [], 30, active_now=2, active=active)
+        self.assertIn("3 / 5 / 11", page)
+
     def test_selfhosted_telemetry_ping_is_opt_in_only(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             base = Path(td)

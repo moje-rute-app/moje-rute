@@ -46,7 +46,7 @@ Ova stranica je za **vlasnika projekta**, ne za korisnike. Korisnik nikad ne vid
 
 ## Analitika
 
-U aplikaciji nema analitičkog JavaScripta. Cloudflare Web Analytics beacon ostaje samo na landingu i dokumentaciji. Broj posjeta aplikaciji dobiva se iz Cloudflare dashboarda kad domena aplikacije ide kroz Cloudflare proxy, bez ikakve skripte u pregledniku.
+U aplikaciji nema analitike trećih strana: Cloudflare Web Analytics beacon ostaje samo na landingu i dokumentaciji. Aplikacija na `mojerute.app` šalje vlastite agregatne brojače bez identifikatora korisnika (popis je u `PRIVACY.hr.md`), a izvještaj se dobiva s `tools/cf_metrics_report.py`.
 
 ## Lokalni razvoj
 
