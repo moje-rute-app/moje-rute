@@ -374,11 +374,11 @@ def main() -> int:
                 "AND blob6 != '' AND index1 != 'selfhosted_heartbeat'"
             )
             sql_sh = (
-                "SELECT blob6 AS instance_id, MAX(blob4) AS version, MAX(timestamp) AS last_seen, "
+                "SELECT blob6 AS instance_id, blob4 AS version, MAX(timestamp) AS last_seen, "
                 "IF(MAX(timestamp) >= NOW() - INTERVAL '1' DAY, '1', '0') AS active_24h "
                 f"FROM moje_rute_cta WHERE timestamp >= NOW() - INTERVAL '{days}' DAY "
                 "AND index1 = 'selfhosted_heartbeat' AND blob6 != '' "
-                "GROUP BY instance_id ORDER BY last_seen DESC LIMIT 100"
+                "GROUP BY instance_id, version ORDER BY last_seen DESC LIMIT 100"
             )
             daily = query_ae(account_id, token, sql_daily)
             devices = query_ae(account_id, token, sql_dev)
