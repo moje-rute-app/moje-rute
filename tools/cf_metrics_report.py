@@ -8,6 +8,7 @@ Opcija --html [putanja] generira lokalni vizualni HTML dashboard (zadano metrics
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import html
 import json
 import os
@@ -26,6 +27,116 @@ def query_ae(account_id: str, token: str, sql: str) -> list[dict]:
     )
     with urllib.request.urlopen(req, timeout=20) as resp:
         return json.loads(resp.read().decode("utf-8")).get("data", [])
+
+
+def _fmt_delta(curr: int, prev: int) -> str:
+    if prev == 0:
+        return '<span style="color:#22c55e">novo</span>' if curr > 0 else '<span class="muted">0%</span>'
+    pct = round(((curr - prev) / prev) * 100)
+    if pct > 0:
+        return f'<span style="color:#22c55e">+{pct}%</span>'
+    if pct < 0:
+        return f'<span style="color:#ef4444">{pct}%</span>'
+    return '<span class="muted">0%</span>'
+
+
+def _build_history_section(daily: list[dict], days: int) -> tuple[str, str]:
+    today = dt.datetime.now(dt.timezone.utc).date()
+    curr_dates = [(today - dt.timedelta(days=i)).isoformat() for i in range(days - 1, -1, -1)]
+    prev_dates = [(today - dt.timedelta(days=i)).isoformat() for i in range(2 * days - 1, days - 1, -1)]
+    per_day: dict[str, dict[str, int]] = {}
+    deep_evs = {
+        "app_route_open", "app_stats_or_compare", "app_3d_cube",
+        "app_3d_flyover", "app_explorer", "app_import_file", "app_import_zip", "app_share_card",
+    }
+    for row in daily:
+        d = str(row.get("day") or "")
+        ev = str(row.get("event") or "")
+        cnt = int(float(row.get("total") or 0))
+        bucket = per_day.setdefault(d, {"own": 0, "demo": 0, "cta": 0, "deep": 0})
+        if ev == "app_session_own":
+            bucket["own"] += cnt
+        elif ev == "app_session_demo":
+            bucket["demo"] += cnt
+        elif ev in ("cta_demo", "cta_open_app"):
+            bucket["cta"] += cnt
+        elif ev in deep_evs:
+            bucket["deep"] += cnt
+
+    def _sum_period(dates: list[str]) -> dict[str, int]:
+        out = {"sess": 0, "cta": 0, "deep": 0}
+        for d in dates:
+            b = per_day.get(d, {})
+            out["sess"] += b.get("own", 0) + b.get("demo", 0)
+            out["cta"] += b.get("cta", 0)
+            out["deep"] += b.get("deep", 0)
+        return out
+
+    curr_sum = _sum_period(curr_dates)
+    prev_sum = _sum_period(prev_dates)
+    period_html = (
+        f'<div class="muted" style="margin-bottom:10px">'
+        f'Usporedba zadnjih {days} d vs prethodnih {days} d: '
+        f'Sesije <strong>{curr_sum["sess"]}</strong> (vs {prev_sum["sess"]}, {_fmt_delta(curr_sum["sess"], prev_sum["sess"])}) · '
+        f'CTA <strong>{curr_sum["cta"]}</strong> (vs {prev_sum["cta"]}, {_fmt_delta(curr_sum["cta"], prev_sum["cta"])}) · '
+        f'Duboke akcije <strong>{curr_sum["deep"]}</strong> (vs {prev_sum["deep"]}, {_fmt_delta(curr_sum["deep"], prev_sum["deep"])})'
+        f'</div>'
+    )
+
+    max_y = max(
+        [per_day.get(d, {}).get("own", 0) + per_day.get(d, {}).get("demo", 0) + per_day.get(d, {}).get("cta", 0) for d in curr_dates]
+        + [1]
+    )
+    w, h = 680, 150
+    pad_b = 22
+    plot_h = h - pad_b - 10
+    col_w = w / max(1, len(curr_dates))
+    bar_w = max(4.0, min(22.0, col_w * 0.68))
+    bars = []
+    cmp_rows = []
+    prev_day_sess = None
+    for idx, d in enumerate(curr_dates):
+        b = per_day.get(d, {"own": 0, "demo": 0, "cta": 0, "deep": 0})
+        own, demo, cta, deep = b["own"], b["demo"], b["cta"], b["deep"]
+        sess = own + demo
+        cx = idx * col_w + (col_w - bar_w) / 2
+        y_base = h - pad_b
+        for val, col in ((own, "#38bdf8"), (demo, "#22c55e"), (cta, "#f59e0b")):
+            if val <= 0:
+                continue
+            bh = max(2.0, (val / max_y) * plot_h)
+            y_base -= bh
+            bars.append(
+                f'<rect x="{cx:.1f}" y="{y_base:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" rx="2" fill="{col}">'
+                f'<title>{html.escape(d)}: vlastite {own}, demo {demo}, CTA {cta}, duboke {deep}</title></rect>'
+            )
+        if idx == 0 or idx == len(curr_dates) - 1 or idx % max(1, len(curr_dates) // 5) == 0:
+            bars.append(
+                f'<text x="{cx + bar_w / 2:.1f}" y="{h - 5}" text-anchor="middle" fill="#9fb0c7" font-size="10">{html.escape(d[5:])}</text>'
+            )
+        delta_day = "-" if prev_day_sess is None else (
+            f'<span style="color:#22c55e">+{sess - prev_day_sess}</span>' if sess > prev_day_sess
+            else (f'<span style="color:#ef4444">{sess - prev_day_sess}</span>' if sess < prev_day_sess else '<span class="muted">0</span>')
+        )
+        prev_day_sess = sess
+        if sess or cta or deep:
+            cmp_rows.append(
+                f'<tr><td>{html.escape(d)}</td><td><strong>{sess}</strong> <span class="muted">({own}/{demo})</span></td>'
+                f'<td>{cta}</td><td>{deep}</td><td style="text-align:right">{delta_day}</td></tr>'
+            )
+
+    svg = (
+        f'<svg viewBox="0 0 {w} {h}" style="width:100%;height:155px;display:block;background:#0d1218;border:1px solid #222c3a;border-radius:8px">'
+        + "".join(bars)
+        + "</svg>"
+        + '<div class="muted" style="margin-top:6px;display:flex;gap:14px;flex-wrap:wrap">'
+        '<span><span style="color:#38bdf8">■</span> Vlastite sesije</span>'
+        '<span><span style="color:#22c55e">■</span> Demo sesije</span>'
+        '<span><span style="color:#f59e0b">■</span> Landing CTA</span>'
+        "</div>"
+    )
+    cmp_html = "\n".join(reversed(cmp_rows)) or "<tr><td colspan='5' class='muted'>Nema zabilježenih aktivnosti u odabranom rasponu.</td></tr>"
+    return period_html + svg, cmp_html
 
 
 def render_html_dashboard(
@@ -136,6 +247,7 @@ def render_html_dashboard(
     err_summary = " · ".join(f"{html.escape(k)}: {v}" for k, v in sorted(error_cats.items(), key=lambda x: -x[1])) or "0 grešaka"
 
     sh_list = selfhosted or []
+    history_svg, day_cmp_rows = _build_history_section(daily, days)
     sh_active = sum(1 for r in sh_list if str(r.get("active_24h") or "") == "1")
     sh_rows = "\n".join(
         f"<tr><td><code>{html.escape(str(r.get('instance_id') or ''))}</code></td>"
@@ -195,10 +307,15 @@ def render_html_dashboard(
       </div>
       <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Korištenje funkcionalnosti</h2>{feat_html}</div>
     </div>
-    <div class="grid2">
-      <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Self-hosted instalacije (opt-in)</h2><table><thead><tr><th>Instanca</th><th>Verzija</th><th>Zadnje viđeno</th><th>Status</th></tr></thead><tbody>{sh_rows}</tbody></table></div>
-      <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Dnevni pregled</h2><table><thead><tr><th>Dan</th><th>Događaj</th><th style="text-align:right">Ukupno</th></tr></thead><tbody>{daily_rows}</tbody></table></div>
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:15px">Trend &amp; History ({days} dana)</h2>
+      {history_svg}
     </div>
+    <div class="grid2">
+      <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Usporedba po danima</h2><table><thead><tr><th>Dan</th><th>Sesije (V/D)</th><th>CTA</th><th>Duboke</th><th style="text-align:right">Δ dan</th></tr></thead><tbody>{day_cmp_rows}</tbody></table></div>
+      <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Self-hosted instalacije (opt-in)</h2><table><thead><tr><th>Instanca</th><th>Verzija</th><th>Zadnje viđeno</th><th>Status</th></tr></thead><tbody>{sh_rows}</tbody></table></div>
+    </div>
+    <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Dnevni pregled događaja</h2><table><thead><tr><th>Dan</th><th>Događaj</th><th style="text-align:right">Ukupno</th></tr></thead><tbody>{daily_rows}</tbody></table></div>
     <div class="card">
       <h2 style="margin:0 0 10px;font-size:15px">Svi događaji ({days} dana)</h2>
       <table><thead><tr><th>Događaj</th><th>Jezik</th><th>Putanja</th><th>Oznaka</th><th style="text-align:right">Ukupno</th></tr></thead><tbody>{table_rows}</tbody></table>
@@ -238,8 +355,8 @@ def main() -> int:
         if args.html:
             sql_daily = (
                 "SELECT toDate(timestamp) AS day, index1 AS event, SUM(_sample_interval * double1) AS total "
-                f"FROM moje_rute_cta WHERE timestamp >= NOW() - INTERVAL '{days}' DAY "
-                "GROUP BY day, event ORDER BY day DESC, total DESC LIMIT 120"
+                f"FROM moje_rute_cta WHERE timestamp >= NOW() - INTERVAL '{days * 2}' DAY "
+                "GROUP BY day, event ORDER BY day DESC, total DESC LIMIT 400"
             )
             sql_dev = (
                 "SELECT blob5 AS device, SUM(_sample_interval * double1) AS total "
