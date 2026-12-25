@@ -1,3 +1,5 @@
+    if (APP_LOAD_FAILED) throw new Error("Dio aplikacije nije učitan; pokretanje je zaustavljeno.");
+    APP_STARTED = true;
     // Google prijava (cloud korisnici). Logika tokena i vezanja računa je u cloud-account.js.
     const GoogleDriveSync = (() => {
       const CLIENT_KEY = "moje_rute_gdrive_client_id_v1";
