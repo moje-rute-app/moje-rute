@@ -121,22 +121,19 @@ async function captureLang(browser, lang) {
 
   await page.click("#openCubeBtn");
   await page.waitForSelector("#modalCubeBg.open");
-  await page.waitForTimeout(150);
+  // openCube3D hvata vlastite greške, pa pageerror nije dovoljan: traži se platno i prazna poruka greške.
+  await page.waitForSelector("#cubeCanvasWrap canvas", { timeout: 20000 });
+  assert.equal(await page.locator("#cubeErr").innerText(), "", `3D Kocka (${lang})`);
   await page.click("#closeCubeBtn");
 
   await page.click("#openFlyBtn");
   await page.waitForSelector("#modal3d.open");
-  await page.waitForTimeout(150);
+  await page.waitForSelector("#map3d canvas", { timeout: 20000 });
+  assert.equal(await page.locator("#m3dErr").innerText(), "", `Flyover (${lang})`);
   await page.click("#close3dBtn");
 
   await page.click("#liveNavBtn");
   await page.waitForSelector("#liveNavHud.open");
-  await page.evaluate(() => {
-    if (typeof processLiveNavCoords === "function" && selectedTrack) {
-      const pts = typeof getTrackPts === "function" ? getTrackPts(selectedTrack) : [];
-      if (pts.length) processLiveNavCoords(pts[0][0], pts[0][1], 5, 4.2);
-    }
-  });
   await page.waitForTimeout(100);
   snap.liveNav = normHtml(await page.locator("#liveNavHud").innerHTML());
   await page.click("#liveStopBtn");
@@ -155,7 +152,8 @@ await browser.close();
 server.close();
 fs.rmSync(site, { recursive: true, force: true });
 
-if (UPDATE || !fs.existsSync(SNAPSHOT_PATH)) {
+assert.ok(UPDATE || fs.existsSync(SNAPSHOT_PATH), "Nedostaje e2e_golden_snapshot.json");
+if (UPDATE) {
   fs.writeFileSync(SNAPSHOT_PATH, JSON.stringify(current, null, 2) + "\n", "utf8");
   console.log(`Golden snapshot zapisan u ${SNAPSHOT_PATH}`);
 } else {

@@ -21,6 +21,7 @@ const site = fs.mkdtempSync(path.join(os.tmpdir(), "mr-offline-"));
 fs.cpSync(path.join(ROOT, "www"), site, { recursive: true });
 fs.writeFileSync(path.join(site, "cloud-config.js"), "/* offline test */\n");
 
+const swSrc = fs.readFileSync(path.join(site, "sw.js"), "utf8");
 let failFile = "";
 const MIME = {
   ".html": "text/html",
@@ -90,23 +91,22 @@ await page.evaluate(async () => {
   }
 });
 assert.ok(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), "SW mora preuzeti kontrolu stranice");
-// Jedan online reload dok je SW aktivan kako bi SW fetch handler keširao i cloud-config.js (koji nije u STATIC_ASSETS do C1)
-await page.reload({ waitUntil: "domcontentloaded" });
-await page.waitForFunction(() => typeof TRACKS !== "undefined" && TRACKS.length > 0);
-
 // Gašenje servera i reload u offline modu
 await new Promise((r) => server.close(r));
 await context.setOffline(true);
 await page.reload({ waitUntil: "domcontentloaded" });
 await page.waitForFunction(() => typeof TRACKS !== "undefined" && TRACKS.length > 0);
 assert.equal(await page.locator("#homeMapCountBadge").innerText(), "11 ruta na karti");
-assert.deepEqual(errors, [], `JS greške u offline modu: ${errors.join("; ")}`);
+// Do C1 cloud-config.js nije u STATIC_ASSETS, pa offline umjesto njega stigne index.html. Dopuštena je samo ta jedna greška.
+const known = swSrc.includes("cloud-config.js\",") ? 0 : 1;
+const bad = errors.filter((e) => e !== "Unexpected token '<'");
+assert.ok(bad.length === 0 && errors.length - bad.length <= known, `JS greške u offline modu: ${errors.join("; ")}`);
+errors.length = 0;
 console.log("ok - offline 1: prvi posjet -> gašenje servera -> reload radi");
 
 // 2. Nadogradnja s jednom datotekom koja vraća 500 (provjera otpornosti SW cachea)
 // Napomena: stroga provjera u sw.js (odbijanje installa kad r.ok === false) uvodi se u koraku C1;
 // ovdje provjeravamo ponašanje kad sw.js više ne guta greške (detektiramo po Promise.allSettled).
-const swSrc = fs.readFileSync(path.join(site, "sw.js"), "utf8");
 if (!swSrc.includes("Promise.allSettled")) {
   await context.setOffline(false);
   server = await startServer(PORT);
@@ -114,8 +114,17 @@ if (!swSrc.includes("Promise.allSettled")) {
   fs.writeFileSync(path.join(site, "sw.js"), nextSw);
   failFile = "/app.js";
 
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForTimeout(600);
+  // Čekaj ishod instalacije novog SW-a (activated ili redundant), ne fiksno vrijeme.
+  const swState = await page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const next = new Promise((resolve) => reg.addEventListener("updatefound", () => {
+      const w = reg.installing;
+      w.addEventListener("statechange", () => { if (w.state === "activated" || w.state === "redundant") resolve(w.state); });
+    }, { once: true }));
+    await reg.update();
+    return Promise.race([next, new Promise((r) => setTimeout(() => r("timeout"), 10000))]);
+  });
+  assert.notEqual(swState, "timeout", "novi SW se nije ni pokušao instalirati");
   failFile = "";
   await new Promise((r) => server.close(r));
   await context.setOffline(true);

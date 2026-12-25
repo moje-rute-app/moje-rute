@@ -73,7 +73,7 @@ jobs:
         run: |
           e2e_dir="$(mktemp -d)"
           echo "E2E_DIR=$e2e_dir" >> "$GITHUB_ENV"
-          npm --prefix "$e2e_dir" install --no-save playwright leaflet@1.9.4 maplibre-gl@5.24.2 three@0.147.0
+          npm --prefix "$e2e_dir" install --no-save playwright@1.63.0 leaflet@1.9.4 maplibre-gl@5.24.2 three@0.147.0
           "$e2e_dir/node_modules/.bin/playwright" install chromium --with-deps
 
       - name: Pokretanje svih E2E testova
