@@ -90,7 +90,7 @@ jobs:
           # Bez lozinke: prijava preko /api/prijava, podaci zatvoreni, javne samo ikone, sw.js i manifest.
           for path in ("/", "/index.html"):
               assert expect(path, 302)[2]["Location"] == "/api/prijava"
-          for path in ("/api/prijava", "/api/health", "/app.js", "/tracks_data.js"):
+          for path in ("/api/prijava", "/api/health", "/app.js", "/app-core.js", "/tracks_data.js"):
               expect(path, 401)
           for path in ("/sw.js", "/manifest.webmanifest", "/icon.svg"):
               expect(path, 200)

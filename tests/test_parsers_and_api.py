@@ -1756,15 +1756,24 @@ class ApiIntegrationTests(unittest.TestCase):
             root = Path(td)
             www = root / "www"
             www.mkdir(parents=True, exist_ok=True)
+            core_bytes = b"const APP_VERSION = 'v0.9.7';\n"
             app_bytes = b"console.log('moje-rute-test');\n"
             acc_bytes = b"console.log('cloud-test');\n"
-            h8 = hashlib.sha256(app_bytes).hexdigest()[:8]
+            core8 = hashlib.sha256(core_bytes).hexdigest()[:8]
+            app8 = hashlib.sha256(app_bytes).hexdigest()[:8]
+            h8 = hashlib.sha256(core_bytes + app_bytes).hexdigest()[:8]
             acc8 = hashlib.sha256(acc_bytes).hexdigest()[:8]
+            (www / "app-core.js").write_bytes(core_bytes)
             (www / "app.js").write_bytes(app_bytes)
             (www / "cloud-account.js").write_bytes(acc_bytes)
-            (www / "sw.js").write_text('const CACHE_NAME = "moje-rute-v70-00000000";\n', encoding="utf-8")
+            (www / "sw.js").write_text(
+                'const CACHE_NAME = "moje-rute-v70-00000000";\nconst STATIC_ASSETS = ["./", "./app.js"];\n',
+                encoding="utf-8",
+            )
             (www / "index.html").write_text(
-                '<script src="cloud-account.js?v=00000000"></script>\n<script src="app.js?v=00000000"></script>\n',
+                '<script src="cloud-account.js?v=00000000"></script>\n'
+                '<script src="app-core.js?v=00000000"></script>\n'
+                '<script src="app.js?v=00000000"></script>\n',
                 encoding="utf-8",
             )
             with mock.patch.multiple(
@@ -1777,9 +1786,13 @@ class ApiIntegrationTests(unittest.TestCase):
             ):
                 rc = mod.main()
             self.assertEqual(rc, 0)
-            self.assertIn(f'const CACHE_NAME = "moje-rute-v70-{h8}";', (www / "sw.js").read_text(encoding="utf-8"))
+            sw_after = (www / "sw.js").read_text(encoding="utf-8")
+            self.assertIn(f'const CACHE_NAME = "moje-rute-v70-{h8}";', sw_after)
+            self.assertIn(f'"./app-core.js?v={core8}"', sw_after)
+            self.assertIn(f'"./app.js?v={app8}"', sw_after)
             idx_after = (www / "index.html").read_text(encoding="utf-8")
-            self.assertIn(f'<script src="app.js?v={h8}"></script>', idx_after)
+            self.assertIn(f'<script src="app-core.js?v={core8}"></script>', idx_after)
+            self.assertIn(f'<script src="app.js?v={app8}"></script>', idx_after)
             self.assertIn(f'<script src="cloud-account.js?v={acc8}"></script>', idx_after)
 
     def test_metrics_report_counts_active_periods_without_ids(self) -> None:
