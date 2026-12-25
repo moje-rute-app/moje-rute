@@ -1838,6 +1838,71 @@ def check_writable_dirs(base_dir: Path) -> tuple[bool, str]:
     return True, ""
 
 
+def _get_or_create_telemetry_instance_id(base_dir: Path) -> str:
+    id_file = base_dir / ".telemetry_instance_id"
+    try:
+        if id_file.exists():
+            val = id_file.read_text(encoding="utf-8").strip()
+            if re.fullmatch(r"inst_[a-f0-9]{12}", val):
+                return val
+    except OSError:
+        pass
+    new_id = "inst_" + secrets.token_hex(6)
+    try:
+        id_file.write_text(new_id + "\n", encoding="utf-8")
+        if hasattr(os, "chmod"):
+            os.chmod(id_file, 0o600)
+    except OSError:
+        pass
+    return new_id
+
+
+def _send_selfhosted_heartbeat_once(base_dir: Path) -> bool:
+    if os.environ.get("MOJE_RUTE_TELEMETRY_PING", "").strip() != "1":
+        return False
+    ver_file = Path(__file__).resolve().parent / "VERSION"
+    ver = "unknown"
+    try:
+        if ver_file.exists():
+            v = ver_file.read_text(encoding="utf-8").strip()
+            if re.fullmatch(r"\d+\.\d+\.\d+", v):
+                ver = v
+    except OSError:
+        pass
+    payload = json.dumps({
+        "event": "selfhosted_heartbeat",
+        "lang": "hr",
+        "path": "/self-hosted/",
+        "target": ver,
+        "device": "server",
+        "uid": _get_or_create_telemetry_instance_id(base_dir),
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://moje-rute-analytics.moje-rute.workers.dev/event",
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5):
+            return True
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return False
+
+
+def _start_selfhosted_telemetry_thread(base_dir: Path) -> None:
+    if os.environ.get("MOJE_RUTE_TELEMETRY_PING", "").strip() != "1":
+        return
+
+    def _loop() -> None:
+        while True:
+            _send_selfhosted_heartbeat_once(base_dir)
+            time.sleep(86400)
+
+    t = threading.Thread(target=_loop, daemon=True, name="telemetry-ping")
+    t.start()
+
+
 def main() -> int:
     global INSECURE_NO_AUTH, BIND_HOST
     if hasattr(os, "umask"):
@@ -1866,6 +1931,7 @@ def main() -> int:
         return 2
     if INSECURE_NO_AUTH:
         print("[api] UPOZORENJE: pokrenuto uz --insecure-no-auth (API autentifikacija iskljucena).", file=sys.stderr, flush=True)
+    _start_selfhosted_telemetry_thread(BASE_DIR)
     srv = HardenedHTTPServer((args.host, args.port), ApiHandler)
     print(f"Garmin Map API listening on {args.host}:{args.port} (base={BASE_DIR})", flush=True)
     srv.serve_forever()

@@ -148,6 +148,7 @@ In `routes_config.json`, define one or more circular privacy zones (`privacy_zon
 | `MOJE_RUTE_API_TOKEN` | *(required, ≥ 32 chars)* | Required token for `/api/*` (`X-API-Token` / `Authorization: Bearer`). Server refuses to start without a strong token (except with `--insecure-no-auth` on `127.0.0.1`/`::1`). |
 | `MOJE_RUTE_ALLOWED_HOSTS` | `127.0.0.1,localhost,::1` | Allowlist of permitted `Host`/`Origin` entries (`host` or `host:port`, e.g. `my-routes.example.com,127.0.0.1:8080`) against DNS rebinding (`*` is rejected without `--insecure-no-auth`) |
 | `MOJE_RUTE_TRUSTED_PROXY` | `0` | Set `1` only behind a local reverse proxy that reliably sets `X-Forwarded-Host` |
+| `MOJE_RUTE_TELEMETRY_PING` | `0` | Optional opt-in: set `1` to send an anonymous `selfhosted_heartbeat` once every 24h (random `instance_id` and version, no IP, domain, or routes) |
 | `MOJE_RUTE_SYNC_TIMEOUT` | `900` | Sync script timeout in seconds (`900` s for full/`--incremental`; `180` s for `MOJE_RUTE_SHORT_SYNC_TIMEOUT`) |
 | `MOJE_RUTE_ROUTES_CONFIG` | *(see order above)* | Explicit path to JSON config of known routes and `privacy_zones` |
 | `MOJE_RUTE_SINCE` | *(last 60 days)* | Start `YYYY-MM-DD` date for incremental sync (`--since`) |

@@ -94,14 +94,40 @@
     function isAppMetricsOptedOut() {
       try { return localStorage.getItem("moje_rute_metrics_optout") === "1"; } catch (_) { return false; }
     }
-    function sendAppMetric(event, target = "") {
+    function getOrRotateTelemetryCohortId() {
+      if (isAppMetricsOptedOut()) return "";
+      try {
+        const now = Date.now();
+        const raw = localStorage.getItem("moje_rute_cohort");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.id === "string" && /^[a-f0-9]{12}$/.test(parsed.id) && Number(parsed.exp) > now) {
+            return parsed.id;
+          }
+        }
+        let hex = "";
+        if (typeof window !== "undefined" && window.crypto && window.crypto.getRandomValues) {
+          const arr = new Uint8Array(6);
+          window.crypto.getRandomValues(arr);
+          hex = Array.from(arr, b => b.toString(16).padStart(2, "0")).join("");
+        } else {
+          hex = Math.random().toString(16).slice(2, 14).padEnd(12, "0").slice(0, 12);
+        }
+        localStorage.setItem("moje_rute_cohort", JSON.stringify({ id: hex, exp: now + 7 * 86400 * 1000 }));
+        return hex;
+      } catch (_) { return ""; }
+    }
+    function sendAppMetric(event, target = "", dedup = true) {
       if (location.hostname !== "mojerute.app" || isAppMetricsOptedOut()) return false;
       const key = target ? `${event}:${target}` : event;
-      if (SENT_APP_METRICS.has(key)) return false;
-      SENT_APP_METRICS.add(key);
+      if (dedup) {
+        if (SENT_APP_METRICS.has(key)) return false;
+        SENT_APP_METRICS.add(key);
+      }
       try {
         const device = (typeof window !== "undefined" && window.innerWidth < 640) ? "mobile" : "desktop";
-        const payload = JSON.stringify({ event, lang: APP_LANG, path: "/app/", target, device });
+        const uid = typeof getOrRotateTelemetryCohortId === "function" ? getOrRotateTelemetryCohortId() : "";
+        const payload = JSON.stringify({ event, lang: APP_LANG, path: "/app/", target, device, uid });
         if (typeof navigator !== "undefined" && navigator.sendBeacon) {
           return navigator.sendBeacon("/metrics/event", new Blob([payload], { type: "application/json" }));
         }
@@ -10808,14 +10834,34 @@
       }
     }
     refreshFromLocalDb().then(() => {
-      sendAppMetric(DEMO_ONLY ? "app_session_demo" : "app_session_own");
+      let retState = "new";
+      try {
+        if (!isAppMetricsOptedOut()) {
+          retState = localStorage.getItem("moje_rute_seen") === "1" ? "returning" : "new";
+          localStorage.setItem("moje_rute_seen", "1");
+        }
+      } catch (_) {}
+      sendAppMetric(DEMO_ONLY ? "app_session_demo" : "app_session_own", retState);
+      if (location.hostname === "mojerute.app" && typeof setInterval === "function") {
+        setInterval(() => {
+          if (typeof document === "undefined" || document.visibilityState === "visible") {
+            sendAppMetric("app_heartbeat", DEMO_ONLY ? "demo" : "own", false);
+          }
+        }, 5 * 60 * 1000);
+      }
       const mRow = document.getElementById("metricsOptOutRow");
       const mChk = document.getElementById("metricsOptOutChk");
       if (mRow && mChk && location.hostname === "mojerute.app") {
         mRow.style.display = "block";
         mChk.checked = isAppMetricsOptedOut();
         mChk.onchange = () => {
-          try { localStorage.setItem("moje_rute_metrics_optout", mChk.checked ? "1" : "0"); } catch (_) {}
+          try {
+            localStorage.setItem("moje_rute_metrics_optout", mChk.checked ? "1" : "0");
+            if (mChk.checked) {
+              localStorage.removeItem("moje_rute_cohort");
+              localStorage.removeItem("moje_rute_seen");
+            }
+          } catch (_) {}
         };
       }
       const isStaticHosted = isStaticHostedRuntime();
