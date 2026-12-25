@@ -19,12 +19,14 @@ const ALLOWED_EVENTS = new Set([
   "app_route_open",
   "app_error_cat",
   "app_heartbeat",
+  "app_active",
   "selfhosted_heartbeat"
 ]);
 
 const ALLOWED_LANGS = new Set(["hr", "en"]);
 const ALLOWED_DEVICES = new Set(["mobile", "desktop", "server"]);
-const UID_RE = /^([a-f0-9]{8,16}|inst_[a-f0-9]{8,16})$/;
+// ID se prihvaća samo od self-hosted instanci čiji ga je administrator uključio, nikad iz preglednika.
+const UID_RE = /^inst_[a-f0-9]{8,16}$/;
 
 function corsHeaders(origin, allowedOrigin) {
   const allow = origin === allowedOrigin ? origin : allowedOrigin;
@@ -83,7 +85,7 @@ async function handleEvent(request, env) {
   const target = sanitizeStr(body?.target, 64, "");
   const device = ALLOWED_DEVICES.has(body?.device) ? body.device : "";
   const rawUid = sanitizeStr(body?.uid, 24, "");
-  const uid = UID_RE.test(rawUid) ? rawUid : "";
+  const uid = event === "selfhosted_heartbeat" && UID_RE.test(rawUid) ? rawUid : "";
 
   if (env.AE) {
     env.AE.writeDataPoint({

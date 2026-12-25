@@ -94,28 +94,34 @@
     function isAppMetricsOptedOut() {
       try { return localStorage.getItem("moje_rute_metrics_optout") === "1"; } catch (_) { return false; }
     }
-    function getOrRotateTelemetryCohortId() {
-      if (isAppMetricsOptedOut()) return "";
+    // Aktivni korisnici se broje bez identifikatora: preglednik lokalno pamti samo datum zadnjeg
+    // posjeta (UTC) i sam odlučuje je li ovo prvi posjet danas, ovaj tjedan (od pon) ili ovaj mjesec.
+    function newActivePeriods(last, today) {
+      if (last === today) return [];
+      const weekStart = (iso) => {
+        const d = new Date(`${iso}T00:00:00Z`);
+        d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+        return d.getTime();
+      };
+      const out = ["day"];
+      if (!last || weekStart(last) !== weekStart(today)) out.push("week");
+      if (!last || last.slice(0, 7) !== today.slice(0, 7)) out.push("month");
+      return out;
+    }
+    function reportActivePeriods() {
+      if (location.hostname !== "mojerute.app" || isAppMetricsOptedOut()) return "new";
       try {
-        const now = Date.now();
-        const raw = localStorage.getItem("moje_rute_cohort");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed && typeof parsed.id === "string" && /^[a-f0-9]{12}$/.test(parsed.id) && Number(parsed.exp) > now) {
-            return parsed.id;
-          }
-        }
-        let hex = "";
-        if (typeof window !== "undefined" && window.crypto && window.crypto.getRandomValues) {
-          const arr = new Uint8Array(6);
-          window.crypto.getRandomValues(arr);
-          hex = Array.from(arr, b => b.toString(16).padStart(2, "0")).join("");
-        } else {
-          hex = Math.random().toString(16).slice(2, 14).padEnd(12, "0").slice(0, 12);
-        }
-        localStorage.setItem("moje_rute_cohort", JSON.stringify({ id: hex, exp: now + 7 * 86400 * 1000 }));
-        return hex;
-      } catch (_) { return ""; }
+        // Ostaci ranije verzije koja je slala nasumični ID
+        localStorage.removeItem("moje_rute_cohort");
+        localStorage.removeItem("moje_rute_seen");
+        const raw = localStorage.getItem("moje_rute_last_visit") || "";
+        const last = /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : "";
+        const today = new Date().toISOString().slice(0, 10);
+        const periods = newActivePeriods(last, today);
+        if (periods.length) localStorage.setItem("moje_rute_last_visit", today);
+        for (const p of periods) sendAppMetric("app_active", p, false);
+        return last ? "returning" : "new";
+      } catch (_) { return "new"; }
     }
     function sendAppMetric(event, target = "", dedup = true) {
       if (location.hostname !== "mojerute.app" || isAppMetricsOptedOut()) return false;
@@ -126,8 +132,7 @@
       }
       try {
         const device = (typeof window !== "undefined" && window.innerWidth < 640) ? "mobile" : "desktop";
-        const uid = typeof getOrRotateTelemetryCohortId === "function" ? getOrRotateTelemetryCohortId() : "";
-        const payload = JSON.stringify({ event, lang: APP_LANG, path: "/app/", target, device, uid });
+        const payload = JSON.stringify({ event, lang: APP_LANG, path: "/app/", target, device });
         if (typeof navigator !== "undefined" && navigator.sendBeacon) {
           return navigator.sendBeacon("/metrics/event", new Blob([payload], { type: "application/json" }));
         }
@@ -10834,17 +10839,12 @@
       }
     }
     refreshFromLocalDb().then(() => {
-      let retState = "new";
-      try {
-        if (!isAppMetricsOptedOut()) {
-          retState = localStorage.getItem("moje_rute_seen") === "1" ? "returning" : "new";
-          localStorage.setItem("moje_rute_seen", "1");
-        }
-      } catch (_) {}
+      const retState = reportActivePeriods();
       sendAppMetric(DEMO_ONLY ? "app_session_demo" : "app_session_own", retState);
       if (location.hostname === "mojerute.app" && typeof setInterval === "function") {
         setInterval(() => {
           if (typeof document === "undefined" || document.visibilityState === "visible") {
+            reportActivePeriods();
             sendAppMetric("app_heartbeat", DEMO_ONLY ? "demo" : "own", false);
           }
         }, 5 * 60 * 1000);
@@ -10858,8 +10858,7 @@
           try {
             localStorage.setItem("moje_rute_metrics_optout", mChk.checked ? "1" : "0");
             if (mChk.checked) {
-              localStorage.removeItem("moje_rute_cohort");
-              localStorage.removeItem("moje_rute_seen");
+              localStorage.removeItem("moje_rute_last_visit");
             }
           } catch (_) {}
         };

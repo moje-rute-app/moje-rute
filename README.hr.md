@@ -137,7 +137,7 @@ Moje Rute je osobni projekt koji je autor, Igor Mihevc ([LinkedIn](https://www.l
 
 **Arhitektura.** Statička PWA bez backenda (vanilla JS, Leaflet, MapLibre, Three.js), podaci u IndexedDB-u u pregledniku. Sinkronizacija među uređajima ide preko korisnikovog Google Drivea (`appDataFolder`, scope `drive.appdata`), bez našeg poslužitelja. Za napredne korisnike postoji self-hosted varijanta: Python API i Garmin Connect sync iza nginxa, u Dockeru ili kao systemd servis. Landing, demo i dokumentacija deployaju se na GitHub Pages kroz GitHub Actions.
 
-**Privatnost kao zahtjev, ne dodatak.** Privacy zone režu početak i kraj tragova oko zadanih lokacija, OAuth token postoji samo u memoriji (ništa u `localStorage`), stroga CSP sa SRI za vanjske biblioteke, bez analitike u samoj aplikaciji. Detalji u [PRIVACY.hr.md](PRIVACY.hr.md) / [PRIVACY.md](PRIVACY.md).
+**Privatnost kao zahtjev, ne dodatak.** Privacy zone režu početak i kraj tragova oko zadanih lokacija, OAuth token postoji samo u memoriji (ništa u `localStorage`), stroga CSP sa SRI za vanjske biblioteke, bez analitike trećih strana i identifikatora korisnika u aplikaciji (samo anonimni agregatni brojači na `mojerute.app`, uz opt-out). Detalji u [PRIVACY.hr.md](PRIVACY.hr.md) / [PRIVACY.md](PRIVACY.md).
 
 **Rad s AI alatima.** Implementacija je rađena uz Antigravity, a Claude je služio kao sigurnosni i code reviewer, za E2E testove (Playwright, Docker) i pisanje uputa po rundama. Autor je vodio arhitekturu, odluke o privatnosti i prihvaćanje svake izmjene. Testovi: Python `unittest`, `node --test` i CI na svakom pushu.
 

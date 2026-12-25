@@ -139,13 +139,28 @@ def _build_history_section(daily: list[dict], days: int) -> tuple[str, str]:
     return period_html + svg, cmp_html
 
 
+def summarize_active(rows: list[dict], today: dt.date) -> dict[str, int]:
+    """Zbroji app_active (dan/tjedan/mjesec, UTC) za danas, tekući tjedan i tekući mjesec."""
+    starts = {
+        "day": today,
+        "week": today - dt.timedelta(days=today.weekday()),
+        "month": today.replace(day=1),
+    }
+    out = dict.fromkeys(starts, 0)
+    for row in rows:
+        period = str(row.get("period") or "")
+        if period in starts and str(row.get("day") or "")[:10] >= starts[period].isoformat():
+            out[period] += int(float(row.get("total") or 0))
+    return out
+
+
 def render_html_dashboard(
     summary: list[dict],
     daily: list[dict],
     devices: list[dict],
     days: int,
-    active_15m: int = 0,
-    uniq_users: int = 0,
+    active_now: int = 0,
+    active: dict[str, int] | None = None,
     selfhosted: list[dict] | None = None,
 ) -> str:
     by_ev: dict[str, int] = {}
@@ -247,6 +262,7 @@ def render_html_dashboard(
     err_summary = " · ".join(f"{html.escape(k)}: {v}" for k, v in sorted(error_cats.items(), key=lambda x: -x[1])) or "0 grešaka"
 
     sh_list = selfhosted or []
+    act = active or {}
     history_svg, day_cmp_rows = _build_history_section(daily, days)
     sh_active = sum(1 for r in sh_list if str(r.get("active_24h") or "") == "1")
     sh_rows = "\n".join(
@@ -291,10 +307,10 @@ def render_html_dashboard(
       <div class="muted">Izvor: <code>moje_rute_cta</code> · Bez kolačića, IP-a, GPS-a i osobnih identifikatora</div>
     </div>
     <div class="kpis">
-      <div class="card"><div class="muted">Aktivne sesije (15 min)</div><div class="val" style="color:#22c55e">{active_15m}</div><div class="muted">heartbeat + ulazi u /app/</div></div>
+      <div class="card"><div class="muted">Aktivne kartice (5 min)</div><div class="val" style="color:#22c55e">{active_now}</div><div class="muted">heartbeat + ulazi u /app/</div></div>
       <div class="card"><div class="muted">Sesije u /app/ ({days} d)</div><div class="val">{sess_total}</div><div class="muted">{sess_own} vlastitih · {sess_demo} demo</div></div>
       <div class="card"><div class="muted">CTA klikovi (landing)</div><div class="val" style="color:#38bdf8">{cta_total}</div><div class="muted">Demo: {by_ev.get('cta_demo',0)} · App: {by_ev.get('cta_open_app',0)}</div></div>
-      <div class="card"><div class="muted">Jedinstveni (procjena)</div><div class="val" style="color:#f59e0b">~{uniq_users}</div><div class="muted">7d rotirajući ID · Novi/Povr: {ret_str}</div></div>
+      <div class="card"><div class="muted">Aktivni danas / tjedan / mjesec</div><div class="val" style="color:#f59e0b">{act.get('day', 0)} / {act.get('week', 0)} / {act.get('month', 0)}</div><div class="muted">preglednici, bez ID-a · Novi/Povr: {ret_str}</div></div>
       <div class="card"><div class="muted">Mobitel / Desktop</div><div class="val" style="color:#38bdf8">{dev_str}</div><div class="muted">Mob: {mob} · Desk: {desk} · Jezik: {lang_str}</div></div>
       <div class="card"><div class="muted">Self-hosted (opt-in)</div><div class="val" style="color:#a855f7">{sh_active} / {len(sh_list)}</div><div class="muted">aktivne (&lt;24h) / ukupno prijavljenih</div></div>
     </div>
@@ -365,13 +381,13 @@ def main() -> int:
             )
             sql_active = (
                 "SELECT SUM(_sample_interval * double1) AS total FROM moje_rute_cta "
-                "WHERE timestamp >= NOW() - INTERVAL '15' MINUTE "
+                "WHERE timestamp >= NOW() - INTERVAL '5' MINUTE "
                 "AND index1 IN ('app_session_demo', 'app_session_own', 'app_heartbeat')"
             )
-            sql_uniq = (
-                "SELECT COUNT(DISTINCT blob6) AS uniq FROM moje_rute_cta "
-                f"WHERE timestamp >= NOW() - INTERVAL '{days}' DAY "
-                "AND blob6 != '' AND index1 != 'selfhosted_heartbeat'"
+            sql_periods = (
+                "SELECT toDate(timestamp) AS day, blob4 AS period, SUM(_sample_interval * double1) AS total "
+                "FROM moje_rute_cta WHERE timestamp >= NOW() - INTERVAL '32' DAY "
+                "AND index1 = 'app_active' GROUP BY day, period ORDER BY day DESC LIMIT 200"
             )
             sql_sh = (
                 "SELECT blob6 AS instance_id, blob4 AS version, MAX(timestamp) AS last_seen, "
@@ -383,15 +399,15 @@ def main() -> int:
             daily = query_ae(account_id, token, sql_daily)
             devices = query_ae(account_id, token, sql_dev)
             act_rows = query_ae(account_id, token, sql_active)
-            uniq_rows = query_ae(account_id, token, sql_uniq)
+            period_rows = query_ae(account_id, token, sql_periods)
             sh_rows = query_ae(account_id, token, sql_sh)
-            active_15m = int(float((act_rows[0] if act_rows else {}).get("total") or 0))
-            uniq_users = int(float((uniq_rows[0] if uniq_rows else {}).get("uniq") or 0))
+            active_now = int(float((act_rows[0] if act_rows else {}).get("total") or 0))
+            active = summarize_active(period_rows, dt.datetime.now(dt.timezone.utc).date())
             out_path = Path(args.html)
             out_path.write_text(
                 render_html_dashboard(
                     data, daily, devices, days,
-                    active_15m=active_15m, uniq_users=uniq_users, selfhosted=sh_rows,
+                    active_now=active_now, active=active, selfhosted=sh_rows,
                 ),
                 encoding="utf-8",
             )

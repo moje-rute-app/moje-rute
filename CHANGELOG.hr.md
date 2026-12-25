@@ -8,6 +8,7 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
 ### Popravci
 - **Prikaz verzije u aplikaciji:** podnožje i prozor pomoći pokazuju v0.9.7 umjesto v0.9.6. `tools/sync_version.py` i test sada pokrivaju i `www/app.js`.
+- **Telemetrija bez identifikatora:** aplikacija više ne šalje nasumični ID (`moje_rute_cohort`) i briše ga iz preglednika. Aktivni korisnici broje se po danu, tjednu i mjesecu tako da preglednik sam javi prvi posjet u razdoblju (`app_active`), a Worker odbacuje svaki ID iz preglednika.
 
 ---
 
