@@ -1506,7 +1506,7 @@ class ApiIntegrationTests(unittest.TestCase):
 
     def test_nginx_configs_no_cache_for_html_and_js_preserve_security_headers(self) -> None:
         docker_txt = (ROOT / "deploy/nginx_docker.conf").read_text(encoding="utf-8")
-        for asset in ("index\\.html", "sw\\.js", "app\\.js", "cloud-account\\.js"):
+        for asset in ("index\\.html", "sw\\.js", "app(?:-[a-z0-9]+)?\\.js", "cloud-account\\.js"):
             self.assertIn(asset, docker_txt, f"nginx_docker.conf treba no-cache za {asset}")
         self.assertIn("location = / {", docker_txt)
         # Svaki location blok u nginx_docker.conf s add_header Cache-Control mora ponoviti sigurnosne headere
@@ -1516,7 +1516,7 @@ class ApiIntegrationTests(unittest.TestCase):
             self.assertIn("Content-Security-Policy", block, block)
 
         rute_txt = (ROOT / "deploy/nginx_rute.conf").read_text(encoding="utf-8")
-        for asset in ("index\\.html", "app\\.js", "sw\\.js", "cloud-account\\.js"):
+        for asset in ("index\\.html", "app(?:-[a-z0-9]+)?\\.js", "sw\\.js", "cloud-account\\.js"):
             self.assertIn(asset, rute_txt, f"nginx_rute.conf treba expires -1 za {asset}")
         self.assertIn("location = / {", rute_txt)
 

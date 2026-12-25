@@ -6,7 +6,7 @@ const SHARE_CACHE = "moje-rute-share-v1";
 const SHARE_MAX_FILES = 20;
 const MAX_TILE_CACHE_ENTRIES = 1200;
 const MAX_APP_CACHE_ENTRIES = 80;
-const STATIC_ASSETS = ["./", "./index.html", "./app.js", "./cloud-account.js", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
+const STATIC_ASSETS = ["./", "./index.html", "./app.js?v=f69e2010", "./cloud-account.js?v=803db6dd", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 const CDN_HOSTS = ["unpkg.com"];
 const TILE_HOSTS = [
   "mt0.google.com", "mt1.google.com", "mt2.google.com", "mt3.google.com",
@@ -40,11 +40,12 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     Promise.all([
       caches.open(CACHE_NAME).then((cache) =>
-        Promise.allSettled(
+        Promise.all(
           STATIC_ASSETS.map((u) =>
-            fetch(new Request(u, { cache: "reload" }))
-              .then((r) => (r && r.ok ? cache.put(u, r) : undefined))
-              .catch(() => {})
+            fetch(new Request(u, { cache: "reload" })).then((r) => {
+              if (!r || !r.ok) throw new Error(`Asset fetch failed: ${u} (${r ? r.status : 0})`);
+              return cache.put(u, r);
+            })
           )
         )
       ),
@@ -200,7 +201,25 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith("/app.js") || url.pathname.endsWith("/cloud-config.js") || url.pathname.endsWith("/cloud-account.js") || url.pathname.endsWith("/primjeri.zip")) {
+  const isAppScript = /(?:^|\/)app(?:-[a-z0-9]+)?\.js$/.test(url.pathname) || url.pathname.endsWith("/cloud-account.js");
+  if (isAppScript) {
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) =>
+        fetch(new Request(req, { cache: "no-cache" }))
+          .then((res) => {
+            if (res && res.ok) {
+              cache.put(req, res.clone()).then(() => pruneCache(cache, MAX_APP_CACHE_ENTRIES)).catch(() => {});
+              return res;
+            }
+            return cache.match(req).then((r) => r || res);
+          })
+          .catch(() => cache.match(req).then((r) => r || Response.error()))
+      )
+    );
+    return;
+  }
+
+  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith("/cloud-config.js") || url.pathname.endsWith("/primjeri.zip")) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         fetch(new Request(req, { cache: "no-cache" }))
