@@ -148,6 +148,7 @@ U `routes_config.json` možeš definirati jednu ili više kružnih zona privatno
 | `MOJE_RUTE_API_TOKEN` | *(obavezno, ≥ 32 znaka)* | Obavezan token za `/api/*` (`X-API-Token` / `Authorization: Bearer`). Server odbija start bez snažnog tokena (osim s `--insecure-no-auth` na `127.0.0.1`/`::1`). |
 | `MOJE_RUTE_ALLOWED_HOSTS` | `127.0.0.1,localhost,::1` | Allowlista dopuštenih `Host`/`Origin` unosa (`host` ili `host:port`, npr. `moje-rute.example.com,127.0.0.1:8080`) protiv DNS rebindinga (`*` nije dopušten bez `--insecure-no-auth`) |
 | `MOJE_RUTE_TRUSTED_PROXY` | `0` | Postavi `1` samo iza lokalnog reverse proxyja koji pouzdano postavlja `X-Forwarded-Host` |
+| `MOJE_RUTE_TELEMETRY_PING` | `0` | Opcijski opt-in: postavi `1` ako želiš 1× dnevno poslati anonimni `selfhosted_heartbeat` (nasumični `instance_id` i verzija, bez IP-a, domene ili ruta) |
 | `MOJE_RUTE_SYNC_TIMEOUT` | `900` | Timeout sync skripte u sekundama (`900` s za puni/`--incremental`; `180` s za `MOJE_RUTE_SHORT_SYNC_TIMEOUT`) |
 | `MOJE_RUTE_ROUTES_CONFIG` | *(vidi redoslijed iznad)* | Eksplicitna putanja do JSON konfiguracije poznatih ruta i `privacy_zones` |
 | `MOJE_RUTE_SINCE` | *(zadnjih 60 dana)* | Početni `YYYY-MM-DD` datum za inkrementalni sync (`--since`) |

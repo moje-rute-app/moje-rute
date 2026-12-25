@@ -17,11 +17,14 @@ const ALLOWED_EVENTS = new Set([
   "app_stats_or_compare",
   "app_explorer",
   "app_route_open",
-  "app_error_cat"
+  "app_error_cat",
+  "app_heartbeat",
+  "selfhosted_heartbeat"
 ]);
 
 const ALLOWED_LANGS = new Set(["hr", "en"]);
-const ALLOWED_DEVICES = new Set(["mobile", "desktop"]);
+const ALLOWED_DEVICES = new Set(["mobile", "desktop", "server"]);
+const UID_RE = /^([a-f0-9]{8,16}|inst_[a-f0-9]{8,16})$/;
 
 function corsHeaders(origin, allowedOrigin) {
   const allow = origin === allowedOrigin ? origin : allowedOrigin;
@@ -79,11 +82,13 @@ async function handleEvent(request, env) {
   const path = sanitizeStr(body?.path, 120, "/");
   const target = sanitizeStr(body?.target, 64, "");
   const device = ALLOWED_DEVICES.has(body?.device) ? body.device : "";
+  const rawUid = sanitizeStr(body?.uid, 24, "");
+  const uid = UID_RE.test(rawUid) ? rawUid : "";
 
   if (env.AE) {
     env.AE.writeDataPoint({
       indexes: [event],
-      blobs: [event, lang, path, target, device],
+      blobs: [event, lang, path, target, device, uid],
       doubles: [1]
     });
   }

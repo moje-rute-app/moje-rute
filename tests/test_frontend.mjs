@@ -3313,3 +3313,20 @@ test("Telemetrija: device klasa, novi događaji u Workeru i iskren PRIVACY opis"
   assert.ok(!privHr.includes("U aplikaciji nema analitike ni telemetrije."), "PRIVACY.hr.md ne smije imati kontradiktornu tvrdnju");
   assert.ok(!privEn.includes("There is no analytics or telemetry inside the app."), "PRIVACY.md ne smije imati kontradiktornu tvrdnju");
 });
+
+test("Telemetrija v2: heartbeat, novi/povratni, rotirajući cohort ID i opt-in self-hosted", () => {
+  const { script } = extractInlineAppScript();
+  const worker = fs.readFileSync(path.join(ROOT, "tools/cf-analytics-worker/worker.js"), "utf8");
+  const privHr = fs.readFileSync(path.join(ROOT, "PRIVACY.hr.md"), "utf8");
+  const privEn = fs.readFileSync(path.join(ROOT, "PRIVACY.md"), "utf8");
+
+  assert.ok(script.includes("function getOrRotateTelemetryCohortId("), "app.js mora imati rotirajući cohort ID");
+  assert.ok(script.includes("moje_rute_seen"), "app.js mora pratiti novi/povratni preko moje_rute_seen");
+  assert.ok(script.includes('"app_heartbeat"'), "app.js mora slati app_heartbeat");
+  assert.ok(script.includes('localStorage.removeItem("moje_rute_cohort")'), "Opt-out mora brisati moje_rute_cohort");
+  for (const ev of ["app_heartbeat", "selfhosted_heartbeat"]) {
+    assert.ok(worker.includes(`"${ev}"`), `worker.js mora dopustiti ${ev}`);
+    assert.ok(privHr.includes(ev) && privEn.includes(ev), `PRIVACY docs moraju dokumentirati ${ev}`);
+  }
+  assert.ok(worker.includes("UID_RE"), "worker.js mora validirati uid");
+});

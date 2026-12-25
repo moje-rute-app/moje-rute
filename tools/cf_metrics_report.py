@@ -28,16 +28,31 @@ def query_ae(account_id: str, token: str, sql: str) -> list[dict]:
         return json.loads(resp.read().decode("utf-8")).get("data", [])
 
 
-def render_html_dashboard(summary: list[dict], daily: list[dict], devices: list[dict], days: int) -> str:
+def render_html_dashboard(
+    summary: list[dict],
+    daily: list[dict],
+    devices: list[dict],
+    days: int,
+    active_15m: int = 0,
+    uniq_users: int = 0,
+    selfhosted: list[dict] | None = None,
+) -> str:
     by_ev: dict[str, int] = {}
     by_lang: dict[str, int] = {}
+    ret_new = 0
+    ret_back = 0
     for row in summary:
         ev = str(row.get("event") or "")
+        tgt = str(row.get("target") or "")
         cnt = int(float(row.get("total") or 0))
         by_ev[ev] = by_ev.get(ev, 0) + cnt
         if ev in ("app_session_demo", "app_session_own"):
             lg = str(row.get("lang") or "hr")
             by_lang[lg] = by_lang.get(lg, 0) + cnt
+            if tgt == "new":
+                ret_new += cnt
+            elif tgt == "returning":
+                ret_back += cnt
 
     sess_own = by_ev.get("app_session_own", 0)
     sess_demo = by_ev.get("app_session_demo", 0)
@@ -91,6 +106,19 @@ def render_html_dashboard(summary: list[dict], daily: list[dict], devices: list[
         for r in daily
     )
 
+    sh_list = selfhosted or []
+    sh_active = sum(1 for r in sh_list if str(r.get("active_24h") or "") == "1")
+    sh_rows = "\n".join(
+        f"<tr><td><code>{html.escape(str(r.get('instance_id') or ''))}</code></td>"
+        f"<td><code>{html.escape(str(r.get('version') or ''))}</code></td>"
+        f"<td>{html.escape(str(r.get('last_seen') or ''))}</td>"
+        f"<td style='color:{'#22c55e' if str(r.get('active_24h') or '') == '1' else '#9fb0c7'}'>"
+        f"{'Aktivna (<24h)' if str(r.get('active_24h') or '') == '1' else 'Neaktivna'}</td></tr>"
+        for r in sh_list
+    ) or "<tr><td colspan='4' class='muted'>Nema opt-in self-hosted prijava.</td></tr>"
+    ret_sum = ret_new + ret_back
+    ret_str = f"{round(ret_new * 100 / ret_sum)}% / {round(ret_back * 100 / ret_sum)}%" if ret_sum else "n/a"
+
     return f"""<!DOCTYPE html>
 <html lang="hr">
 <head>
@@ -122,15 +150,17 @@ def render_html_dashboard(summary: list[dict], daily: list[dict], devices: list[
       <div class="muted">Izvor: <code>moje_rute_cta</code> · Bez kolačića, IP-a, GPS-a i osobnih identifikatora</div>
     </div>
     <div class="kpis">
-      <div class="card"><div class="muted">Sesije u /app/</div><div class="val">{sess_total}</div><div class="muted">{sess_own} vlastitih · {sess_demo} demo</div></div>
-      <div class="card"><div class="muted">CTA klikovi (landing)</div><div class="val" style="color:#38bdf8">{cta_total}</div><div class="muted">Demo: {by_ev.get('cta_demo',0)} · App: {by_ev.get('cta_open_app',0)}</div></div>
-      <div class="card"><div class="muted">Mobitel / Desktop</div><div class="val" style="color:#22c55e">{dev_str}</div><div class="muted">Mob: {mob} · Desk: {desk}</div></div>
-      <div class="card"><div class="muted">Jezik u /app/</div><div class="val" style="color:#f59e0b">{lang_str}</div><div class="muted">Uvozi: {imports} · Drive: {drives}</div></div>
+      <div class="card"><div class="muted">Aktivne sesije (15 min)</div><div class="val" style="color:#22c55e">{active_15m}</div><div class="muted">heartbeat + ulazi u /app/</div></div>
+      <div class="card"><div class="muted">Sesije u /app/ ({days} d)</div><div class="val">{sess_total}</div><div class="muted">{sess_own} vlastitih · {sess_demo} demo</div></div>
+      <div class="card"><div class="muted">Jedinstveni (procjena)</div><div class="val" style="color:#f59e0b">~{uniq_users}</div><div class="muted">7d rotirajući ID · Novi/Povr: {ret_str}</div></div>
+      <div class="card"><div class="muted">Mobitel / Desktop</div><div class="val" style="color:#38bdf8">{dev_str}</div><div class="muted">Mob: {mob} · Desk: {desk} · Jezik: {lang_str}</div></div>
+      <div class="card"><div class="muted">Self-hosted (opt-in)</div><div class="val" style="color:#a855f7">{sh_active} / {len(sh_list)}</div><div class="muted">aktivne (&lt;24h) / ukupno prijavljenih</div></div>
     </div>
     <div class="grid2">
       <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Korištenje funkcionalnosti</h2>{feat_html}</div>
-      <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Dnevni pregled</h2><table><thead><tr><th>Dan</th><th>Događaj</th><th style="text-align:right">Ukupno</th></tr></thead><tbody>{daily_rows}</tbody></table></div>
+      <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Self-hosted instalacije (opt-in)</h2><table><thead><tr><th>Instanca</th><th>Verzija</th><th>Zadnje viđeno</th><th>Status</th></tr></thead><tbody>{sh_rows}</tbody></table></div>
     </div>
+    <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Dnevni pregled</h2><table><thead><tr><th>Dan</th><th>Događaj</th><th style="text-align:right">Ukupno</th></tr></thead><tbody>{daily_rows}</tbody></table></div>
     <div class="card">
       <h2 style="margin:0 0 10px;font-size:15px">Svi događaji ({days} dana)</h2>
       <table><thead><tr><th>Događaj</th><th>Jezik</th><th>Putanja</th><th>Oznaka</th><th style="text-align:right">Ukupno</th></tr></thead><tbody>{table_rows}</tbody></table>
@@ -178,10 +208,38 @@ def main() -> int:
                 f"FROM moje_rute_cta WHERE timestamp >= NOW() - INTERVAL '{days}' DAY "
                 "GROUP BY device ORDER BY total DESC LIMIT 10"
             )
+            sql_active = (
+                "SELECT SUM(_sample_interval * double1) AS total FROM moje_rute_cta "
+                "WHERE timestamp >= NOW() - INTERVAL '15' MINUTE "
+                "AND index1 IN ('app_session_demo', 'app_session_own', 'app_heartbeat')"
+            )
+            sql_uniq = (
+                "SELECT COUNT(DISTINCT blob6) AS uniq FROM moje_rute_cta "
+                f"WHERE timestamp >= NOW() - INTERVAL '{days}' DAY "
+                "AND blob6 != '' AND index1 != 'selfhosted_heartbeat'"
+            )
+            sql_sh = (
+                "SELECT blob6 AS instance_id, MAX(blob4) AS version, MAX(timestamp) AS last_seen, "
+                "IF(MAX(timestamp) >= NOW() - INTERVAL '1' DAY, '1', '0') AS active_24h "
+                f"FROM moje_rute_cta WHERE timestamp >= NOW() - INTERVAL '{days}' DAY "
+                "AND index1 = 'selfhosted_heartbeat' AND blob6 != '' "
+                "GROUP BY instance_id ORDER BY last_seen DESC LIMIT 100"
+            )
             daily = query_ae(account_id, token, sql_daily)
             devices = query_ae(account_id, token, sql_dev)
+            act_rows = query_ae(account_id, token, sql_active)
+            uniq_rows = query_ae(account_id, token, sql_uniq)
+            sh_rows = query_ae(account_id, token, sql_sh)
+            active_15m = int(float((act_rows[0] if act_rows else {}).get("total") or 0))
+            uniq_users = int(float((uniq_rows[0] if uniq_rows else {}).get("uniq") or 0))
             out_path = Path(args.html)
-            out_path.write_text(render_html_dashboard(data, daily, devices, days), encoding="utf-8")
+            out_path.write_text(
+                render_html_dashboard(
+                    data, daily, devices, days,
+                    active_15m=active_15m, uniq_users=uniq_users, selfhosted=sh_rows,
+                ),
+                encoding="utf-8",
+            )
             print(f"HTML dashboard spremljen: {out_path}")
             return 0
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:

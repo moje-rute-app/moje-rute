@@ -1692,6 +1692,33 @@ class ApiIntegrationTests(unittest.TestCase):
             self.assertIn(f'<script src="app.js?v={h8}"></script>', idx_after)
             self.assertIn(f'<script src="cloud-account.js?v={acc8}"></script>', idx_after)
 
+    def test_selfhosted_telemetry_ping_is_opt_in_only(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            orig = os.environ.pop("MOJE_RUTE_TELEMETRY_PING", None)
+            try:
+                with mock.patch("urllib.request.urlopen") as m_open:
+                    self.assertFalse(api_server._send_selfhosted_heartbeat_once(base))
+                    m_open.assert_not_called()
+                    self.assertFalse((base / ".telemetry_instance_id").exists())
+
+                os.environ["MOJE_RUTE_TELEMETRY_PING"] = "1"
+                resp_cm = mock.MagicMock()
+                resp_cm.__enter__.return_value = resp_cm
+                with mock.patch("urllib.request.urlopen", return_value=resp_cm) as m_open:
+                    self.assertTrue(api_server._send_selfhosted_heartbeat_once(base))
+                    m_open.assert_called_once()
+                    req = m_open.call_args[0][0]
+                    body = json.loads(req.data.decode("utf-8"))
+                    self.assertEqual(body["event"], "selfhosted_heartbeat")
+                    self.assertEqual(body["device"], "server")
+                    self.assertRegex(body["uid"], r"^inst_[a-f0-9]{12}$")
+            finally:
+                if orig is not None:
+                    os.environ["MOJE_RUTE_TELEMETRY_PING"] = orig
+                else:
+                    os.environ.pop("MOJE_RUTE_TELEMETRY_PING", None)
+
 
 if __name__ == "__main__":
     unittest.main()
