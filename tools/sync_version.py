@@ -83,7 +83,7 @@ def main() -> int:
         print(f"Sve datoteke su usklađene s VERSION ({ver}).")
         return 0
 
-    print(f"Verzija {ver} sinkronizirana u site/index.html, site/en/index.html, www/index.html i www/app.js.")
+    print(f"Verzija {ver} sinkronizirana u site/index.html, site/en/index.html, www/index.html i www/app-core.js.")
     return 0
 
 
