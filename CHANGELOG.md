@@ -8,6 +8,7 @@ All notable changes to **Moje Rute** are documented in this file.
 
 ### Fixed
 - **Version shown in the app:** the footer and the Help dialog show v0.9.7 instead of v0.9.6. `tools/sync_version.py` and the test now cover `www/app.js` too.
+- **Telemetry without identifiers:** the app no longer sends a random ID (`moje_rute_cohort`) and deletes it from the browser. Active users are counted per day, week and month by having the browser itself report the first visit in each period (`app_active`), and the Worker discards any ID coming from a browser.
 
 ---
 

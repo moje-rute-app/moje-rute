@@ -46,7 +46,7 @@ This page is for the **project owner**, not end users. End users never see Googl
 
 ## Analytics
 
-There is no analytics JavaScript in the app. The Cloudflare Web Analytics beacon stays strictly on the landing page and documentation. Visit counts for the app come from the Cloudflare dashboard when the app domain runs behind the Cloudflare proxy, without any browser script.
+There are no third-party analytics in the app: the Cloudflare Web Analytics beacon stays strictly on the landing page and documentation. On `mojerute.app` the app sends its own aggregate counters without user identifiers (listed in `PRIVACY.md`), and the report comes from `tools/cf_metrics_report.py`.
 
 ## Local Development
 

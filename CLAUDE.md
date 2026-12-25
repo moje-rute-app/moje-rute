@@ -14,7 +14,7 @@ Ti si **Claude Code** u projektu `moje-rute-app/moje-rute`:
 
 2. **Tehnička pravila projekta:**
    - Frontend (`www/`) je čisti HTML/CSS/JS **bez bundlera** (`decisions/001-no-bundler.md`).
-   - Sigurnosne invarijante su **fail-closed** (`decisions/002-security-fail-closed.md`): `MOJE_RUTE_API_TOKEN >= 32`, `MOJE_RUTE_ALLOWED_HOSTS`, CSRF provjere, `privacy_zones` rezanje, Basic Auth na cijelom vhostu, OAuth token samo u memoriji, `/app/` bez analitike.
+   - Sigurnosne invarijante su **fail-closed** (`decisions/002-security-fail-closed.md`): `MOJE_RUTE_API_TOKEN >= 32`, `MOJE_RUTE_ALLOWED_HOSTS`, CSRF provjere, `privacy_zones` rezanje, Basic Auth na cijelom vhostu, OAuth token samo u memoriji, `/app/` bez analitike trećih strana i bez identifikatora korisnika (dopušteni su samo vlastiti agregatni brojači na `mojerute.app`, uz opt-out).
    - Nikad ne upisuj tajne, `.env`, `.htpasswd` ni prave osobne GPS koordinate u kod, komentare ili `moje-rute-brain`.
    - Jezik komunikacije s `USR-PM` (vlasnikom) i zapisa u `moje-rute-brain` je **hrvatski**, uz apsolutne datume (`YYYY-MM-DD`).
 

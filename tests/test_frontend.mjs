@@ -3314,19 +3314,70 @@ test("Telemetrija: device klasa, novi događaji u Workeru i iskren PRIVACY opis"
   assert.ok(!privEn.includes("There is no analytics or telemetry inside the app."), "PRIVACY.md ne smije imati kontradiktornu tvrdnju");
 });
 
-test("Telemetrija v2: heartbeat, novi/povratni, rotirajući cohort ID i opt-in self-hosted", () => {
+test("Telemetrija bez ID-a: aktivni po danu/tjednu/mjesecu, opt-out i Worker odbacuje uid preglednika", async () => {
   const { script } = extractInlineAppScript();
-  const worker = fs.readFileSync(path.join(ROOT, "tools/cf-analytics-worker/worker.js"), "utf8");
-  const privHr = fs.readFileSync(path.join(ROOT, "PRIVACY.hr.md"), "utf8");
-  const privEn = fs.readFileSync(path.join(ROOT, "PRIVACY.md"), "utf8");
+  const block = script.slice(script.indexOf("function isAppMetricsOptedOut("), script.indexOf("function sendAppMetric("));
+  const sendStart = script.indexOf("function sendAppMetric(");
+  const send = script.slice(sendStart, script.indexOf("\n    }\n", sendStart) + 7);
 
-  assert.ok(script.includes("function getOrRotateTelemetryCohortId("), "app.js mora imati rotirajući cohort ID");
-  assert.ok(script.includes("moje_rute_seen"), "app.js mora pratiti novi/povratni preko moje_rute_seen");
-  assert.ok(script.includes('"app_heartbeat"'), "app.js mora slati app_heartbeat");
-  assert.ok(script.includes('localStorage.removeItem("moje_rute_cohort")'), "Opt-out mora brisati moje_rute_cohort");
-  for (const ev of ["app_heartbeat", "selfhosted_heartbeat"]) {
-    assert.ok(worker.includes(`"${ev}"`), `worker.js mora dopustiti ${ev}`);
-    assert.ok(privHr.includes(ev) && privEn.includes(ev), `PRIVACY docs moraju dokumentirati ${ev}`);
+  const run = (hostname, store, now) => {
+    const sent = [];
+    const ctx = vm.createContext({
+      APP_LANG: "hr",
+      location: { hostname },
+      localStorage: {
+        getItem: (k) => (k in store ? store[k] : null),
+        setItem: (k, v) => { store[k] = String(v); },
+        removeItem: (k) => { delete store[k]; }
+      },
+      Date: class extends Date { constructor(...a) { super(...(a.length ? a : [now])); } },
+      Blob: function (parts) { this.parts = parts; },
+      navigator: { sendBeacon: (_url, blob) => { sent.push(JSON.parse(blob.parts[0])); return true; } }
+    });
+    vm.runInContext(`const SENT_APP_METRICS = new Set();\n${block}\n${send}`, ctx);
+    return { state: ctx.reportActivePeriods(), sent, targets: sent.map((e) => e.target) };
+  };
+
+  const store = { moje_rute_cohort: '{"id":"abcdefabcdef"}', moje_rute_seen: "1" };
+  const first = run("mojerute.app", store, "2026-12-25T10:00:00Z"); // petak
+  assert.equal(first.state, "new");
+  assert.deepEqual(first.targets, ["day", "week", "month"]);
+  assert.deepEqual(store, { moje_rute_last_visit: "2026-12-25" }, "stari ID se briše, ostaje samo datum");
+  for (const e of first.sent) {
+    assert.deepEqual(Object.keys(e).sort(), ["device", "event", "lang", "path", "target"], "payload ne smije imati ID ni datum");
   }
-  assert.ok(worker.includes("UID_RE"), "worker.js mora validirati uid");
+  const again = run("mojerute.app", store, "2026-12-25T20:00:00Z");
+  assert.equal(again.state, "returning");
+  assert.deepEqual(again.targets, []);
+  assert.deepEqual(run("mojerute.app", store, "2026-12-27T10:00:00Z").targets, ["day"], "nedjelja je isti tjedan");
+  assert.deepEqual(run("mojerute.app", store, "2026-12-28T10:00:00Z").targets, ["day", "week"], "ponedjeljak je novi tjedan");
+  assert.deepEqual(run("mojerute.app", store, "2027-01-01T10:00:00Z").targets, ["day", "month"], "novi mjesec i godina unutar istog tjedna");
+
+  const selfHosted = {};
+  assert.equal(run("192.168.0.50", selfHosted, "2026-12-25T10:00:00Z").sent.length, 0);
+  assert.deepEqual(selfHosted, {}, "self-hosted ne smije ništa zapisati");
+  assert.equal(run("mojerute.app", { moje_rute_metrics_optout: "1" }, "2026-12-25T10:00:00Z").sent.length, 0);
+  assert.ok(!script.includes("getRandomValues(arr)"), "app.js ne smije stvarati telemetrijski ID");
+  assert.ok(script.includes('localStorage.removeItem("moje_rute_last_visit")'), "opt-out mora brisati datum");
+
+  const workerSrc = fs.readFileSync(path.join(ROOT, "tools/cf-analytics-worker/worker.js"), "utf8");
+  const worker = (await import(`data:text/javascript;base64,${Buffer.from(workerSrc).toString("base64")}`)).default;
+  const post = async (body) => {
+    const points = [];
+    const env = { ALLOWED_ORIGIN: "https://mojerute.app", AE: { writeDataPoint: (p) => points.push(p) } };
+    const res = await worker.fetch(new Request("https://mojerute.app/metrics/event", { method: "POST", body: JSON.stringify(body) }), env);
+    return { status: res.status, blobs: points[0] && points[0].blobs };
+  };
+  const active = await post({ event: "app_active", lang: "hr", path: "/app/", target: "day", device: "mobile" });
+  assert.equal(active.status, 202);
+  assert.deepEqual(active.blobs, ["app_active", "hr", "/app/", "day", "mobile", ""]);
+  assert.equal((await post({ event: "app_heartbeat", uid: "abcdefabcdef" })).blobs[5], "", "ID iz preglednika se odbacuje");
+  assert.equal((await post({ event: "app_heartbeat", uid: "inst_abcdefabcdef" })).blobs[5], "");
+  assert.equal((await post({ event: "selfhosted_heartbeat", uid: "inst_abcdefabcdef" })).blobs[5], "inst_abcdefabcdef");
+
+  for (const f of ["PRIVACY.hr.md", "PRIVACY.md"]) {
+    const txt = fs.readFileSync(path.join(ROOT, f), "utf8");
+    for (const word of ["app_active", "app_heartbeat", "selfhosted_heartbeat", "moje_rute_last_visit"]) assert.ok(txt.includes(word), `${f} mora opisati ${word}`);
+    assert.ok(!txt.includes("moje_rute_cohort"), `${f} ne smije spominjati ukinuti ID`);
+  }
 });
