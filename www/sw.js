@@ -201,7 +201,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const isAppScript = /(?:^|\/)app(?:-[a-z0-9]+)?\.js$/.test(url.pathname) || url.pathname.endsWith("/cloud-account.js");
+  const isAppScript = /(?:^|\/)app(?:-[a-z0-9]+)?\.js$/.test(url.pathname) || url.pathname.endsWith("/cloud-account.js") || url.pathname.endsWith("/cloud-config.js");
   if (isAppScript) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
@@ -219,7 +219,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith("/cloud-config.js") || url.pathname.endsWith("/primjeri.zip")) {
+  if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith("/primjeri.zip")) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
         fetch(new Request(req, { cache: "no-cache" }))
