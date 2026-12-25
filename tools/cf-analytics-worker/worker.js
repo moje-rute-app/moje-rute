@@ -14,10 +14,14 @@ const ALLOWED_EVENTS = new Set([
   "app_3d_flyover",
   "app_3d_cube",
   "app_share_card",
-  "app_stats_or_compare"
+  "app_stats_or_compare",
+  "app_explorer",
+  "app_route_open",
+  "app_error_cat"
 ]);
 
 const ALLOWED_LANGS = new Set(["hr", "en"]);
+const ALLOWED_DEVICES = new Set(["mobile", "desktop"]);
 
 function corsHeaders(origin, allowedOrigin) {
   const allow = origin === allowedOrigin ? origin : allowedOrigin;
@@ -74,11 +78,12 @@ async function handleEvent(request, env) {
   const lang = ALLOWED_LANGS.has(body?.lang) ? body.lang : "hr";
   const path = sanitizeStr(body?.path, 120, "/");
   const target = sanitizeStr(body?.target, 64, "");
+  const device = ALLOWED_DEVICES.has(body?.device) ? body.device : "";
 
   if (env.AE) {
     env.AE.writeDataPoint({
       indexes: [event],
-      blobs: [event, lang, path, target],
+      blobs: [event, lang, path, target, device],
       doubles: [1]
     });
   }

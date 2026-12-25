@@ -2,18 +2,151 @@
 """Ispis agregatnih događaja iz Cloudflare Analytics Enginea (moje_rute_cta).
 
 Koristi okolišne varijable CLOUDFLARE_API_TOKEN i CLOUDFLARE_ACCOUNT_ID.
+Opcija --html [putanja] generira lokalni vizualni HTML dashboard (zadano metrics-report.html).
 """
 
 from __future__ import annotations
 
+import argparse
+import html
 import json
 import os
 import sys
 import urllib.error
 import urllib.request
+from pathlib import Path
+
+
+def query_ae(account_id: str, token: str, sql: str) -> list[dict]:
+    req = urllib.request.Request(
+        f"https://api.cloudflare.com/client/v4/accounts/{account_id}/analytics_engine/sql",
+        data=sql.encode("utf-8"),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "text/plain"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read().decode("utf-8")).get("data", [])
+
+
+def render_html_dashboard(summary: list[dict], daily: list[dict], devices: list[dict], days: int) -> str:
+    by_ev: dict[str, int] = {}
+    by_lang: dict[str, int] = {}
+    for row in summary:
+        ev = str(row.get("event") or "")
+        cnt = int(float(row.get("total") or 0))
+        by_ev[ev] = by_ev.get(ev, 0) + cnt
+        if ev in ("app_session_demo", "app_session_own"):
+            lg = str(row.get("lang") or "hr")
+            by_lang[lg] = by_lang.get(lg, 0) + cnt
+
+    sess_own = by_ev.get("app_session_own", 0)
+    sess_demo = by_ev.get("app_session_demo", 0)
+    sess_total = sess_own + sess_demo
+    cta_total = by_ev.get("cta_demo", 0) + by_ev.get("cta_open_app", 0)
+    imports = by_ev.get("app_import_file", 0) + by_ev.get("app_import_zip", 0)
+    drives = by_ev.get("app_drive_connected", 0)
+
+    dev_counts = {str(r.get("device") or ""): int(float(r.get("total") or 0)) for r in devices}
+    mob = dev_counts.get("mobile", 0)
+    desk = dev_counts.get("desktop", 0)
+    dev_sum = mob + desk
+    dev_str = f"{round(mob * 100 / dev_sum)}% / {round(desk * 100 / dev_sum)}%" if dev_sum else "n/a"
+
+    lang_sum = by_lang.get("hr", 0) + by_lang.get("en", 0)
+    lang_str = (
+        f"{round(by_lang.get('hr', 0) * 100 / lang_sum)}% HR · {round(by_lang.get('en', 0) * 100 / lang_sum)}% EN"
+        if lang_sum
+        else "n/a"
+    )
+
+    feature_rows = [
+        ("Otvaranje rute (app_route_open)", by_ev.get("app_route_open", 0), "#38bdf8"),
+        ("Statistika / Usporedba", by_ev.get("app_stats_or_compare", 0), "#0ea5e9"),
+        ("3D Kocka & Flyover", by_ev.get("app_3d_cube", 0) + by_ev.get("app_3d_flyover", 0), "#f59e0b"),
+        ("Explorer kvadrati", by_ev.get("app_explorer", 0), "#a855f7"),
+        ("Uvoz datoteka / ZIP", imports, "#22c55e"),
+        ("Share Card PNG", by_ev.get("app_share_card", 0), "#ec4899"),
+        ("Google Drive spajanje", drives, "#10b981"),
+    ]
+    max_feat = max([v for _, v, _ in feature_rows] + [1])
+    feat_html = "\n".join(
+        f'<div class="bar-row"><div class="bar-lbl"><span>{html.escape(lbl)}</span><strong>{val}</strong></div>'
+        f'<div class="bar-track"><div class="bar-fill" style="width:{max(3, round(val * 100 / max_feat))}%;background:{col}"></div></div></div>'
+        for lbl, val, col in feature_rows
+    )
+
+    table_rows = "\n".join(
+        f"<tr><td><code>{html.escape(str(r.get('event') or ''))}</code></td>"
+        f"<td>{html.escape(str(r.get('lang') or ''))}</td>"
+        f"<td><code>{html.escape(str(r.get('path') or ''))}</code></td>"
+        f"<td><code>{html.escape(str(r.get('target') or ''))}</code></td>"
+        f"<td style='text-align:right;font-weight:700'>{int(float(r.get('total') or 0))}</td></tr>"
+        for r in summary
+    )
+
+    daily_rows = "\n".join(
+        f"<tr><td>{html.escape(str(r.get('day') or ''))}</td>"
+        f"<td><code>{html.escape(str(r.get('event') or ''))}</code></td>"
+        f"<td style='text-align:right'>{int(float(r.get('total') or 0))}</td></tr>"
+        for r in daily
+    )
+
+    return f"""<!DOCTYPE html>
+<html lang="hr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Moje Rute — Telemetrija ({days} d)</title>
+  <style>
+    body{{margin:0;padding:24px;background:#10141a;color:#e8eef6;font:14px/1.5 system-ui,-apple-system,sans-serif}}
+    .wrap{{max-width:1040px;margin:0 auto;display:grid;gap:18px}}
+    .kpis{{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}}
+    .card{{background:#141b24;border:1px solid #243041;border-radius:12px;padding:16px}}
+    .muted{{color:#9fb0c7;font-size:12px}}
+    .val{{font-size:24px;font-weight:800;margin:4px 0}}
+    .grid2{{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}}
+    .bar-row{{margin-bottom:10px}}
+    .bar-lbl{{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:4px}}
+    .bar-track{{height:8px;border-radius:99px;background:#0d1218;overflow:hidden}}
+    .bar-fill{{height:100%;border-radius:99px}}
+    table{{width:100%;border-collapse:collapse;font-size:12.5px}}
+    th,td{{padding:7px 8px;border-bottom:1px solid #222c3a;text-align:left}}
+    th{{color:#9fb0c7;font-weight:600}}
+    code{{background:#0d1218;padding:1px 5px;border-radius:4px;font-size:12px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div>
+      <h1 style="margin:0 0 4px;font-size:20px">Moje Rute — Agregatna telemetrija (zadnjih {days} dana)</h1>
+      <div class="muted">Izvor: <code>moje_rute_cta</code> · Bez kolačića, IP-a, GPS-a i osobnih identifikatora</div>
+    </div>
+    <div class="kpis">
+      <div class="card"><div class="muted">Sesije u /app/</div><div class="val">{sess_total}</div><div class="muted">{sess_own} vlastitih · {sess_demo} demo</div></div>
+      <div class="card"><div class="muted">CTA klikovi (landing)</div><div class="val" style="color:#38bdf8">{cta_total}</div><div class="muted">Demo: {by_ev.get('cta_demo',0)} · App: {by_ev.get('cta_open_app',0)}</div></div>
+      <div class="card"><div class="muted">Mobitel / Desktop</div><div class="val" style="color:#22c55e">{dev_str}</div><div class="muted">Mob: {mob} · Desk: {desk}</div></div>
+      <div class="card"><div class="muted">Jezik u /app/</div><div class="val" style="color:#f59e0b">{lang_str}</div><div class="muted">Uvozi: {imports} · Drive: {drives}</div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Korištenje funkcionalnosti</h2>{feat_html}</div>
+      <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Dnevni pregled</h2><table><thead><tr><th>Dan</th><th>Događaj</th><th style="text-align:right">Ukupno</th></tr></thead><tbody>{daily_rows}</tbody></table></div>
+    </div>
+    <div class="card">
+      <h2 style="margin:0 0 10px;font-size:15px">Svi događaji ({days} dana)</h2>
+      <table><thead><tr><th>Događaj</th><th>Jezik</th><th>Putanja</th><th>Oznaka</th><th style="text-align:right">Ukupno</th></tr></thead><tbody>{table_rows}</tbody></table>
+    </div>
+  </div>
+</body>
+</html>
+"""
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Izvještaj za moje_rute_cta (Cloudflare Analytics Engine)")
+    parser.add_argument("days", nargs="?", type=int, default=30, help="Broj dana unatrag (zadano 30)")
+    parser.add_argument("--html", nargs="?", const="metrics-report.html", default=None, help="Spremi lokalni HTML dashboard")
+    args = parser.parse_args()
+
     token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
     account_id = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "").strip()
     missing = [
@@ -25,22 +158,32 @@ def main() -> int:
         print(f"Nedostaje okolišna varijabla: {', '.join(missing)}.", file=sys.stderr)
         return 2
 
-    days = int(sys.argv[1]) if len(sys.argv) > 1 else 30
-    sql = (
+    days = max(1, int(args.days))
+    sql_summary = (
         "SELECT index1 AS event, blob2 AS lang, blob3 AS path, blob4 AS target, "
         "SUM(_sample_interval * double1) AS total "
         f"FROM moje_rute_cta WHERE timestamp >= NOW() - INTERVAL '{days}' DAY "
         "GROUP BY event, lang, path, target ORDER BY total DESC LIMIT 100"
     )
-    req = urllib.request.Request(
-        f"https://api.cloudflare.com/client/v4/accounts/{account_id}/analytics_engine/sql",
-        data=sql.encode("utf-8"),
-        headers={"Authorization": f"Bearer {token}", "Content-Type": "text/plain"},
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            data = json.loads(resp.read().decode("utf-8")).get("data", [])
+        data = query_ae(account_id, token, sql_summary)
+        if args.html:
+            sql_daily = (
+                "SELECT toDate(timestamp) AS day, index1 AS event, SUM(_sample_interval * double1) AS total "
+                f"FROM moje_rute_cta WHERE timestamp >= NOW() - INTERVAL '{days}' DAY "
+                "GROUP BY day, event ORDER BY day DESC, total DESC LIMIT 120"
+            )
+            sql_dev = (
+                "SELECT blob5 AS device, SUM(_sample_interval * double1) AS total "
+                f"FROM moje_rute_cta WHERE timestamp >= NOW() - INTERVAL '{days}' DAY "
+                "GROUP BY device ORDER BY total DESC LIMIT 10"
+            )
+            daily = query_ae(account_id, token, sql_daily)
+            devices = query_ae(account_id, token, sql_dev)
+            out_path = Path(args.html)
+            out_path.write_text(render_html_dashboard(data, daily, devices, days), encoding="utf-8")
+            print(f"HTML dashboard spremljen: {out_path}")
+            return 0
     except (urllib.error.URLError, TimeoutError, json.JSONDecodeError) as exc:
         print(f"GREŠKA: {exc}", file=sys.stderr)
         return 1
