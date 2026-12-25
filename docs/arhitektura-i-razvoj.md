@@ -13,6 +13,7 @@ Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanill
 ├── docs/                        # MkDocs Material dokumentacija (HR u docs/, EN u docs/en/)
 ├── www/
 │   ├── index.html               # PWA školjka, stilovi i strogi CSP
+│   ├── app-core.js              # Prvi dio aplikacije: verzija, konstante, demo/app način rada, jezik (učitava se prije app.js)
 │   ├── app.js                   # Logika aplikacije (2D Canvas, 3D Kocka/Flyover, parseri, i18n, jedinice, IndexedDB)
 │   ├── cloud-account.js         # Google Identity Services i sync Drive appDataFolder trezora
 │   ├── cloud-config.example.js  # Predložak; stvarni cloud-config.js generira pages.yml (nije u repou)
@@ -31,7 +32,7 @@ Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanill
 
 ## Sigurnosne mjere u kodu
 
-* **CSP i SRI:** stroga *Content-Security-Policy* meta oznaka bez `'unsafe-inline'` u `script-src` (JS je izdvojen u `www/app.js`), `unpkg.com` sužen na točne putanje (`leaflet@1.9.4/`, `maplibre-gl@5.24.2/`, `three@0.147.0/`), bez `cloudflareinsights.com` unutar same aplikacije (`/app/` i *self-hosted* — Cloudflare Web Analytics beacon svjesno se učitava isključivo na landing stranici `/` i u `/docs/`, uz preporuku budućeg izdvajanja `/app/` na zasebnu poddomenu), te `sha384` Subresource Integrity (SRI) za sve vanjske CDN resurse.
+* **CSP i SRI:** stroga *Content-Security-Policy* meta oznaka bez `'unsafe-inline'` u `script-src` (JS je izdvojen u `www/app-core.js` i `www/app.js`), `unpkg.com` sužen na točne putanje (`leaflet@1.9.4/`, `maplibre-gl@5.24.2/`, `three@0.147.0/`), bez `cloudflareinsights.com` unutar same aplikacije (`/app/` i *self-hosted* — Cloudflare Web Analytics beacon svjesno se učitava isključivo na landing stranici `/` i u `/docs/`, uz preporuku budućeg izdvajanja `/app/` na zasebnu poddomenu), te `sha384` Subresource Integrity (SRI) za sve vanjske CDN resurse.
 * **Asinkroni sync i slanje ruta na Garmin (`Course` payload):** `POST /api/sync-garmin` vraća `202 Accepted` s `job_id`, dok `GET /api/sync-status` vraća živi napredak (`running` / `done` / `error`). Kod slanja planirane rute (`push_to_garmin_connect`), iz `import_course()` odgovora uklanjaju se sva `None` polja i dopunjuju obavezna Garmin Connect polja:
 
 ```json
