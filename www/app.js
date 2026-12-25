@@ -912,12 +912,6 @@
       return descriptors.length;
     }
 
-    async function extractZipFiles(buf) {
-      const out = [];
-      await iterateZipEntries(buf, (ent) => { out.push({ name: ent.name, fullPath: ent.fullPath, buffer: ent.buffer }); });
-      return out;
-    }
-
     function normalizeCategory(c, ty = "", cm = undefined, cmSrc = undefined) {
       const cStr = String(c || "").trim();
       const tyLow = String(ty || "").trim().toLowerCase();
@@ -1207,10 +1201,6 @@
       if (rLen > 0 && vLen === 0) return false;
       if (vLen < rLen) return false;
       return true;
-    }
-
-    function mergeRouteVaults(localRoutes, remoteRoutes, localTombstones = []) {
-      return mergeRouteVaultState(localRoutes, remoteRoutes, localTombstones).activeRoutes;
     }
 
     function buildRouteImportDedupKey(r) {

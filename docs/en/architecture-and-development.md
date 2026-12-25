@@ -19,7 +19,7 @@ The project is deliberately built without heavy frontend build tools (*no-bundle
 │   ├── sw.js                    # Service Worker (network-first for the app and primjeri.zip, tile cache)
 │   ├── manifest.webmanifest     # PWA manifest (start_url: ./?app=1)
 │   ├── primjeri.zip             # Sample pack with 3 GPX routes
-│   ├── tracks_data.demo.js      # 12 demo activities + 2 planned routes
+│   ├── tracks_data.demo.js      # 11 demo activities + 2 planned routes
 │   └── tracks_data.example.js   # Empty stub for a static deploy without 404
 ├── api_server.py                # Python stdlib HTTP API (127.0.0.1:8089, /api/* only) and safe GPX/FIT/TCX/KML/KMZ upload
 ├── sync_garmin_map.py           # Garmin Connect sync, parsers, privacy zones, gap-bridging, OSRM & Open-Meteo
@@ -55,7 +55,7 @@ The project is deliberately built without heavy frontend build tools (*no-bundle
 * **Fail-closed API, Host/Origin check & CSRF:** `api_server.py` requires `MOJE_RUTE_API_TOKEN` (`≥ 32` characters, rejects default weak strings; `--insecure-no-auth` only on `127.0.0.1`/`::1`), checks `Host` and `Origin` (`host:port`) against `MOJE_RUTE_ALLOWED_HOSTS` (DNS rebinding protection), ignores `X-Forwarded-Host` without `MOJE_RUTE_TRUSTED_PROXY=1` and checks `Sec-Fetch-Site`.
 * **Docker isolation (`.dockerignore`):** the container runs as unprivileged `10001:10001`, and `.dockerignore` keeps personal data (`tracks_data.js`, `.garminconnect/`, `.env`, `routes.local.json`, `deploy/.htpasswd`) out of the image.
 * **XXE and path traversal protection:** `defusedxml`, blocking XML external entities (`DOCTYPE` / `ENTITY`), safe extraction of `.kmz` / `.zip` archives with size limits and path checks within allowed directories.
-* **Data sanitization:** import into `IndexedDB` and merging through `mergeRouteVaults()` filter allowed fields and do not use unchecked HTML in popups/tooltips.
+* **Data sanitization:** import into `IndexedDB` and merging through `mergeRouteVaultState()` filter allowed fields and do not use unchecked HTML in popups/tooltips.
 
 ## Running Tests
 

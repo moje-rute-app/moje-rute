@@ -26,7 +26,7 @@ description: "Documentation for My Routes: a free open-source PWA map of all you
 ## Quick Start Without a Server
 
 1. Open the static app: [Demo](../../app/?demo=1&lang=en) with built-in demo routes or [Open app](../../app/?app=1&lang=en) for an empty workspace (locally: `python3 -m http.server 8000 -d www`).
-2. Browse the built-in **12 demo activities** and **2 planned routes** with elevation profiles and 3D terrain.
+2. Browse the built-in **11 demo activities** and **2 planned routes** with elevation profiles and 3D terrain.
 3. Click **+ Upload** to import your own `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.json` files or a full Garmin/Strava `.zip` export — or use the 3-route sample pack (`primjeri.zip`) if you don't have a file on hand. Everything stays local in your browser.
 
 ## Install as an App (PWA)
