@@ -134,6 +134,24 @@ if (!swSrc.includes("Promise.allSettled")) {
   assert.equal(await page.locator("#homeMapCountBadge").innerText(), "11 ruta na karti");
   assert.deepEqual(errors, []);
   console.log("ok - offline 2: nadogradnja s 500 ne ruši postojeći offline cache");
+
+  // 3. Nova stranica stigne, a njezin app.js ne: offline se mora vratiti stara, potpuna verzija.
+  await context.setOffline(false);
+  server = await startServer(PORT);
+  const oldHtml = fs.readFileSync(path.join(site, "index.html"), "utf8");
+  const nextHtml = oldHtml.replace(/(app(?:-[a-z0-9]+)?\.js)\?v=[a-f0-9]+/g, "$1?v=ffffffff");
+  assert.notEqual(nextHtml, oldHtml);
+  fs.writeFileSync(path.join(site, "index.html"), nextHtml);
+  failFile = "/app.js";
+  await page.goto(`${ORIGIN}/`);
+  failFile = "";
+  await new Promise((r) => server.close(r));
+  await context.setOffline(true);
+  errors.length = 0;
+  await page.goto(`${ORIGIN}/`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => typeof APP_VERSION !== "undefined", null, { timeout: 10000 });
+  assert.deepEqual(errors, []);
+  console.log("ok - offline 3: nova stranica bez app.js ne ostaje u offline cacheu");
 } else {
   console.log("ok - offline 2: preskočeno do koraka C1 (sw.js još koristi Promise.allSettled)");
 }

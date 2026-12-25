@@ -625,8 +625,8 @@ test("Service worker: app.js i index.html su network-first, CACHE_NAME sadrzi sh
     const partHash = crypto.createHash("sha256").update(partBytes).digest("hex").slice(0, 8);
     assert.ok(html.includes(`${p.file}?v=${partHash}`), `index.html mora verzionirati ${p.file}?v=${partHash}`);
     assert.ok(
-      swCode.includes(`"./${p.file}?v=${partHash}"`) || swCode.includes(`"./${p.file}"`),
-      `sw.js STATIC_ASSETS mora sadržavati ./${p.file}`
+      swCode.includes(`"./${p.file}?v=${partHash}"`),
+      `sw.js STATIC_ASSETS mora sadržavati ./${p.file}?v=${partHash}`
     );
   }
   assert.ok(html.includes(`cloud-account.js?v=${accHash}`), `index.html mora verzionirati cloud-account.js?v=${accHash}`);

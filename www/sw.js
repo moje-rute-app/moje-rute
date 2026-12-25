@@ -40,14 +40,15 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     Promise.all([
       caches.open(CACHE_NAME).then((cache) =>
+        // Prvo dohvati sve, pa tek onda spremi: neuspjela instalacija ne smije dirati cache stare verzije.
         Promise.all(
           STATIC_ASSETS.map((u) =>
             fetch(new Request(u, { cache: "reload" })).then((r) => {
               if (!r || !r.ok) throw new Error(`Asset fetch failed: ${u} (${r ? r.status : 0})`);
-              return cache.put(u, r);
+              return r;
             })
           )
-        )
+        ).then((all) => Promise.all(all.map((r, i) => cache.put(STATIC_ASSETS[i], r))))
       ),
       caches
         .open(DATA_CACHE)
@@ -224,7 +225,8 @@ self.addEventListener("fetch", (event) => {
       caches.open(CACHE_NAME).then((cache) =>
         fetch(new Request(req, { cache: "no-cache" }))
           .then((res) => {
-            if (res && res.ok) {
+            // HTML sprema samo instalacija, zajedno sa svojim dijelovima; inače offline ostane nova stranica bez app.js.
+            if (res && res.ok && url.pathname.endsWith("/primjeri.zip")) {
               cache.put(req, res.clone()).then(() => pruneCache(cache, MAX_APP_CACHE_ENTRIES)).catch(() => {});
             }
             return res;
@@ -240,7 +242,8 @@ self.addEventListener("fetch", (event) => {
       cache.match(req).then((cached) => {
         const net = fetch(req)
           .then((res) => {
-            if (res && res.ok) {
+            // HTML sprema samo instalacija, zajedno sa svojim dijelovima; inače offline ostane nova stranica bez app.js.
+            if (res && res.ok && url.pathname.endsWith("/primjeri.zip")) {
               cache.put(req, res.clone()).then(() => pruneCache(cache, MAX_APP_CACHE_ENTRIES)).catch(() => {});
             }
             return res;
