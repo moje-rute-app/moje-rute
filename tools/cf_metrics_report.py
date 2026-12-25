@@ -39,6 +39,8 @@ def render_html_dashboard(
 ) -> str:
     by_ev: dict[str, int] = {}
     by_lang: dict[str, int] = {}
+    import_formats: dict[str, int] = {}
+    error_cats: dict[str, int] = {}
     ret_new = 0
     ret_back = 0
     for row in summary:
@@ -53,6 +55,10 @@ def render_html_dashboard(
                 ret_new += cnt
             elif tgt == "returning":
                 ret_back += cnt
+        elif ev in ("app_import_file", "app_import_zip") and tgt:
+            import_formats[tgt] = import_formats.get(tgt, 0) + cnt
+        elif ev == "app_error_cat" and tgt:
+            error_cats[tgt] = error_cats.get(tgt, 0) + cnt
 
     sess_own = by_ev.get("app_session_own", 0)
     sess_demo = by_ev.get("app_session_demo", 0)
@@ -106,6 +112,29 @@ def render_html_dashboard(
         for r in daily
     )
 
+    deep_actions = (
+        by_ev.get("app_route_open", 0)
+        + by_ev.get("app_stats_or_compare", 0)
+        + by_ev.get("app_3d_cube", 0)
+        + by_ev.get("app_3d_flyover", 0)
+        + by_ev.get("app_explorer", 0)
+        + imports
+        + by_ev.get("app_share_card", 0)
+    )
+    funnel_rows = [
+        ("Klikovi na landing CTA (Demo + App)", cta_total, "#007cc3"),
+        ("Ulazi u /app/ (vlastite + demo)", sess_total, "#38bdf8"),
+        ("Duboke akcije u /app/ (rute, 3D, stats, uvoz)", deep_actions, "#22c55e"),
+    ]
+    max_funnel = max([v for _, v, _ in funnel_rows] + [1])
+    funnel_html = "\n".join(
+        f'<div class="bar-row"><div class="bar-lbl"><span>{html.escape(lbl)}</span><strong>{val}</strong></div>'
+        f'<div class="bar-track"><div class="bar-fill" style="width:{max(3, round(val * 100 / max_funnel))}%;background:{col}"></div></div></div>'
+        for lbl, val, col in funnel_rows
+    )
+    fmt_summary = " · ".join(f"{html.escape(k.upper())}: {v}" for k, v in sorted(import_formats.items(), key=lambda x: -x[1])) or "nema podataka"
+    err_summary = " · ".join(f"{html.escape(k)}: {v}" for k, v in sorted(error_cats.items(), key=lambda x: -x[1])) or "0 grešaka"
+
     sh_list = selfhosted or []
     sh_active = sum(1 for r in sh_list if str(r.get("active_24h") or "") == "1")
     sh_rows = "\n".join(
@@ -152,15 +181,24 @@ def render_html_dashboard(
     <div class="kpis">
       <div class="card"><div class="muted">Aktivne sesije (15 min)</div><div class="val" style="color:#22c55e">{active_15m}</div><div class="muted">heartbeat + ulazi u /app/</div></div>
       <div class="card"><div class="muted">Sesije u /app/ ({days} d)</div><div class="val">{sess_total}</div><div class="muted">{sess_own} vlastitih · {sess_demo} demo</div></div>
+      <div class="card"><div class="muted">CTA klikovi (landing)</div><div class="val" style="color:#38bdf8">{cta_total}</div><div class="muted">Demo: {by_ev.get('cta_demo',0)} · App: {by_ev.get('cta_open_app',0)}</div></div>
       <div class="card"><div class="muted">Jedinstveni (procjena)</div><div class="val" style="color:#f59e0b">~{uniq_users}</div><div class="muted">7d rotirajući ID · Novi/Povr: {ret_str}</div></div>
       <div class="card"><div class="muted">Mobitel / Desktop</div><div class="val" style="color:#38bdf8">{dev_str}</div><div class="muted">Mob: {mob} · Desk: {desk} · Jezik: {lang_str}</div></div>
       <div class="card"><div class="muted">Self-hosted (opt-in)</div><div class="val" style="color:#a855f7">{sh_active} / {len(sh_list)}</div><div class="muted">aktivne (&lt;24h) / ukupno prijavljenih</div></div>
     </div>
     <div class="grid2">
+      <div class="card">
+        <h2 style="margin:0 0 12px;font-size:15px">Lijevak korištenja (Landing → App)</h2>
+        {funnel_html}
+        <div class="muted" style="margin-top:10px">Formati uvoza: <code>{fmt_summary}</code></div>
+        <div class="muted" style="margin-top:4px">Kategorije grešaka: <code>{err_summary}</code></div>
+      </div>
       <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Korištenje funkcionalnosti</h2>{feat_html}</div>
-      <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Self-hosted instalacije (opt-in)</h2><table><thead><tr><th>Instanca</th><th>Verzija</th><th>Zadnje viđeno</th><th>Status</th></tr></thead><tbody>{sh_rows}</tbody></table></div>
     </div>
-    <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Dnevni pregled</h2><table><thead><tr><th>Dan</th><th>Događaj</th><th style="text-align:right">Ukupno</th></tr></thead><tbody>{daily_rows}</tbody></table></div>
+    <div class="grid2">
+      <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Self-hosted instalacije (opt-in)</h2><table><thead><tr><th>Instanca</th><th>Verzija</th><th>Zadnje viđeno</th><th>Status</th></tr></thead><tbody>{sh_rows}</tbody></table></div>
+      <div class="card"><h2 style="margin:0 0 12px;font-size:15px">Dnevni pregled</h2><table><thead><tr><th>Dan</th><th>Događaj</th><th style="text-align:right">Ukupno</th></tr></thead><tbody>{daily_rows}</tbody></table></div>
+    </div>
     <div class="card">
       <h2 style="margin:0 0 10px;font-size:15px">Svi događaji ({days} dana)</h2>
       <table><thead><tr><th>Događaj</th><th>Jezik</th><th>Putanja</th><th>Oznaka</th><th style="text-align:right">Ukupno</th></tr></thead><tbody>{table_rows}</tbody></table>
