@@ -45,7 +45,7 @@ def sync_targets(ver: str, check_only: bool = False) -> list[str]:
             ],
         ),
         (
-            ROOT / "www" / "app.js",
+            ROOT / "www" / "app-core.js",
             [
                 (r'(const APP_VERSION = "v)\d+\.\d+\.\d+(";)', rf"\g<1>{ver}\g<2>"),
             ],

@@ -6,7 +6,7 @@ const SHARE_CACHE = "moje-rute-share-v1";
 const SHARE_MAX_FILES = 20;
 const MAX_TILE_CACHE_ENTRIES = 1200;
 const MAX_APP_CACHE_ENTRIES = 80;
-const STATIC_ASSETS = ["./", "./index.html", "./app.js?v=f69e2010", "./cloud-account.js?v=803db6dd", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
+const STATIC_ASSETS = ["./", "./index.html", "./app-core.js?v=36ff92fe", "./app.js?v=cb5802bf", "./cloud-account.js?v=803db6dd", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 const CDN_HOSTS = ["unpkg.com"];
 const TILE_HOSTS = [
   "mt0.google.com", "mt1.google.com", "mt2.google.com", "mt3.google.com",
