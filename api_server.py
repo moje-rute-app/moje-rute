@@ -929,6 +929,28 @@ def _rollback_planned_write(
             meta_file.unlink(missing_ok=True)
 
 
+def _rollback_planned_delete(
+    gpx_path: Path,
+    trashed_gpx: Path | None,
+    meta_file: Path,
+    prev_meta_bytes: bytes | None,
+) -> None:
+    if trashed_gpx is not None:
+        os.replace(trashed_gpx, gpx_path)
+    if prev_meta_bytes is not None:
+        _atomic_write_bytes(meta_file, prev_meta_bytes)
+
+
+def _load_overrides() -> dict[str, dict[str, Any]]:
+    """Učitaj ručne izmjene; nečitljiva datoteka je greška, nikad prazan skup (prepisala bi ranije izmjene)."""
+    if not OVERRIDES_FILE.exists():
+        return {}
+    overrides = json.loads(OVERRIDES_FILE.read_text(encoding="utf-8"))
+    if not isinstance(overrides, dict):
+        raise ValueError("očekivan je JSON objekt")
+    return overrides
+
+
 def _sync_timeout_seconds(incremental: bool, latest: bool, planned_only: bool) -> int:
     if latest or planned_only:
         raw = os.environ.get("MOJE_RUTE_SHORT_SYNC_TIMEOUT", "180").strip()
@@ -1513,20 +1535,31 @@ class ApiHandler(BaseHTTPRequestHandler):
             return
         with acquire_sync_lock(timeout_s=2.0):
             gpx_path = PLANNED_DIR / f"{stem}.gpx"
-            if gpx_path.exists():
-                gpx_path.unlink()
             meta_file = PLANNED_DIR / "meta.json"
-            if meta_file.exists():
-                meta = json.loads(meta_file.read_text(encoding="utf-8"))
-                if stem in meta:
-                    del meta[stem]
-                    _atomic_write_text(meta_file, json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
+            trashed_gpx: Path | None = None
+            prev_meta_bytes: bytes | None = None
             try:
+                if gpx_path.exists():
+                    # Preimenovanje umjesto brisanja: sync više ne vidi *.gpx, a sadržaj
+                    # ostaje na disku i ako se proces prekine usred synca.
+                    trash_path = gpx_path.with_name(f"{gpx_path.name}.deleted")
+                    os.replace(gpx_path, trash_path)
+                    trashed_gpx = trash_path
+                if meta_file.exists():
+                    meta_bytes = meta_file.read_bytes()
+                    meta = json.loads(meta_bytes.decode("utf-8"))
+                    if stem in meta:
+                        del meta[stem]
+                        prev_meta_bytes = meta_bytes
+                        _atomic_write_text(meta_file, json.dumps(meta, ensure_ascii=False, indent=2) + "\n")
                 summary = run_sync_script(planned_only=True)
             except Exception as exc:
                 print(f"[api] Sync nakon brisanja greška: {exc}", file=sys.stderr, flush=True)
-                self._send_json(500, {"ok": False, "error": "Regeneracija karte nakon brisanja nije uspjela"})
+                _rollback_planned_delete(gpx_path, trashed_gpx, meta_file, prev_meta_bytes)
+                self._send_json(500, {"ok": False, "error": "Regeneracija karte nije uspjela; brisanje je poništeno"})
                 return
+            if trashed_gpx is not None:
+                trashed_gpx.unlink(missing_ok=True)
         self._send_json(200, {"ok": True, "summary": summary})
 
     def _handle_update_activity(self, body: dict[str, Any]) -> None:
@@ -1571,6 +1604,17 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._send_json(404, {"ok": False, "error": f"Ruta '{rid}' nije pronađena"})
                 return
 
+            # Prije Garmina: ako se ranije izmjene ne mogu pročitati, ne mijenjaj ništa nigdje.
+            try:
+                overrides = _load_overrides()
+            except (OSError, ValueError) as exc:
+                print(f"[api] Greška čitanja {OVERRIDES_FILE.name}: {exc}", file=sys.stderr, flush=True)
+                self._send_json(500, {
+                    "ok": False,
+                    "error": f"Datoteka {OVERRIDES_FILE.name} je oštećena ili nečitljiva; izmjena nije spremljena",
+                })
+                return
+
             is_planned = target.get("c") == "planned"
             is_garmin_act = (not is_planned) and bool(re.fullmatch(r"\d+", rid))
 
@@ -1601,20 +1645,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                 target["cm"] = 1 if body.get("cm") else 0
                 target["cm_src"] = "manual"
 
-            overrides: dict[str, dict[str, Any]] = {}
-            if OVERRIDES_FILE.exists():
-                try:
-                    overrides = json.loads(OVERRIDES_FILE.read_text(encoding="utf-8"))
-                except Exception:
-                    overrides = {}
             ov_entry: dict[str, Any] = {"n": target["n"], "ty": target.get("ty"), "c": target.get("c")}
             if "cm" in target:
                 ov_entry["cm"] = 1 if target.get("cm") else 0
                 ov_entry["cm_src"] = target.get("cm_src") or "manual"
             overrides[rid] = ov_entry
-            tmp_ov = OVERRIDES_FILE.with_suffix(".json.tmp")
-            tmp_ov.write_text(json.dumps(overrides, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            os.replace(tmp_ov, OVERRIDES_FILE)
+            _atomic_write_text(OVERRIDES_FILE, json.dumps(overrides, ensure_ascii=False, indent=2) + "\n")
 
             if rid.startswith("plan_"):
                 stem = rid[5:]
@@ -1633,13 +1669,11 @@ class ApiHandler(BaseHTTPRequestHandler):
             summary["commute_km"] = round(sum(float(x.get("km") or 0.0) for x in tracks_list if x.get("cm")), 1)
             payload["summary"] = summary
 
-            tmp_js = TRACKS_JS_FILE.with_suffix(".js.tmp")
-            tmp_js.write_text(
+            _atomic_write_text(
+                TRACKS_JS_FILE,
                 "window.GARMIN_MAP_DATA = " + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n",
-                encoding="utf-8",
+                mode=get_data_file_mode(),
             )
-            os.chmod(tmp_js, get_data_file_mode())
-            os.replace(tmp_js, TRACKS_JS_FILE)
 
         self._send_json(200, {
             "ok": True,

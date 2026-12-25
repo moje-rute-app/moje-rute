@@ -1210,6 +1210,96 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertFalse(res.get("ok"))
         self.assertFalse((api_server.PLANNED_DIR / "Koruptirani_Meta.gpx").exists(), "Korumpirani meta.json ne smije ostaviti .gpx siroče")
 
+    def _write_garmin_activity(self) -> None:
+        api_server.TRACKS_JS_FILE.write_text(
+            'window.GARMIN_MAP_DATA = {"summary":{"total":1},"tracks":[{"id":"123","n":"Stari naziv","c":"walk","ty":"walking","km":2.5}],"planned":[]};\n',
+            encoding="utf-8",
+        )
+
+    def test_update_activity_with_unreadable_overrides_changes_nothing(self) -> None:
+        self._write_garmin_activity()
+        tracks_before = api_server.TRACKS_JS_FILE.read_bytes()
+        for broken in (b'{"111": {"n": "Ranija izmjena"}, "222": {"n": ', b"", b'["nije objekt"]', b"\xff\xfe"):
+            with self.subTest(broken=broken):
+                api_server.OVERRIDES_FILE.write_bytes(broken)
+                with mock.patch.object(api_server, "has_garmin_tokenstore", return_value=True), \
+                        mock.patch.object(api_server, "Garmin") as garmin_cls:
+                    code, res = self._req(
+                        "POST",
+                        "/api/update-activity",
+                        {"id": "123", "name": "Novi naziv", "activity_type": "hiking", "sync_garmin": True},
+                    )
+                self.assertEqual(code, 500)
+                self.assertFalse(res["ok"])
+                self.assertIn("activity_overrides.json", res["error"])
+                garmin_cls.assert_not_called()
+                self.assertEqual(api_server.OVERRIDES_FILE.read_bytes(), broken)
+                self.assertEqual(api_server.TRACKS_JS_FILE.read_bytes(), tracks_before)
+
+    def test_update_activity_keeps_earlier_overrides_and_file_modes(self) -> None:
+        self._write_garmin_activity()
+        api_server.OVERRIDES_FILE.write_text('{"111": {"n": "Ranija izmjena"}}', encoding="utf-8")
+        written: list[Path] = []
+        real_write = api_server._atomic_write_text
+
+        def _spy(path: Path, *args, **kwargs) -> None:  # type: ignore[no-untyped-def]
+            written.append(path)
+            real_write(path, *args, **kwargs)
+
+        # Umask 0 dokazuje da prava dolaze iz eksplicitnog chmoda, a ne iz okoline.
+        old_umask = os.umask(0)
+        try:
+            with mock.patch.dict(os.environ, {"MOJE_RUTE_DATA_FILE_MODE": "0644"}), \
+                    mock.patch.object(api_server, "_atomic_write_text", side_effect=_spy):
+                code, _ = self._req(
+                    "POST",
+                    "/api/update-activity",
+                    {"id": "123", "name": "Novi naziv", "activity_type": "hiking", "sync_garmin": False},
+                )
+        finally:
+            os.umask(old_umask)
+        self.assertEqual(code, 200)
+        overrides = json.loads(api_server.OVERRIDES_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(overrides["111"], {"n": "Ranija izmjena"})
+        self.assertEqual(overrides["123"]["n"], "Novi naziv")
+        self.assertIn("Novi naziv", api_server.TRACKS_JS_FILE.read_text(encoding="utf-8"))
+        self.assertEqual(written, [api_server.OVERRIDES_FILE, api_server.TRACKS_JS_FILE])
+        self.assertEqual(list(self.base.rglob("*.tmp")), [])
+        if os.name != "nt":
+            self.assertEqual(api_server.OVERRIDES_FILE.stat().st_mode & 0o777, 0o640)
+            self.assertEqual(api_server.TRACKS_JS_FILE.stat().st_mode & 0o777, 0o644)
+
+    def test_failed_delete_restores_gpx_and_meta(self) -> None:
+        api_server.PLANNED_DIR.mkdir(parents=True, exist_ok=True)
+        gpx_file = api_server.PLANNED_DIR / "Moja_ruta.gpx"
+        meta_file = api_server.PLANNED_DIR / "meta.json"
+        gpx_file.write_bytes(b"<gpx>original</gpx>")
+        good_meta = b'{"Moja_ruta": {"n": "Moja ruta"}, "Druga": {"n": "Druga"}}'
+
+        for meta_bytes in (good_meta, b"{corrupt-json"):
+            with self.subTest(meta=meta_bytes):
+                meta_file.write_bytes(meta_bytes)
+                with mock.patch.object(api_server, "run_sync_script", side_effect=RuntimeError("boom")):
+                    code, res = self._req("POST", "/api/delete-planned", {"id": "plan_Moja_ruta"})
+                self.assertEqual(code, 500)
+                self.assertFalse(res["ok"])
+                self.assertTrue(gpx_file.exists(), "Neuspjelo brisanje ne smije obrisati GPX")
+                self.assertEqual(gpx_file.read_bytes(), b"<gpx>original</gpx>")
+                self.assertEqual(meta_file.read_bytes(), meta_bytes)
+                self.assertEqual(sorted(p.name for p in api_server.PLANNED_DIR.iterdir()), ["Moja_ruta.gpx", "meta.json"])
+
+        meta_file.write_bytes(good_meta)
+
+        def _sync_sees_route_gone(**_kwargs) -> dict:  # type: ignore[no-untyped-def]
+            self.assertEqual(list(api_server.PLANNED_DIR.glob("*.gpx")), [])
+            return {"planned_count": 0}
+
+        with mock.patch.object(api_server, "run_sync_script", side_effect=_sync_sees_route_gone):
+            code_ok, _ = self._req("POST", "/api/delete-planned", {"id": "plan_Moja_ruta"})
+        self.assertEqual(code_ok, 200)
+        self.assertEqual([p.name for p in api_server.PLANNED_DIR.iterdir()], ["meta.json"])
+        self.assertEqual(json.loads(meta_file.read_text(encoding="utf-8")), {"Druga": {"n": "Druga"}})
+
     def test_sync_without_garmin_reports_error_when_planned_only_fails(self) -> None:
         api_server.PLANNED_DIR.mkdir(parents=True, exist_ok=True)
         (api_server.PLANNED_DIR / "lokalna.gpx").write_text("<gpx/>", encoding="utf-8")
