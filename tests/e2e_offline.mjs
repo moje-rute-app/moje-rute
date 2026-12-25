@@ -1,0 +1,133 @@
+// E2E Offline:
+// 1. Prvi posjet online -> gašenje servera -> reload: aplikacija se mora dignuti iz SW cachea.
+// 2. Nadogradnja stare verzije u novu uz jednu datoteku koja vrati 500:
+//    stara verzija mora ostati upotrebljiva offline (aktivira se tek kad SW provjerava r.ok u C1;
+//    dotad se na mainu provjerava osnovni offline rad).
+//
+// Pokretanje:
+//   VENDOR_DIR=/put/do/node_modules node tests/e2e_offline.mjs
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+
+const ROOT = path.resolve(import.meta.dirname, "..");
+const VENDOR = process.env.VENDOR_DIR || "";
+
+const site = fs.mkdtempSync(path.join(os.tmpdir(), "mr-offline-"));
+fs.cpSync(path.join(ROOT, "www"), site, { recursive: true });
+fs.writeFileSync(path.join(site, "cloud-config.js"), "/* offline test */\n");
+
+let failFile = "";
+const MIME = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".json": "application/json",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".webmanifest": "application/manifest+json"
+};
+
+function startServer(port = 0) {
+  const srv = http.createServer((req, res) => {
+    const u = new URL(req.url, "http://x");
+    if (failFile && u.pathname === failFile) {
+      res.writeHead(500);
+      res.end("Injected 500");
+      return;
+    }
+    let p = path.join(site, decodeURIComponent(u.pathname));
+    if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, "index.html");
+    if (!p.startsWith(site) || !fs.existsSync(p)) {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    res.writeHead(200, { "Content-Type": MIME[path.extname(p)] || "application/octet-stream" });
+    fs.createReadStream(p).pipe(res);
+  });
+  return new Promise((resolve) => srv.listen(port, "127.0.0.1", () => resolve(srv)));
+}
+
+let server = await startServer(0);
+const PORT = server.address().port;
+const ORIGIN = `http://127.0.0.1:${PORT}`;
+
+async function wire(context) {
+  await context.route(/accounts\.google\.com|googleapis\.com/, (route) => route.fulfill({ status: 401, json: {} }));
+  if (VENDOR) {
+    const map = { "leaflet@1.9.4/": "leaflet/", "maplibre-gl@5.24.2/": "maplibre-gl/", "three@0.147.0/": "three/" };
+    await context.route("https://unpkg.com/**", (route) => {
+      const rest = route.request().url().replace("https://unpkg.com/", "");
+      const key = Object.keys(map).find((k) => rest.startsWith(k));
+      if (!key) return route.fulfill({ status: 404 });
+      const file = path.join(VENDOR, map[key], rest.slice(key.length));
+      const type = file.endsWith(".css") ? "text/css" : "text/javascript";
+      return route.fulfill({ contentType: type, body: fs.readFileSync(file), headers: { "Access-Control-Allow-Origin": "*" } });
+    });
+  }
+  await context.route(/arcgisonline|openstreetmap|opentopomap|waymarkedtrails|google\.com\/vt|amazonaws|open-meteo|cloudflareinsights/, (r) => r.fulfill({ status: 204, body: "" }));
+}
+
+const browser = await chromium.launch();
+const context = await browser.newContext({ locale: "hr-HR", viewport: { width: 1280, height: 800 } });
+await wire(context);
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+
+// 1. Prvi posjet online -> čekaj aktivni Service Worker -> ugasi server -> reload
+await page.goto(`${ORIGIN}/index.html?demo=1`);
+await page.waitForFunction(() => typeof TRACKS !== "undefined" && TRACKS.length > 0);
+await page.evaluate(async () => {
+  await navigator.serviceWorker.ready;
+  const start = Date.now();
+  while (!navigator.serviceWorker.controller && Date.now() - start < 5000) {
+    await new Promise((r) => setTimeout(r, 100));
+  }
+});
+assert.ok(await page.evaluate(() => Boolean(navigator.serviceWorker.controller)), "SW mora preuzeti kontrolu stranice");
+// Jedan online reload dok je SW aktivan kako bi SW fetch handler keširao i cloud-config.js (koji nije u STATIC_ASSETS do C1)
+await page.reload({ waitUntil: "domcontentloaded" });
+await page.waitForFunction(() => typeof TRACKS !== "undefined" && TRACKS.length > 0);
+
+// Gašenje servera i reload u offline modu
+await new Promise((r) => server.close(r));
+await context.setOffline(true);
+await page.reload({ waitUntil: "domcontentloaded" });
+await page.waitForFunction(() => typeof TRACKS !== "undefined" && TRACKS.length > 0);
+assert.equal(await page.locator("#homeMapCountBadge").innerText(), "11 ruta na karti");
+assert.deepEqual(errors, [], `JS greške u offline modu: ${errors.join("; ")}`);
+console.log("ok - offline 1: prvi posjet -> gašenje servera -> reload radi");
+
+// 2. Nadogradnja s jednom datotekom koja vraća 500 (provjera otpornosti SW cachea)
+// Napomena: stroga provjera u sw.js (odbijanje installa kad r.ok === false) uvodi se u koraku C1;
+// ovdje provjeravamo ponašanje kad sw.js više ne guta greške (detektiramo po Promise.allSettled).
+const swSrc = fs.readFileSync(path.join(site, "sw.js"), "utf8");
+if (!swSrc.includes("Promise.allSettled")) {
+  await context.setOffline(false);
+  server = await startServer(PORT);
+  const nextSw = swSrc.replace(/const CACHE_NAME = "([^"]+)";/, 'const CACHE_NAME = "$1-vnext";');
+  fs.writeFileSync(path.join(site, "sw.js"), nextSw);
+  failFile = "/app.js";
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(600);
+  failFile = "";
+  await new Promise((r) => server.close(r));
+  await context.setOffline(true);
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => typeof TRACKS !== "undefined" && TRACKS.length > 0);
+  assert.equal(await page.locator("#homeMapCountBadge").innerText(), "11 ruta na karti");
+  assert.deepEqual(errors, []);
+  console.log("ok - offline 2: nadogradnja s 500 ne ruši postojeći offline cache");
+} else {
+  console.log("ok - offline 2: preskočeno do koraka C1 (sw.js još koristi Promise.allSettled)");
+}
+
+await browser.close();
+fs.rmSync(site, { recursive: true, force: true });

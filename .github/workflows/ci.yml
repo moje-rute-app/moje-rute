@@ -55,3 +55,33 @@ jobs:
       - name: Frontend sintaksa i testovi navigacije/geom
         run: |
           node --test tests/test_frontend.mjs
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Instalacija Playwrighta i vendor biblioteka u privremenu mapu
+        run: |
+          e2e_dir="$(mktemp -d)"
+          echo "E2E_DIR=$e2e_dir" >> "$GITHUB_ENV"
+          npm --prefix "$e2e_dir" install --no-save playwright leaflet@1.9.4 maplibre-gl@5.24.2 three@0.147.0
+          "$e2e_dir/node_modules/.bin/playwright" install chromium --with-deps
+
+      - name: Pokretanje svih E2E testova
+        env:
+          VENDOR_DIR: ${{ env.E2E_DIR }}/node_modules
+          NODE_PATH: ${{ env.E2E_DIR }}/node_modules
+        run: |
+          for f in tests/e2e_*.mjs; do
+            echo "=== $f ==="
+            node "$f"
+          done
