@@ -242,8 +242,7 @@ self.addEventListener("fetch", (event) => {
       cache.match(req).then((cached) => {
         const net = fetch(req)
           .then((res) => {
-            // HTML sprema samo instalacija, zajedno sa svojim dijelovima; inače offline ostane nova stranica bez app.js.
-            if (res && res.ok && url.pathname.endsWith("/primjeri.zip")) {
+            if (res && res.ok) {
               cache.put(req, res.clone()).then(() => pruneCache(cache, MAX_APP_CACHE_ENTRIES)).catch(() => {});
             }
             return res;
