@@ -13,7 +13,7 @@ The goal of **My Routes (Moje Rute)** is to offer a free, fast and private app f
 - [x] Packaging for public self-hosting: `Dockerfile`, `compose.yml`, `deploy/nginx_*`, `deploy/Caddyfile.example`, `deploy/*.service` and `deploy/preflight.sh`.
 - [x] *Zero-backend* import of GPX, FIT, TCX, KML, KMZ and ZIP (Strava and Garmin bulk export) files directly into the browser in **IndexedDB (`moje_rute_local_db`)** + JSON export/backup.
 - [x] One-click **Sign in with Google** and sync via a hidden Google Drive folder (`appDataFolder`, `drive.appdata` scope), with local routes bound to the account.
-- [x] Synthetic **Demo pack (`www/tracks_data.demo.js`)** with **12** completed and **2** planned routes (up to 240 points per route, 80 speed points) and the `primjeri.zip` sample pack with 3 routes.
+- [x] Synthetic **Demo pack (`www/tracks_data.demo.js`)** with **11** completed and **2** planned routes (up to 240 points per route, 80 speed points) and the `primjeri.zip` sample pack with 3 routes.
 - [x] **Multilingual (HR + EN)** and metric/imperial units in the app and documentation.
 - [x] Installation as a PWA (**Install** button).
 - [x] Public landing page (`site/index.html`), **MkDocs Material** documentation (`mkdocs.yml` + `docs/`, `mkdocs.en.yml` + `docs/en/`), GitHub Actions CI (`ci.yml`) and an automatic **GitHub Pages** deploy workflow (`pages.yml`).
