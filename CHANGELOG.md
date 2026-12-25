@@ -8,6 +8,8 @@ All notable changes to **Moje Rute** are documented in this file.
 
 ### Fixed
 - **Version shown in the app:** the footer and the Help dialog show v0.9.7 instead of v0.9.6. `tools/sync_version.py` and the test now cover `www/app.js` too.
+- **Self-hosted, editing a route:** if `activity_overrides.json` is corrupt, the API returns an error and changes nothing (Garmin Connect included). It used to overwrite the file with only the new edit, losing all earlier ones.
+- **Self-hosted, deleting a planned route:** if map regeneration fails, the GPX and its `meta.json` entry are restored instead of the route being lost.
 
 ---
 

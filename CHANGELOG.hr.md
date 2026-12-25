@@ -8,6 +8,8 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
 ### Popravci
 - **Prikaz verzije u aplikaciji:** podnožje i prozor pomoći pokazuju v0.9.7 umjesto v0.9.6. `tools/sync_version.py` i test sada pokrivaju i `www/app.js`.
+- **Self-hosted, izmjena rute:** ako je `activity_overrides.json` oštećen, API vraća grešku i ne dira ništa (ni Garmin Connect). Prije je datoteku prepisao samo novom izmjenom i sve ranije su nestale.
+- **Self-hosted, brisanje planirane rute:** ako regeneracija karte ne uspije, GPX i njegov zapis u `meta.json` vraćaju se umjesto da ruta nestane.
 
 ---
 
