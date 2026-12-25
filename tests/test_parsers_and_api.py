@@ -1506,7 +1506,7 @@ class ApiIntegrationTests(unittest.TestCase):
 
     def test_nginx_configs_no_cache_for_html_and_js_preserve_security_headers(self) -> None:
         docker_txt = (ROOT / "deploy/nginx_docker.conf").read_text(encoding="utf-8")
-        for asset in ("index\\.html", "sw\\.js", "app\\.js", "cloud-account\\.js"):
+        for asset in ("index\\.html", "sw\\.js", "app(?:-[a-z0-9]+)?\\.js", "cloud-account\\.js"):
             self.assertIn(asset, docker_txt, f"nginx_docker.conf treba no-cache za {asset}")
         self.assertIn("location = / {", docker_txt)
         # Svaki location blok u nginx_docker.conf s add_header Cache-Control mora ponoviti sigurnosne headere
@@ -1516,7 +1516,7 @@ class ApiIntegrationTests(unittest.TestCase):
             self.assertIn("Content-Security-Policy", block, block)
 
         rute_txt = (ROOT / "deploy/nginx_rute.conf").read_text(encoding="utf-8")
-        for asset in ("index\\.html", "app\\.js", "sw\\.js", "cloud-account\\.js"):
+        for asset in ("index\\.html", "app(?:-[a-z0-9]+)?\\.js", "sw\\.js", "cloud-account\\.js"):
             self.assertIn(asset, rute_txt, f"nginx_rute.conf treba expires -1 za {asset}")
         self.assertIn("location = / {", rute_txt)
 
@@ -1756,15 +1756,24 @@ class ApiIntegrationTests(unittest.TestCase):
             root = Path(td)
             www = root / "www"
             www.mkdir(parents=True, exist_ok=True)
+            core_bytes = b"const APP_VERSION = 'v0.9.7';\n"
             app_bytes = b"console.log('moje-rute-test');\n"
             acc_bytes = b"console.log('cloud-test');\n"
-            h8 = hashlib.sha256(app_bytes).hexdigest()[:8]
+            core8 = hashlib.sha256(core_bytes).hexdigest()[:8]
+            app8 = hashlib.sha256(app_bytes).hexdigest()[:8]
+            h8 = hashlib.sha256(core_bytes + app_bytes).hexdigest()[:8]
             acc8 = hashlib.sha256(acc_bytes).hexdigest()[:8]
+            (www / "app-core.js").write_bytes(core_bytes)
             (www / "app.js").write_bytes(app_bytes)
             (www / "cloud-account.js").write_bytes(acc_bytes)
-            (www / "sw.js").write_text('const CACHE_NAME = "moje-rute-v70-00000000";\n', encoding="utf-8")
+            (www / "sw.js").write_text(
+                'const CACHE_NAME = "moje-rute-v70-00000000";\nconst STATIC_ASSETS = ["./", "./app.js"];\n',
+                encoding="utf-8",
+            )
             (www / "index.html").write_text(
-                '<script src="cloud-account.js?v=00000000"></script>\n<script src="app.js?v=00000000"></script>\n',
+                '<script src="cloud-account.js?v=00000000"></script>\n'
+                '<script src="app-core.js?v=00000000"></script>\n'
+                '<script src="app.js?v=00000000"></script>\n',
                 encoding="utf-8",
             )
             with mock.patch.multiple(
@@ -1777,9 +1786,13 @@ class ApiIntegrationTests(unittest.TestCase):
             ):
                 rc = mod.main()
             self.assertEqual(rc, 0)
-            self.assertIn(f'const CACHE_NAME = "moje-rute-v70-{h8}";', (www / "sw.js").read_text(encoding="utf-8"))
+            sw_after = (www / "sw.js").read_text(encoding="utf-8")
+            self.assertIn(f'const CACHE_NAME = "moje-rute-v70-{h8}";', sw_after)
+            self.assertIn(f'"./app-core.js?v={core8}"', sw_after)
+            self.assertIn(f'"./app.js?v={app8}"', sw_after)
             idx_after = (www / "index.html").read_text(encoding="utf-8")
-            self.assertIn(f'<script src="app.js?v={h8}"></script>', idx_after)
+            self.assertIn(f'<script src="app-core.js?v={core8}"></script>', idx_after)
+            self.assertIn(f'<script src="app.js?v={app8}"></script>', idx_after)
             self.assertIn(f'<script src="cloud-account.js?v={acc8}"></script>', idx_after)
 
     def test_metrics_report_counts_active_periods_without_ids(self) -> None:

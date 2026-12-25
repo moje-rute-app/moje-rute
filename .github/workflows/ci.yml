@@ -50,7 +50,10 @@ jobs:
           python -m unittest discover -s tests -v
 
       - name: Frontend nedefinirane varijable (ESLint no-undef)
-        run: npx --yes eslint@10.17.0 --no-warn-ignored -c tools/eslint.config.mjs www/*.js
+        run: |
+          mapfile -t parts < <(grep -oE 'src="app(-[a-z0-9]+)?\.js' www/index.html | sed 's/src="/www\//')
+          cat "${parts[@]}" | npx --yes eslint@10.17.0 --stdin --stdin-filename www/app.js -c tools/eslint.config.mjs
+          npx --yes eslint@10.17.0 --no-warn-ignored -c tools/eslint.config.mjs www/cloud-account.js www/sw.js
 
       - name: Frontend sintaksa i testovi navigacije/geom
         run: |

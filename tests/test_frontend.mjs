@@ -6,16 +6,27 @@ import vm from "node:vm";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
+function getAppScriptParts(html) {
+  const matches = [...html.matchAll(/<script\s+src="(app(?:-[a-z0-9]+)?\.js)(?:\?v=([a-f0-9]+))?"><\/script>/g)];
+  return matches.map((m) => ({ file: m[1], ver: m[2] || "" }));
+}
+
 function extractInlineAppScript() {
   const html = fs.readFileSync(path.join(ROOT, "www", "index.html"), "utf8");
-  const appPath = path.join(ROOT, "www", "app.js");
-  if (/<script src="app\.js(?:\?v=[a-f0-9]+)?"><\/script>/.test(html) && fs.existsSync(appPath)) {
-    return { html, script: fs.readFileSync(appPath, "utf8") };
+  const parts = getAppScriptParts(html);
+  const diskAppFiles = fs.readdirSync(path.join(ROOT, "www")).filter((f) => /^app(?:-[a-z0-9]+)?\.js$/.test(f));
+  const listedSet = new Set(parts.map((p) => p.file));
+  for (const f of diskAppFiles) {
+    assert.ok(listedSet.has(f), `Datoteka www/${f} nije navedena u www/index.html`);
+  }
+  if (parts.length > 0) {
+    const script = parts.map((p) => fs.readFileSync(path.join(ROOT, "www", p.file), "utf8")).join("");
+    return { html, script, appParts: parts };
   }
   const scripts = [...html.matchAll(/<script(?:\s+src="([^"]*)")?[^>]*>([\s\S]*?)<\/script>/g)];
   const inline = scripts.filter((m) => !m[1] && m[2].trim().length > 200);
   assert.ok(inline.length >= 1, "Očekivan glavni <script> u www/index.html ili www/app.js");
-  return { html, script: inline[0][2] };
+  return { html, script: inline[0][2], appParts: [] };
 }
 
 function loadPureNavAndGeoHelpers() {
@@ -599,7 +610,7 @@ test("pollSyncStatusUntilDone podnosi 503 HTML, radi backoff i zavrsava s done",
 
 test("Service worker: app.js i index.html su network-first, CACHE_NAME sadrzi sha256 app.js i javlja novu verziju", async () => {
   const crypto = await import("node:crypto");
-  const { html, script } = extractInlineAppScript();
+  const { html, script, appParts } = extractInlineAppScript();
   const swCode = fs.readFileSync(path.join(ROOT, "www", "sw.js"), "utf8");
   const appHash = crypto.createHash("sha256").update(script, "utf8").digest("hex").slice(0, 8);
 
@@ -607,10 +618,22 @@ test("Service worker: app.js i index.html su network-first, CACHE_NAME sadrzi sh
   const accHash = crypto.createHash("sha256").update(accCode, "utf8").digest("hex").slice(0, 8);
 
   const cacheMatch = swCode.match(/const CACHE_NAME = "([^"]+)"/);
-  assert.ok(cacheMatch && cacheMatch[1].includes(appHash), `CACHE_NAME u sw.js (${cacheMatch && cacheMatch[1]}) mora sadrzavati hash app.js (${appHash})`);
-  assert.ok(html.includes(`app.js?v=${appHash}`), `index.html mora verzionirati app.js?v=${appHash}`);
+  assert.ok(cacheMatch && cacheMatch[1].includes(appHash), `CACHE_NAME u sw.js (${cacheMatch && cacheMatch[1]}) mora sadrzavati hash spojenog app koda (${appHash})`);
+  assert.ok(appParts.length >= 1, "index.html mora učitavati barem jedan app*.js dio");
+  for (const p of appParts) {
+    const partBytes = fs.readFileSync(path.join(ROOT, "www", p.file));
+    const partHash = crypto.createHash("sha256").update(partBytes).digest("hex").slice(0, 8);
+    assert.ok(html.includes(`${p.file}?v=${partHash}`), `index.html mora verzionirati ${p.file}?v=${partHash}`);
+    assert.ok(
+      swCode.includes(`"./${p.file}?v=${partHash}"`),
+      `sw.js STATIC_ASSETS mora sadržavati ./${p.file}?v=${partHash}`
+    );
+  }
   assert.ok(html.includes(`cloud-account.js?v=${accHash}`), `index.html mora verzionirati cloud-account.js?v=${accHash}`);
-  assert.ok(swCode.includes('url.pathname.endsWith("/app.js")'), "sw.js mora posebno rukovati /app.js kao network-first");
+  assert.ok(
+    swCode.includes('url.pathname.endsWith("/app.js")') || swCode.includes("app(?:-[a-z0-9]+)?\\.js"),
+    "sw.js mora rukovati app*.js dijelovima kao network-first"
+  );
   assert.ok(swCode.includes("SW_UPDATED"), "sw.js mora slati SW_UPDATED pri aktivaciji novog SW-a");
   assert.ok(script.includes("Dostupna je nova verzija, osvježi"), "app.js mora prikazati toast za novu verziju");
 });
@@ -2453,8 +2476,9 @@ test("fix/d1-wipe-privacy: clearLocalPrivacySettings brise privacy i commute klj
 // Podrška (Revolut): jedna službena adresa, samo obični linkovi, bez trećih skripti
 // ---------------------------------------------------------------------------
 test("podrška: svi revolut.me linkovi su isti, valjani i otvaraju se s noopener noreferrer", () => {
+  const appFiles = fs.readdirSync(path.join(ROOT, "www")).filter((f) => /^app(?:-[a-z0-9]+)?\.js$/.test(f)).map((f) => `www/${f}`);
   const files = [
-    "site/index.html", "site/en/index.html", "www/index.html", "www/app.js", "README.md",
+    "site/index.html", "site/en/index.html", "www/index.html", ...appFiles, "README.md",
     "docs/index.md", "docs/en/index.md",
   ];
   const urls = new Set();
@@ -2462,6 +2486,7 @@ test("podrška: svi revolut.me linkovi su isti, valjani i otvaraju se s noopener
     if (!fs.existsSync(path.join(ROOT, f))) continue; // privatni repo nema docs/
     const src = fs.readFileSync(path.join(ROOT, f), "utf8");
     const found = src.match(/https?:\/\/revolut\.me\/[^\s"')<>]*/g) || [];
+    if (found.length === 0 && f.startsWith("www/app-")) continue;
     assert.ok(found.length > 0, `${f} mora imati link za podršku`);
     found.forEach((u) => urls.add(u));
     if (f.endsWith(".html") || f.endsWith(".js")) {
@@ -2483,7 +2508,8 @@ test("podrška: svi revolut.me linkovi su isti, valjani i otvaraju se s noopener
 });
 
 test("podrška: nema Revolut/payment skripti, iframeova ni drugih servisa za donacije", () => {
-  for (const f of ["site/index.html", "site/en/index.html", "www/index.html", "www/app.js"]) {
+  const appFiles = fs.readdirSync(path.join(ROOT, "www")).filter((f) => /^app(?:-[a-z0-9]+)?\.js$/.test(f)).map((f) => `www/${f}`);
+  for (const f of ["site/index.html", "site/en/index.html", "www/index.html", ...appFiles]) {
     if (!fs.existsSync(path.join(ROOT, f))) continue; // privatni repo nema site/
     const src = fs.readFileSync(path.join(ROOT, f), "utf8");
     assert.doesNotMatch(src, /<(script|iframe|img)[^>]*revolut/i, `${f} ne smije učitavati ništa s Revoluta`);
@@ -3291,8 +3317,8 @@ test("VERSION je jedini izvor verzije u site/, www/ i CHANGELOG*", () => {
   assert.ok(siteHr.includes(`"softwareVersion": "${ver}"`) && siteHr.includes(`Moje Rute v${ver}`), "site/index.html mora pratiti VERSION");
   assert.ok(siteEn.includes(`"softwareVersion": "${ver}"`) && siteEn.includes(`My Routes v${ver}`), "site/en/index.html mora pratiti VERSION");
   assert.match(appHtml, new RegExp(`releases/tag/v${ver.replace(/\./g, "\\.")}"[^>]*>v${ver.replace(/\./g, "\\.")}</a>`), "www/index.html mora pratiti VERSION");
-  const appJs = fs.readFileSync(path.join(ROOT, "www/app.js"), "utf8");
-  assert.ok(appJs.includes(`const APP_VERSION = "v${ver}";`), "www/app.js mora pratiti VERSION");
+  const { script: appJs } = extractInlineAppScript();
+  assert.ok(appJs.includes(`const APP_VERSION = "v${ver}";`), "app*.js mora pratiti VERSION");
   assert.ok(chEn.includes(`## [v${ver}]`), "CHANGELOG.md mora imati sekciju za VERSION");
   assert.ok(chHr.includes(`## [v${ver}]`), "CHANGELOG.hr.md mora imati sekciju za VERSION");
 });
