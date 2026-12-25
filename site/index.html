@@ -615,7 +615,8 @@
             event,
             lang: "hr",
             path: location.pathname,
-            target: a.id || (a.closest("header") ? "nav" : a.closest("footer") ? "footer" : "body")
+            target: a.id || (a.closest("header") ? "nav" : a.closest("footer") ? "footer" : "body"),
+            device: window.innerWidth < 640 ? "mobile" : "desktop"
           });
           navigator.sendBeacon(EVENT_URL, new Blob([payload], { type: "text/plain;charset=UTF-8" }));
         } catch (_) {}

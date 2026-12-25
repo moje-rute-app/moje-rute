@@ -100,7 +100,8 @@
       if (SENT_APP_METRICS.has(key)) return false;
       SENT_APP_METRICS.add(key);
       try {
-        const payload = JSON.stringify({ event, lang: APP_LANG, path: "/app/", target });
+        const device = (typeof window !== "undefined" && window.innerWidth < 640) ? "mobile" : "desktop";
+        const payload = JSON.stringify({ event, lang: APP_LANG, path: "/app/", target, device });
         if (typeof navigator !== "undefined" && navigator.sendBeacon) {
           return navigator.sendBeacon("/metrics/event", new Blob([payload], { type: "application/json" }));
         }
@@ -2602,6 +2603,7 @@
       explorerMode = !explorerMode;
       document.getElementById("explorerBtn").classList.toggle("exp-on", explorerMode);
       if (explorerMode) {
+        sendAppMetric("app_explorer", "grid");
         expRegionIdx = 0;
         explorerHudHidden = false;
         updateExplorerHud();
@@ -3423,6 +3425,7 @@
         setAppView("map", { skipListRender: true });
       }
       selectedTrack = t;
+      sendAppMetric("app_route_open", t && t.c === "planned" ? "planned" : "completed");
       isReversed = (liveNav.active && liveNav.track && liveNav.track.id === t.id) ? liveNav.reversed : false;
       const allow3d = t.c !== "walk";
       document.getElementById("openCubeBtn").style.display = allow3d ? "" : "none";
@@ -6978,7 +6981,9 @@
           if (uniqueAdded.length) {
             clearDriveTombstonesFor(uniqueAdded.map(r => r.id));
             await MojeRuteDB.putMany(uniqueAdded);
-            sendAppMetric(uploadFiles.some(f => /\.zip$/i.test(f.name || "")) ? "app_import_zip" : "app_import_file");
+            const firstExt = ((uploadFiles[0] && uploadFiles[0].name) || "").split(".").pop().toLowerCase();
+            const fmtTag = /^(gpx|fit|tcx|kml|kmz|zip|json|gz)$/.test(firstExt) ? firstExt : "other";
+            sendAppMetric(uploadFiles.some(f => /\.zip$/i.test(f.name || "")) ? "app_import_zip" : "app_import_file", fmtTag);
             await refreshFromLocalDb(uniqueAdded.length === 1 ? uniqueAdded[0].id : null);
             maybeAutoHideDemoRoutes(uniqueAdded.length);
             await syncCloudIfSignedIn();
@@ -8003,6 +8008,7 @@
             fitBoundsOptions: { padding: { top: 64, bottom: 110, left: 36, right: 36 }, pitch: targetPitch, maxZoom: 15 }
           });
         } catch (err) {
+          sendAppMetric("app_error_cat", "webgl_flyover");
           m3dErr.textContent = tr("WebGL 3D prikaz nije podržan u ovom pregledniku: ", "WebGL 3D view is not supported in this browser: ") + err.message;
           m3dErr.style.display = "flex";
           return;
@@ -8781,6 +8787,7 @@
           if (topTex) { try { topTex.dispose(); } catch (_) {} }
           loadEl.style.display = "none";
           errEl.textContent = "WebGL 3D Kocka greška: " + err.message;
+          sendAppMetric("app_error_cat", "webgl_cube");
           errEl.style.display = "flex";
         }
       }
@@ -9088,6 +9095,7 @@
         return;
       }
       selectedTrack = t;
+      sendAppMetric("app_route_open", t && t.c === "planned" ? "planned" : "completed");
       isReversed = false;
       if (mode === "cube") document.getElementById("openCubeBtn").click();
       else if (mode === "fly") document.getElementById("openFlyBtn").click();
