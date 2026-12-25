@@ -290,14 +290,14 @@ test("sigurnost: SRI hashovi, CSP meta, revokeObjectURL i sanitizeImportedTrack"
   assert.equal(clean.km, 0);
   assert.equal(clean.local, true);
 
-  const merged = ctx.mergeRouteVaults(
+  const merged = ctx.mergeRouteVaultState(
     [{ id: "r1", p: "_p~iF~ps|U_ulLnnqC", n: "Lokalna novija", c: "bike_mtb", km: 12 }],
     [
       { id: "r1", p: "_p~iF~ps|U_ulLnnqC", n: "Starija cloud", c: "bike_mtb", km: 10 },
       { id: "p1", p: "_p~iF~ps|U_ulLnnqC", n: "Cloud plan", c: "planned", km: 15, extraLeak: 99 },
       { id: "bad", n: "Bez polilinije" }
     ]
-  );
+  ).activeRoutes;
   assert.equal(merged.length, 2);
   assert.equal(merged.find((x) => x.id === "r1").n, "Lokalna novija");
   const p1 = merged.find((x) => x.id === "p1");
@@ -1421,7 +1421,7 @@ test("fix/privacy-drive-ui: sanitizeImportedTrack i Drive merge cuvaju p === '',
   const normStart = script.indexOf("function normalizeCategory(");
   const sanStart = script.indexOf("function sanitizeImportedTrack(");
   const sanEnd = script.indexOf("function mergeRouteVaultState(", sanStart);
-  const mergeEnd = script.indexOf("function mergeRouteVaults(", sanEnd);
+  const mergeEnd = script.indexOf("function canPushRouteVault(", sanEnd);
   assert.ok(normStart !== -1 && sanStart !== -1 && sanEnd !== -1 && mergeEnd !== -1, "Ne mogu izdvojiti sanitize/merge blok");
 
   const ctx = {

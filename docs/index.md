@@ -26,7 +26,7 @@ description: "Dokumentacija za Moje Rute: besplatnu open-source PWA kartu svih b
 ## Brzi start bez servera
 
 1. Otvori statičku aplikaciju: [Demo](../app/?demo=1) s ugrađenim demo rutama ili [Otvori aplikaciju](../app/?app=1) za prazan prostor (lokalno: `python3 -m http.server 8000 -d www`).
-2. Pregledaj ugrađenih **12 demo aktivnosti** i **2 planirane rute** s visinskim profilima i 3D terenom.
+2. Pregledaj ugrađenih **11 demo aktivnosti** i **2 planirane rute** s visinskim profilima i 3D terenom.
 3. Klikni **+ Učitaj** za uvoz vlastitih `.gpx`, `.fit`, `.tcx`, `.kml`, `.kmz`, `.json` datoteka ili cijele izvozne `.zip` arhive iz Garmina i Strave — ili upotrijebi ogledni paket s 3 rute (`primjeri.zip`) ako nemaš datoteku pri ruci. Sve ostaje lokalno u tvom pregledniku.
 
 ## Instalacija na uređaj (PWA)

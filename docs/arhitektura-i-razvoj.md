@@ -19,7 +19,7 @@ Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanill
 │   ├── sw.js                    # Service Worker (network-first za app i primjeri.zip, cache pločica)
 │   ├── manifest.webmanifest     # PWA manifest (start_url: ./?app=1)
 │   ├── primjeri.zip             # Ogledni paket s 3 GPX rute
-│   ├── tracks_data.demo.js      # 12 demo aktivnosti + 2 planirane rute
+│   ├── tracks_data.demo.js      # 11 demo aktivnosti + 2 planirane rute
 │   └── tracks_data.example.js   # Prazan stub za statički deploy bez 404
 ├── api_server.py                # Python stdlib HTTP API (127.0.0.1:8089, samo /api/*) i siguran GPX/FIT/TCX/KML/KMZ upload
 ├── sync_garmin_map.py           # Garmin Connect sync, parseri, privacy zone, gap-bridging, OSRM & Open-Meteo
@@ -55,7 +55,7 @@ Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanill
 * **Fail-closed API, Host/Origin provjera & CSRF:** `api_server.py` zahtijeva `MOJE_RUTE_API_TOKEN` (`≥ 32` znaka, blokira zadane slabe stringove; `--insecure-no-auth` samo na `127.0.0.1`/`::1`), provjerava `Host` i `Origin` (`host:port`) protiv `MOJE_RUTE_ALLOWED_HOSTS` (DNS rebinding zaštita), ignorira `X-Forwarded-Host` bez `MOJE_RUTE_TRUSTED_PROXY=1` te provjerava `Sec-Fetch-Site`.
 * **Docker izolacija (`.dockerignore`):** kontejner radi kao neprivilegirani `10001:10001`, a `.dockerignore` sprječava ulazak osobnih podataka (`tracks_data.js`, `.garminconnect/`, `.env`, `routes.local.json`, `deploy/.htpasswd`) u image.
 * **XXE i Path Traversal zaštita:** `defusedxml`, blokiranje XML vanjskih entiteta (`DOCTYPE` / `ENTITY`), sigurno raspakiravanje `.kmz` / `.zip` arhiva s ograničenjem veličine i provjera putanja unutar dopuštenih direktorija.
-* **Sanitizacija podataka:** uvoz u `IndexedDB` i spajanje kroz `mergeRouteVaults()` filtriraju dopuštena polja i ne koriste neprovjereni HTML u popupovima/tooltipovima.
+* **Sanitizacija podataka:** uvoz u `IndexedDB` i spajanje kroz `mergeRouteVaultState()` filtriraju dopuštena polja i ne koriste neprovjereni HTML u popupovima/tooltipovima.
 
 ## Pokretanje testova
 

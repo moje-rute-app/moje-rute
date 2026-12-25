@@ -1,4 +1,4 @@
-const CACHE_NAME = "moje-rute-v70-838aa9f6";
+const CACHE_NAME = "moje-rute-v70-f69e2010";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
 // Datoteke dijeljene iz drugih aplikacija (Web Share Target) čekaju ovdje dok ih app ne preuzme.
