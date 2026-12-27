@@ -2486,7 +2486,7 @@ test("podrška: svi revolut.me linkovi su isti, valjani i otvaraju se s noopener
     if (!fs.existsSync(path.join(ROOT, f))) continue; // privatni repo nema docs/
     const src = fs.readFileSync(path.join(ROOT, f), "utf8");
     const found = src.match(/https?:\/\/revolut\.me\/[^\s"')<>]*/g) || [];
-    if (found.length === 0 && f.startsWith("www/app-")) continue;
+    if (found.length === 0 && f.startsWith("www/app")) continue;
     assert.ok(found.length > 0, `${f} mora imati link za podršku`);
     found.forEach((u) => urls.add(u));
     if (f.endsWith(".html") || f.endsWith(".js")) {
@@ -2502,6 +2502,7 @@ test("podrška: svi revolut.me linkovi su isti, valjani i otvaraju se s noopener
       for (const l of mdLinks) assert.match(l, /\{target="_blank" rel="noopener noreferrer"\}$/, `${f}: ${l}`);
     }
   }
+  assert.ok((extractInlineAppScript().script.match(/https?:\/\/revolut\.me\/[^\s"')<>]*/g) || []).length > 0, "spojeni app*.js mora imati link za podršku");
   assert.equal(urls.size, 1, `Smije postojati samo jedna adresa za podršku: ${[...urls].join(", ")}`);
   const [url] = urls;
   assert.match(url, /^https:\/\/revolut\.me\/[a-z0-9]{3,32}$/, `Neispravan ili placeholder revtag: ${url}`);

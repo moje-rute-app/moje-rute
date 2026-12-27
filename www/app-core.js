@@ -1,4 +1,28 @@
     const APP_VERSION = "v0.9.7";
+    // Aplikacija se pokreće samo ako su stigli svi app*.js dijelovi. Djelomično učitana bi sinkronizacijom
+    // mogla prepisati nespremljene lokalne izmjene, jer ih ne bi pročitala iz baze.
+    let APP_LOAD_FAILED = false;
+    let APP_STARTED = false;
+    window.addEventListener("error", (e) => {
+      const src = (e.target && e.target.src) || e.filename || "";
+      if (!APP_STARTED && /\/app(-[a-z0-9]+)?\.js/.test(src)) APP_LOAD_FAILED = true;
+    }, true);
+    window.addEventListener("load", () => {
+      if (APP_STARTED) return;
+      const box = document.createElement("div");
+      box.id = "appLoadFailed";
+      box.setAttribute("role", "alertdialog");
+      box.style.cssText = "position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;background:#10141a;color:#fff;text-align:center";
+      const msg = document.createElement("p");
+      msg.textContent = tr("Aplikacija se nije učitala do kraja. Tvoje rute su sačuvane.", "The app did not load completely. Your routes are safe.");
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "mini-btn";
+      btn.textContent = tr("Pokušaj ponovno", "Try again");
+      btn.addEventListener("click", () => window.location.reload());
+      box.append(msg, btn);
+      document.body.appendChild(box);
+    });
     const CATS = {
       bike_road:   { label: "Cesta",        color: "#0284c7", group: "bike" },
       bike_gravel: { label: "Gravel",       color: "#d97706", group: "bike" },
