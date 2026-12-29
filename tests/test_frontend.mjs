@@ -3408,3 +3408,14 @@ test("Telemetrija bez ID-a: aktivni po danu/tjednu/mjesecu, opt-out i Worker odb
     assert.ok(!txt.includes("moje_rute_cohort"), `${f} ne smije spominjati ukinuti ID`);
   }
 });
+
+test("Izbornik podloge karte: plutajući pill gumb na karti umjesto selecta u headeru", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(!html.includes('id="basemapSel"'), "gornji izbornik više ne smije sadržavati #basemapSel");
+  assert.ok(html.includes('id="basemapControl"') && html.includes('id="basemapToggleBtn"') && html.includes('id="basemapMenu"'), "plutajući izbornik podloga mora postojati na karti");
+  for (const key of ["gmap", "ghyb", "gter", "cyclosm", "dark", "topo", "otm", "sat"]) {
+    assert.ok(html.includes(`data-bm="${key}"`), `nedostaje opcija podloge ${key}`);
+  }
+  assert.ok(script.includes("function getSelectedBasemap()"), "app-core.js mora definirati getSelectedBasemap()");
+  assert.ok(!script.includes('getElementById("basemapSel")'), "stari #basemapSel više se ne smije referencirati");
+});

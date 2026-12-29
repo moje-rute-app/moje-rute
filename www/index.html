@@ -661,7 +661,46 @@
     }
     @media (max-width: 900px) { .sum-kpi-row { grid-template-columns: repeat(2, 1fr); } }
 
-    .bm-select { max-width: 145px; }
+    .bm-float-wrap {
+      position: absolute; top: 10px; right: 54px; z-index: 860;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 6px;
+    }
+    .bm-float-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      height: 36px; padding: 0 13px; border-radius: 999px;
+      background: var(--panel); color: var(--text);
+      border: 1px solid var(--border);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+      backdrop-filter: blur(8px);
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      transition: border-color .15s ease, background .15s ease;
+    }
+    .bm-float-btn:hover, .bm-float-btn[aria-expanded="true"] {
+      border-color: var(--accent);
+    }
+    .bm-float-btn .bm-chev {
+      font-size: 10px; opacity: 0.75; transition: transform .15s ease;
+    }
+    .bm-float-btn[aria-expanded="true"] .bm-chev { transform: rotate(180deg); }
+    .bm-popover {
+      display: none; min-width: 195px; padding: 5px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(10px);
+      flex-direction: column; gap: 2px;
+    }
+    .bm-popover.open { display: flex; }
+    .bm-opt {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      width: 100%; padding: 7px 10px; border: none; border-radius: 8px;
+      background: transparent; color: var(--text);
+      font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer;
+    }
+    .bm-opt:hover { background: rgba(148, 163, 184, 0.14); }
+    .bm-opt.active {
+      background: rgba(56, 189, 248, 0.16); color: var(--accent); font-weight: 700;
+    }
+    .bm-opt.active::after { content: "✓"; font-size: 12px; }
 
     /* SVG ikone (sprite u <body>) umjesto emojija: jednaka težina linije, nasljeđuju boju teksta */
     .ico {
@@ -916,12 +955,10 @@
       .nav-tabs { gap: 2px; margin-left: 4px; }
       .nav-link { padding: 6px 8px; font-size: 12.5px; }
       .pill-btn { padding: 6px 9px; font-size: 12px; }
-      .bm-select { width: auto; flex: 0 0 auto; max-width: 126px; height: 32px; padding: 4px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     }
     @media (min-width: 769px) and (max-width: 1280px) {
       .nav-right .hide-sm { display: none; }
       .nav-link { padding: 5px 7px; font-size: 12px; }
-      .bm-select { max-width: 112px; }
     }
     @media (min-width: 769px) and (max-width: 960px) {
       #demoBanner { position: fixed; top: calc(var(--nav-h) + 6px); right: 12px; z-index: 905; }
@@ -936,14 +973,13 @@
       .nav-right { gap: 4px; }
       .nav-brand { white-space: nowrap; font-size: 13.5px; padding: 4px; gap: 6px; }
       .app-navbar .pill-btn { padding: 5px 7px; min-width: 34px; min-height: 34px; justify-content: center; }
-      body.view-home #basemapSel, body.view-home #heatBtn, body.view-home #explorerBtn, body.view-home #locateBtn,
-      body.view-stats #basemapSel, body.view-stats #heatBtn, body.view-stats #explorerBtn, body.view-stats #locateBtn {
+      body.view-home #heatBtn, body.view-home #explorerBtn, body.view-home #locateBtn,
+      body.view-stats #heatBtn, body.view-stats #explorerBtn, body.view-stats #locateBtn {
         display: none;
       }
       body.view-home #homeMenuBtn, body.view-stats #homeMenuBtn { display: inline-flex; }
       body.view-map #navBrandBtn, body.view-map #syncLatestBtn,
       body.view-map #langToggleBtn, body.view-map #themeToggleBtn, body.view-map #helpBtn { display: none; }
-      .bm-select { flex: 0 1 112px; width: auto; min-width: 0; max-width: 112px; height: 34px; padding: 4px 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       #homeView, #statsView, #map, .detail-card { overscroll-behavior-y: contain; }
       .home-grid { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
       .home-grid > .home-col { display: contents; }
@@ -1133,6 +1169,7 @@
       <symbol id="i-chev-r" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
       <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
       <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.6-3 8.5-7 10-4-1.5-7-5.4-7-10V6l7-3z"/><path d="m9.5 12 1.8 1.8 3.7-3.8"/></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></symbol>
     </defs>
   </svg>
 
@@ -1158,16 +1195,6 @@
       <button id="demoCloseBtn" type="button" style="background:none;border:none;color:var(--m-cal);cursor:pointer;font-size:12px;line-height:1;padding:0;" title="Sakrij oznaku" data-en-title="Hide badge">✕</button>
     </div>
     <div class="nav-right">
-      <select id="basemapSel" class="bm-select" title="Podloga karte" data-en-title="Map basemap">
-        <option value="gmap" selected data-en="Google Map">Google Karta</option>
-        <option value="ghyb" data-en="Google Satellite">Google Satelit</option>
-        <option value="gter" data-en="Google Terrain">Google Teren</option>
-        <option value="cyclosm" data-en="CyclOSM (Bike/MTB)">CyclOSM (Bicikl/MTB)</option>
-        <option value="dark" data-en="Dark (Esri)">Tamna (Esri)</option>
-        <option value="topo" data-en="Topographic (Esri)">Topografska (Esri)</option>
-        <option value="otm">OpenTopoMap</option>
-        <option value="sat" data-en="Satellite (Esri)">Satelit (Esri)</option>
-      </select>
       <button id="heatBtn" class="pill-btn" title="Osobna termalna heatmapa ruta" data-en-title="Personal route heatmap"><svg class="ico" aria-hidden="true"><use href="#i-flame"/></svg> <span class="hide-sm" data-en="Heatmap">Heatmapa</span></button>
       <button id="explorerBtn" class="pill-btn" title="Osvojeni kvadrati (Explorer Tiles Z14)" data-en-title="Explorer Tiles Z14"><svg class="ico" aria-hidden="true"><use href="#i-grid"/></svg> <span class="hide-sm" data-en="Squares">Kvadrati</span></button>
       <button id="openUploadQuickBtn" class="pill-btn brand" title="Učitaj GPX/FIT/TCX/KML/ZIP" data-en-title="Upload GPX/FIT/TCX/KML/ZIP"><svg class="ico" aria-hidden="true"><use href="#i-plus"/></svg> <span class="hide-sm" data-en="Upload">Učitaj</span></button>
@@ -1322,6 +1349,23 @@
 
   <div id="mapFullHost">
     <div id="map"></div>
+    <div id="basemapControl" class="bm-float-wrap">
+      <button id="basemapToggleBtn" type="button" class="bm-float-btn" aria-haspopup="true" aria-expanded="false" aria-controls="basemapMenu" title="Podloga karte" data-en-title="Map basemap">
+        <svg class="ico" aria-hidden="true"><use href="#i-layers"/></svg>
+        <span data-en="Maps">Karte</span>
+        <span class="bm-chev" aria-hidden="true">▾</span>
+      </button>
+      <div id="basemapMenu" class="bm-popover" role="menu" aria-label="Podloga karte" data-en-aria="Map basemap">
+        <button type="button" class="bm-opt active" role="menuitemradio" aria-checked="true" data-bm="gmap" data-en="Google Map">Google Karta</button>
+        <button type="button" class="bm-opt" role="menuitemradio" aria-checked="false" data-bm="ghyb" data-en="Google Satellite">Google Satelit</button>
+        <button type="button" class="bm-opt" role="menuitemradio" aria-checked="false" data-bm="gter" data-en="Google Terrain">Google Teren</button>
+        <button type="button" class="bm-opt" role="menuitemradio" aria-checked="false" data-bm="cyclosm" data-en="CyclOSM (Bike/MTB)">CyclOSM (Bicikl/MTB)</button>
+        <button type="button" class="bm-opt" role="menuitemradio" aria-checked="false" data-bm="dark" data-en="Dark (Esri)">Tamna (Esri)</button>
+        <button type="button" class="bm-opt" role="menuitemradio" aria-checked="false" data-bm="topo" data-en="Topographic (Esri)">Topografska (Esri)</button>
+        <button type="button" class="bm-opt" role="menuitemradio" aria-checked="false" data-bm="otm">OpenTopoMap</button>
+        <button type="button" class="bm-opt" role="menuitemradio" aria-checked="false" data-bm="sat" data-en="Satellite (Esri)">Satelit (Esri)</button>
+      </div>
+    </div>
     <div id="heatLegend" class="heat-legend" role="region" aria-label="Legenda osobne heatmape" data-en-aria="Personal heatmap legend">
       <span data-en="Heatmap">Heatmapa</span>
       <span class="hl-lbl">1×</span>
@@ -1868,15 +1912,15 @@
   <script src="tracks_data.demo.js"></script>
   <script src="cloud-config.js"></script>
   <script src="cloud-account.js?v=803db6dd"></script>
-  <script src="app-core.js?v=eb752f33"></script>
+  <script src="app-core.js?v=62374295"></script>
   <script src="app-import.js?v=08de6ce7"></script>
-  <script src="app-map.js?v=cdcc078b"></script>
+  <script src="app-map.js?v=379c4cca"></script>
   <script src="app-routes.js?v=6947cc54"></script>
-  <script src="app-stats.js?v=b1679383"></script>
-  <script src="app-nav.js?v=e6356786"></script>
+  <script src="app-stats.js?v=55dd3d21"></script>
+  <script src="app-nav.js?v=b6906ce4"></script>
   <script src="app-upload.js?v=73a4df1a"></script>
   <script src="app-3d.js?v=5cea8821"></script>
-  <script src="app-home.js?v=a45b5392"></script>
+  <script src="app-home.js?v=2ca2e795"></script>
   <script src="app.js?v=23e8bac2"></script>
 </body>
 </html>
