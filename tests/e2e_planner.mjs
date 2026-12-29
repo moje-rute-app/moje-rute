@@ -244,6 +244,30 @@ async function until(fn, want, msg) {
   await page.context().close();
 }
 
+// 7. Traka filtera na karti: ne preklapa se s Kartama, zumom ni planerom i mijenja prikaz
+for (const width of [360, 390, 768, 820, 1440]) {
+  const { page } = await open("?demo=1", { mobile: width <= 768 });
+  await page.setViewportSize({ width, height: 844 });
+  await page.evaluate(() => { setAppView("map"); if (!document.getElementById("sidebar").classList.contains("collapsed")) document.getElementById("toggleSidebarBtn").click(); });
+  await page.evaluate(() => document.getElementById("openPlannerBtn").click());
+  await page.waitForTimeout(400);
+  const overlaps = await page.evaluate(() => {
+    const box = (q) => document.querySelector(q).getBoundingClientRect();
+    const other = ["#basemapToggleBtn", ".leaflet-control-zoom", "#plannerHud"].map((q) => [q, box(q)]);
+    return ["#mapBarCompletedBtn", "#mapBarPlannedBtn", "#mapBarOverlayPlannedBtn"].flatMap((q) => {
+      const a = box(q);
+      return other.filter(([, b]) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom).map(([o]) => `${q} ${o}`);
+    });
+  });
+  assert.deepEqual(overlaps, [], `preklapanje na ${width}px`);
+  await page.click("#mapBarPlannedBtn");
+  assert.equal(await page.evaluate(() => viewMode), "planned");
+  await page.click("#mapBarCompletedBtn");
+  assert.equal(await page.evaluate(() => viewMode), "completed");
+  await page.context().close();
+}
+console.log("ok - planer 7: traka filtera na karti bez preklapanja");
+
 await browser.close();
 server.close();
 fs.rmSync(site, { recursive: true, force: true });

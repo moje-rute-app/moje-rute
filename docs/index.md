@@ -31,7 +31,7 @@ description: "Dokumentacija za Moje Rute: besplatnu open-source PWA kartu svih b
 
 ## Instalacija na uređaj (PWA)
 
-Kada je aplikacija poslužena preko **HTTPS-a** (npr. na GitHub Pages ili iza reverse proxyja na vlastitom poslužitelju) i preglednik podržava instalaciju (Chrome, Edge na računalu ili Androidu), skroz desno u gornjoj traci pojavljuje se gumb **Instaliraj**.
+Kada je aplikacija poslužena preko **HTTPS-a** (npr. na GitHub Pages ili iza reverse proxyja na vlastitom poslužitelju) i preglednik podržava instalaciju (Chrome, Edge na računalu ili Androidu), u gornjoj traci (na mobitelu u izborniku **☰**) pojavljuje se gumb **Instaliraj**.
 
 * Klikom na **Instaliraj** aplikacija se dodaje na radnu površinu ili početni zaslon kao samostalna aplikacija bez adresne trake (otvara vlastiti prikaz `./?app=1`). Nakon instalacije gumb se automatski skriva.
 * Na iOS-u (Safari) instalacija ide putem izbornika **Dijeli → Dodaj na početni zaslon**.

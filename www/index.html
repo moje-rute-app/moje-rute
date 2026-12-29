@@ -355,8 +355,32 @@
       display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 905;
       height: calc(58px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
       background: var(--panel); border-top: 1px solid var(--border);
-      grid-template-columns: repeat(4, 1fr);
+      grid-template-columns: repeat(3, 1fr);
     }
+    .map-filter-bar {
+      position: absolute; top: 10px; left: 10px; right: 54px; z-index: 450;
+      display: none; align-items: center; gap: 6px; overflow-x: auto; scrollbar-width: none;
+      pointer-events: none;
+    }
+    .map-filter-bar::-webkit-scrollbar { display: none; }
+    body.view-map .map-filter-bar { display: flex; }
+    .mf-pill {
+      pointer-events: auto; display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 10px; border-radius: 999px; border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(8px);
+      color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+      white-space: nowrap; flex-shrink: 0; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+    body.theme-light .mf-pill { background: rgba(255, 255, 255, 0.92); }
+    .mf-pill.active { border-color: var(--accent); color: var(--accent); background: rgba(15, 23, 42, 0.94); }
+    body.theme-light .mf-pill.active { background: rgba(255, 255, 255, 0.98); }
+    .mf-pill.plan-on { border-color: #c026d3; color: #f0abfc; background: rgba(59, 7, 100, 0.90); }
+    .mf-cnt { font-size: 11px; color: var(--muted); font-weight: 700; }
+    .m-drawer-quick {
+      display: none; flex-wrap: wrap; gap: 6px; padding-bottom: 10px;
+      border-bottom: 1px solid var(--border); margin-bottom: 2px;
+    }
+    .m-drawer-quick .pill-btn { flex: 1 1 auto; justify-content: center; min-height: 36px; }
     .bnav-btn {
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
       background: none; border: none; color: var(--muted); font-size: 10.5px; font-weight: 600; cursor: pointer;
@@ -365,7 +389,7 @@
 
     /* Sidebar (Map View Drawer) */
     .sidebar {
-      position: fixed; top: calc(var(--nav-h) + 10px); left: 10px; bottom: calc(var(--bnav-h) + 10px);
+      position: fixed; top: calc(var(--nav-h) + 52px); left: 10px; bottom: calc(var(--bnav-h) + 10px);
       width: 345px; max-width: calc(100vw - 20px); z-index: 850;
       background: var(--panel); border: 1px solid var(--border);
       border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,0.45);
@@ -711,11 +735,15 @@
     }
     #plannerHud.open { display: flex; }
     @media (min-width: 769px) {
-      #plannerHud { width: max-content; max-width: calc(100vw - 300px); }
-      body:has(#sidebar:not(.collapsed)) #plannerHud { left: 365px; transform: none; max-width: calc(100vw - 365px - 160px); }
+      #plannerHud { top: 56px; width: max-content; max-width: calc(100vw - 300px); }
+      body:has(#sidebar:not(.collapsed)) #plannerHud { top: 10px; left: 365px; transform: none; max-width: calc(100vw - 365px - 160px); }
     }
     @media (max-width: 768px) {
       #plannerHud { top: auto; bottom: 26px; left: 8px; right: 8px; transform: none; max-width: none; }
+    }
+    @media (max-width: 480px) {
+      .bm-float-btn { padding: 0 11px; }
+      .bm-float-btn span { display: none; }
     }
     #plannerHud .input, #plannerHud select { height: 30px; width: auto; padding: 3px 8px; font-size: 12px; }
     #plannerHud .mini-btn { white-space: nowrap; }
@@ -1019,17 +1047,20 @@
       .nav-tabs { display: none; }
       .app-bottom-nav { display: grid; }
       .app-navbar { padding: 0 8px; gap: 4px; }
-      .nav-left { gap: 4px; }
-      .nav-right { gap: 4px; }
-      .nav-brand { white-space: nowrap; font-size: 13.5px; padding: 4px; gap: 6px; }
+      .nav-left { gap: 4px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
+      .nav-right { gap: 4px; flex-shrink: 0; }
+      .nav-brand { white-space: nowrap; font-size: 13.5px; padding: 4px; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
       .app-navbar .pill-btn { padding: 5px 7px; min-width: 34px; min-height: 34px; justify-content: center; }
-      body.view-home #heatBtn, body.view-home #explorerBtn, body.view-home #locateBtn,
-      body.view-stats #heatBtn, body.view-stats #explorerBtn, body.view-stats #locateBtn {
+      body.view-home .app-navbar #heatBtn, body.view-home .app-navbar #explorerBtn, body.view-home .app-navbar #locateBtn,
+      body.view-home .app-navbar #unitsToggleBtn, body.view-home .app-navbar #langToggleBtn, body.view-home .app-navbar #themeToggleBtn, body.view-home .app-navbar #installBtn,
+      body.view-stats .app-navbar #heatBtn, body.view-stats .app-navbar #explorerBtn, body.view-stats .app-navbar #locateBtn,
+      body.view-stats .app-navbar #unitsToggleBtn, body.view-stats .app-navbar #langToggleBtn, body.view-stats .app-navbar #themeToggleBtn, body.view-stats .app-navbar #installBtn {
         display: none;
       }
       body.view-home #homeMenuBtn, body.view-stats #homeMenuBtn { display: inline-flex; }
       body.view-map #navBrandBtn, body.view-map #syncLatestBtn,
-      body.view-map #langToggleBtn, body.view-map #themeToggleBtn, body.view-map #helpBtn { display: none; }
+      body.view-map .app-navbar #unitsToggleBtn, body.view-map .app-navbar #langToggleBtn, body.view-map .app-navbar #themeToggleBtn, body.view-map .app-navbar #helpBtn, body.view-map .app-navbar #installBtn { display: none; }
+      .m-drawer-quick { display: flex; }
       #homeView, #statsView, #map, .detail-card { overscroll-behavior-y: contain; }
       .home-grid { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
       .home-grid > .home-col { display: contents; }
@@ -1065,7 +1096,8 @@
         position: fixed; top: calc(var(--nav-h) + 6px); left: 50%; transform: translateX(-50%);
         padding: 4px 9px; font-size: 11px !important; white-space: nowrap; z-index: 905;
       }
-      body.view-stats #demoBanner { left: auto; right: 10px; transform: none; }
+      body.view-home #demoBanner, body.view-stats #demoBanner { left: auto; right: 10px; transform: none; }
+      body.view-map #demoBanner { top: calc(var(--nav-h) + 50px); }
       .sidebar { width: calc(100vw - 20px); bottom: calc(var(--bnav-h) + 10px); }
       .detail-card { left: 10px; right: 10px; bottom: calc(var(--bnav-h) + 10px); width: auto; max-height: 54vh; }
       .det-grid { grid-template-columns: repeat(2, 1fr); }
@@ -1162,6 +1194,7 @@
   <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
     <defs>
       <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+      <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3.5 5.5h17l-6.5 7.5v5.5l-4-2v-3.5L3.5 5.5z"/></symbol>
       <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 2.5c.9 3.4 5 5.6 5 10a5 5 0 0 1-10 0c0-2.2 1.1-3.7 2.3-4.8.2 1.9 1.2 3 2.2 3.3C11 7.9 11.2 4.8 12 2.5z"/></symbol>
       <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></symbol>
       <symbol id="i-install" viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2"/><path d="M12 7v7M9 11l3 3 3-3"/></symbol>
@@ -1226,7 +1259,7 @@
   <header class="app-navbar">
     <div class="nav-left">
       <button id="homeMenuBtn" class="pill-btn" title="Izbornik (Baza ruta, Sažetak, Ciljevi)" data-en-title="Menu (Route database, Summary, Goals)" aria-label="Izbornik" data-en-aria="Menu" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
-      <button id="toggleSidebarBtn" class="pill-btn active" style="display:none;" title="Filtri i rute" data-en-title="Filters and routes"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg> <span class="hide-sm" data-en="Filters">Filtri</span></button>
+      <button id="toggleSidebarBtn" class="pill-btn active" style="display:none;" title="Filtri i rute" data-en-title="Filters and routes"><svg class="ico" aria-hidden="true"><use href="#i-filter"/></svg> <span data-en="Filters">Filtri</span></button>
       <button id="navBrandBtn" class="nav-brand" type="button" title="Moje Rute — Pregled" data-en-title="Moje Rute — Overview">
         <span class="brand-logo-box"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg></span>
         <span>Moje Rute</span>
@@ -1235,7 +1268,6 @@
       <nav class="nav-tabs" aria-label="Glavna navigacija" data-en-aria="Main navigation">
         <button id="navHomeBtn" class="nav-link active" type="button"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg> <span data-en="Overview">Pregled</span></button>
         <button id="navMapBtn" class="nav-link" type="button"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> <span data-en="Route Map">Karta ruta</span></button>
-        <button id="navPlannedBtn" class="nav-link" type="button"><svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg> <span data-en="Planned">Planirano</span></button>
         <button id="statsBtn" class="nav-link" type="button"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg> <span data-en="Stats">Statistika</span></button>
       </nav>
     </div>
@@ -1394,7 +1426,9 @@
       <strong data-en="Menu">Izbornik</strong>
       <button id="closeHomeDrawerBtn" type="button" class="close-btn" aria-label="Zatvori" data-en-aria="Close">✕</button>
     </div>
-    <div id="mHomeDrawerBody" class="sb-scroll"></div>
+    <div id="mHomeDrawerBody" class="sb-scroll">
+      <div id="mDrawerQuickRow" class="m-drawer-quick"></div>
+    </div>
   </aside>
 
   <div id="mapFullHost">
@@ -1439,6 +1473,11 @@
         <div id="plannerEleTip" aria-hidden="true"></div>
       </div>
     </div>
+    <div id="mapFilterBar" class="map-filter-bar" role="region" aria-label="Brzi filtri karte" data-en-aria="Quick map filters">
+      <button id="mapBarCompletedBtn" class="mf-pill active" type="button" data-en="Completed">Odrađene</button>
+      <button id="mapBarPlannedBtn" class="mf-pill" type="button" data-en="Planned">Planirane</button>
+      <button id="mapBarOverlayPlannedBtn" class="mf-pill" type="button" data-en="+ Planned">+ Planirane</button>
+    </div>
     <div id="heatLegend" class="heat-legend" role="region" aria-label="Legenda osobne heatmape" data-en-aria="Personal heatmap legend">
       <span data-en="Heatmap">Heatmapa</span>
       <span class="hl-lbl">1×</span>
@@ -1450,7 +1489,6 @@
   <nav class="app-bottom-nav" aria-label="Mobilna navigacija" data-en-aria="Mobile navigation">
     <button id="mNavHome" class="bnav-btn active" type="button"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span data-en="Overview">Pregled</span></button>
     <button id="mNavMap" class="bnav-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg><span data-en="Map">Karta</span></button>
-    <button id="mNavPlanned" class="bnav-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-compass"/></svg><span data-en="Planned">Planirano</span></button>
     <button id="mNavStats" class="bnav-btn" type="button"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span data-en="Stats">Statistika</span></button>
   </nav>
   <div id="syncToast" role="status" aria-live="polite"></div>
@@ -1988,14 +2026,14 @@
   <script src="cloud-account.js?v=803db6dd"></script>
   <script src="app-core.js?v=2bec55b7"></script>
   <script src="app-import.js?v=08de6ce7"></script>
-  <script src="app-map.js?v=b6722e30"></script>
+  <script src="app-map.js?v=b45c9ec8"></script>
   <script src="app-planner.js?v=f4824a74"></script>
   <script src="app-routes.js?v=6947cc54"></script>
   <script src="app-stats.js?v=55dd3d21"></script>
   <script src="app-nav.js?v=b6906ce4"></script>
   <script src="app-upload.js?v=73a4df1a"></script>
   <script src="app-3d.js?v=5cea8821"></script>
-  <script src="app-home.js?v=2ca2e795"></script>
+  <script src="app-home.js?v=f7b618d0"></script>
   <script src="app.js?v=23e8bac2"></script>
 </body>
 </html>

@@ -1280,23 +1280,33 @@
       document.getElementById("modePlannedBtn").style.color = isPlan ? "#e879f9" : "var(--muted)";
       document.getElementById("modePlannedBtn").style.fontWeight = isPlan ? "700" : "500";
       if (typeof appView !== "undefined" && appView === "map") {
-        document.getElementById("navMapBtn")?.classList.toggle("active", !isPlan);
-        document.getElementById("navPlannedBtn")?.classList.toggle("active", isPlan);
-        document.getElementById("mNavMap")?.classList.toggle("active", !isPlan);
-        document.getElementById("mNavPlanned")?.classList.toggle("active", isPlan);
+        document.getElementById("navMapBtn")?.classList.toggle("active", true);
+        document.getElementById("mNavMap")?.classList.toggle("active", true);
       }
+      document.getElementById("mapBarCompletedBtn")?.classList.toggle("active", !isPlan);
+      document.getElementById("mapBarPlannedBtn")?.classList.toggle("active", isPlan);
+      document.getElementById("mapBarPlannedBtn")?.classList.toggle("plan-on", isPlan);
+      const mbOv = document.getElementById("mapBarOverlayPlannedBtn");
+      if (mbOv) mbOv.style.display = isPlan ? "none" : "";
       applyFilters(doFit);
     }
     document.getElementById("modeCompletedBtn").onclick = () => setViewMode("completed");
     document.getElementById("modePlannedBtn").onclick = () => setViewMode("planned");
+    document.getElementById("mapBarCompletedBtn")?.addEventListener("click", () => setViewMode("completed"));
+    document.getElementById("mapBarPlannedBtn")?.addEventListener("click", () => setViewMode("planned"));
     document.getElementById("overlayPlannedBtn").onclick = () => {
       showPlannedOverlay = !showPlannedOverlay;
       const btn = document.getElementById("overlayPlannedBtn");
       btn.style.borderColor = showPlannedOverlay ? "#c026d3" : "var(--border)";
       btn.style.color = showPlannedOverlay ? "#e879f9" : "var(--muted)";
       btn.innerHTML = ic("map") + (showPlannedOverlay ? tr(" Sakrij planirane s karte", " Hide planned from map") : tr(" Prikaži planirane na karti", " Show planned on map"));
+      const mbOv = document.getElementById("mapBarOverlayPlannedBtn");
+      if (mbOv) mbOv.classList.toggle("plan-on", showPlannedOverlay);
       applyFilters(false);
     };
+    document.getElementById("mapBarOverlayPlannedBtn")?.addEventListener("click", () => {
+      document.getElementById("overlayPlannedBtn")?.click();
+    });
 
     function renderCatButtons() {
       const catGrid = document.getElementById("catGrid");

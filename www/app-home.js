@@ -60,8 +60,10 @@
     const I18N_UI_EN = {
       "#navHomeBtn span": "Overview",
       "#navMapBtn span": "Route Map",
-      "#navPlannedBtn span": "Planned",
       "#statsBtn span": "Stats",
+      "#mapBarCompletedBtn": "Completed",
+      "#mapBarPlannedBtn": "Planned",
+      "#mapBarOverlayPlannedBtn": "+ Planned",
       "#heatBtn .hide-sm": "Heatmap",
       "#explorerBtn .hide-sm": "Squares",
       "#openUploadQuickBtn .hide-sm": "Upload",
@@ -185,14 +187,14 @@
         ["1. Where is my data stored?", "Without a server, routes are saved locally in your browser (IndexedDB). Signing in with Google syncs them via your personal hidden Google Drive app folder — we have no server that sees your routes."],
         ["2. Importing routes (GPX / FIT / TCX / KML / ZIP)", "Click Upload (or drag & drop files). Supports individual files, Strava bulk exports (.zip with activities.csv and .fit.gz/.gpx.gz), and Garmin bulk exports (.zip with nested UploadedFiles_*.zip; if over 4 GB / ZIP64, extract and select UploadedFiles_*_Part*.zip directly). On Android, the installed app also receives files from other apps' Share menu (Strava and Garmin Connect mobile apps share links only: export the GPX on their website). Duplicates and unsupported sports (running, swimming) are skipped automatically. Demo routes are never saved and never shown next to yours: they hide after your first import. Demo view (?demo=1) is for browsing only: it does not show your routes, accept uploads or connect to Google Drive."],
         ["3. Privacy zones & Work places", "In the Route database card open 'Privacy zones & Work'. Click 'Use map center' to mark your home or office and set a radius (default 300 m). New imports are trimmed automatically; click 'Apply privacy zones' to trim existing routes. Work places also auto-tag commute rides."],
-        ["4. Map, Heatmap, Public GPS, Squares & 3D", "Heatmap shows the density of your own routes; Public GPS shows anonymous OpenStreetMap tracks to discover new trails. Squares highlights your Explorer Tiles Z14 and Max Square. Click any route for ClimbPro climb grading, surface breakdown, 3D Cube and 3D Flyover."],
-        ["5. Units & Language", "Use the top-bar toggles (km / mi and HR / EN) at any time. All stored values remain metric; conversion applies on display only."]
+        ["4. Map, Heatmap, Public GPS, Squares & 3D", "The Completed, Planned and + Planned buttons on the map choose which routes you see. Heatmap shows the density of your own routes; Public GPS shows anonymous OpenStreetMap tracks to discover new trails. Squares highlights your Explorer Tiles Z14 and Max Square. Click any route for ClimbPro climb grading, surface breakdown, 3D Cube and 3D Flyover."],
+        ["5. Units & Language", "Use the km / mi and HR / EN toggles at any time: in the top bar, or in the ☰ menu on a phone. All stored values remain metric; conversion applies on display only."]
       ] : [
         ["1. Gdje su spremljeni moji podaci?", "Bez poslužitelja rute se spremaju lokalno u tvom pregledniku (IndexedDB). Prijava s Googleom sinkronizira ih preko skrivene mape tvog osobnog Google Drivea — nemamo poslužitelj koji vidi tvoje rute."],
         ["2. Kako uvesti rute (GPX / FIT / TCX / KML / ZIP)", "Klikni Učitaj (ili povuci datoteke). Podržane su pojedinačne datoteke, cijeli Strava export (.zip s activities.csv i .fit.gz/.gpx.gz) te Garmin bulk export (.zip s ugniježđenim UploadedFiles_*.zip; ako je arhiva veća od 4 GB / ZIP64, raspakiraj je i odaberi sve UploadedFiles_*_Part*.zip datoteke odjednom). Na Androidu instalirana aplikacija prima datoteke i iz izbornika Dijeli drugih aplikacija (Strava i Garmin Connect iz mobilne aplikacije dijele samo poveznicu: GPX izvezi na njihovom webu). Duplikati i nepodržani sportovi (trčanje, plivanje) automatski se preskaču. Demo rute se ne spremaju i nikad se ne prikazuju uz tvoje: nakon prvog uvoza sakriju se same. Demo prikaz (?demo=1) je samo za razgledavanje: ne prikazuje tvoje rute, ne prima uvoz i ne spaja se na Google Drive."],
         ["3. Privacy zone & Mjesta za posao", "U kartici Baza ruta otvori 'Privacy zone & Posao'. Klikni 'Uzmi centar karte' da označiš kuću ili posao i postavi radijus (zadano 300 m). Novi uvozi režu se automatski, a za postojeće rute klikni 'Primijeni privacy zone'. Mjesta za posao automatski označavaju i vožnje na posao."],
-        ["4. Karta, Heatmapa, Javni GPS, Kvadrati & 3D", "Heatmapa prikazuje gustoću tvojih prolazaka; Javni GPS prikazuje anonimne javne OpenStreetMap tragove za otkrivanje novih staza. Kvadrati ističu osvojene Explorer kvadrate Z14 i Max Kvadrat. Klikom na rutu dobivaš ClimbPro analizu uspona, udio podloge, 3D Kocku i 3D Flyover."],
-        ["5. Mjerne jedinice & Jezik", "U gornjoj traci možeš u svakom trenutku prebaciti km / mi i HR / EN. Sve spremljene vrijednosti ostaju metričke; pretvorba se primjenjuje samo na prikazu."]
+        ["4. Karta, Heatmapa, Javni GPS, Kvadrati & 3D", "Gumbima Odrađene, Planirane i + Planirane na karti biraš koje rute vidiš. Heatmapa prikazuje gustoću tvojih prolazaka; Javni GPS prikazuje anonimne javne OpenStreetMap tragove za otkrivanje novih staza. Kvadrati ističu osvojene Explorer kvadrate Z14 i Max Kvadrat. Klikom na rutu dobivaš ClimbPro analizu uspona, udio podloge, 3D Kocku i 3D Flyover."],
+        ["5. Mjerne jedinice & Jezik", "U svakom trenutku možeš prebaciti km / mi i HR / EN: u gornjoj traci, a na mobitelu u izborniku ☰. Sve spremljene vrijednosti ostaju metričke; pretvorba se primjenjuje samo na prikazu."]
       ];
       body.innerHTML = items.map(([title, desc]) =>
         `<div style="padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-soft);">
@@ -920,14 +922,11 @@
       // Pregled prikazuje odrađene rute, osim kad je u feedu odabrano Planirano.
       if (appView === "home" && viewMode === "planned" && homeFeedFilter !== "planned") setViewMode("completed", false);
 
-      const isPlanMode = appView === "map" && viewMode === "planned";
       document.getElementById("navHomeBtn")?.classList.toggle("active", appView === "home");
-      document.getElementById("navMapBtn")?.classList.toggle("active", appView === "map" && !isPlanMode);
-      document.getElementById("navPlannedBtn")?.classList.toggle("active", isPlanMode);
+      document.getElementById("navMapBtn")?.classList.toggle("active", appView === "map");
       document.getElementById("statsBtn")?.classList.toggle("active", appView === "stats");
       document.getElementById("mNavHome")?.classList.toggle("active", appView === "home");
-      document.getElementById("mNavMap")?.classList.toggle("active", appView === "map" && !isPlanMode);
-      document.getElementById("mNavPlanned")?.classList.toggle("active", isPlanMode);
+      document.getElementById("mNavMap")?.classList.toggle("active", appView === "map");
       document.getElementById("mNavStats")?.classList.toggle("active", appView === "stats");
 
       if (appView !== "stats" && typeof closeStatsTrackPreview === "function") {
@@ -990,11 +989,9 @@
     // Spajanje navbar i home kontrola
     document.getElementById("navBrandBtn").onclick = () => setAppView("home");
     document.getElementById("navHomeBtn").onclick = () => setAppView("home");
-    document.getElementById("navMapBtn").onclick = () => setAppView("map", { mode: "completed" });
-    document.getElementById("navPlannedBtn").onclick = () => setAppView("map", { mode: "planned" });
+    document.getElementById("navMapBtn").onclick = () => setAppView("map");
     document.getElementById("mNavHome").onclick = () => setAppView("home");
-    document.getElementById("mNavMap").onclick = () => setAppView("map", { mode: "completed" });
-    document.getElementById("mNavPlanned").onclick = () => setAppView("map", { mode: "planned" });
+    document.getElementById("mNavMap").onclick = () => setAppView("map");
     document.getElementById("mNavStats").onclick = () => document.getElementById("statsBtn").click();
     document.getElementById("homeExpandMapBtn").onclick = () => setAppView("map");
     document.getElementById("homeStatsMoreBtn").onclick = () => {
@@ -1028,10 +1025,19 @@
       const srcCard = document.getElementById("homeSourceCard");
       const statsCard = document.getElementById("homeStatsCard");
       const goalsCard = document.getElementById("homeGoalsCard");
+      const quickRow = document.getElementById("mDrawerQuickRow");
+      const navRight = document.querySelector(".app-navbar .nav-right");
+      const helpBtn = document.getElementById("helpBtn");
+      const quickIds = ["unitsToggleBtn", "langToggleBtn", "themeToggleBtn", "installBtn"];
       const isMob = mobileMq ? mobileMq.matches : window.innerWidth <= 768;
       if (isMob) {
+        if (quickRow) quickIds.forEach(id => { const el = document.getElementById(id); if (el && el.parentElement !== quickRow) quickRow.appendChild(el); });
         [srcCard, statsCard, goalsCard].forEach(c => { if (c && c.parentElement !== homeDrawerBody) homeDrawerBody.appendChild(c); });
       } else {
+        if (navRight) quickIds.forEach(id => {
+          const el = document.getElementById(id);
+          if (el && el.parentElement !== navRight) navRight.insertBefore(el, helpBtn || null);
+        });
         if (srcCard && srcCard.parentElement !== homeColLeft) homeColLeft.insertBefore(srcCard, homeColLeft.firstChild);
         if (statsCard && statsCard.parentElement !== homeColLeft) homeColLeft.appendChild(statsCard);
         if (goalsCard && goalsCard.parentElement !== homeColRight) homeColRight.appendChild(goalsCard);

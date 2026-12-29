@@ -2607,8 +2607,18 @@ test("fix/mobile-stats-overview: tabovi statistike se lome u redove, lijevi izbo
   assert.ok(html.includes('id="homeMenuBtn"') && html.includes('id="mHomeDrawer"'), "Aplikacija mora imati mobilni lijevi gumb i drawer izbornik");
   assert.ok(html.includes(".sidebar.home-drawer") && html.includes("#homeOverviewCard { order: 2; }"), "Lijevi drawer koristi stil Filtara, a Moja statistika je odmah ispod karte");
   assert.ok(html.includes(".feed-metrics { grid-template-columns: repeat(3, 1fr);"), "Kartice aktivnosti na mobitelu zadržavaju 3 stupca");
-  assert.ok(html.includes("body.view-map #langToggleBtn, body.view-map #themeToggleBtn, body.view-map #helpBtn { display: none; }"), "U prikazu Karta na mobitelu skrivaju se sekundarni gumbi");
+  assert.ok(html.includes("body.view-map .app-navbar #unitsToggleBtn, body.view-map .app-navbar #langToggleBtn, body.view-map .app-navbar #themeToggleBtn, body.view-map .app-navbar #helpBtn, body.view-map .app-navbar #installBtn { display: none; }"), "U prikazu Karta na mobitelu skrivaju se sekundarni gumbi");
   assert.ok(script.includes("syncHomeDrawerPlacement") && script.includes("mHomeDrawerBody"), "app.js premješta Bazu ruta, Sažetak i Ciljeve u lijevi drawer na mobitelu");
+});
+
+test("mobilna navigacija: 3 taba, traka filtera na karti i brze postavke u izborniku", () => {
+  const html = fs.readFileSync(path.join(ROOT, "www", "index.html"), "utf8");
+  const { script } = extractInlineAppScript();
+  assert.ok(!html.includes('id="navPlannedBtn"') && !html.includes('id="mNavPlanned"'), "Planirano više nije zaseban tab u glavnoj/mobilnoj navigaciji");
+  assert.ok(html.includes("grid-template-columns: repeat(3, 1fr);"), "Mobilna donja navigacija ima 3 stupca");
+  assert.ok(html.includes('id="mapFilterBar"') && html.includes('id="mapBarCompletedBtn"') && html.includes('id="mapBarPlannedBtn"'), "Karta ima vidljivu traku brzih filtera");
+  assert.ok(html.includes('id="mDrawerQuickRow"'), "Mobilni izbornik ima red brzih postavki");
+  assert.ok(script.includes("mDrawerQuickRow") && script.includes("mapBarPlannedBtn"), "app.js spaja brze postavke u draweru i traku filtera na karti");
 });
 
 test("site: SEO, pristupačnost (redoslijed naslova, jedinstveni linkovi) i FAQPage JSON-LD", () => {
