@@ -26,6 +26,7 @@ It works in three modes:
 * **Fast rendering of thousands of tracks:** custom Leaflet `Canvas` `L.GridLayer` with `Float32Array` Web Mercator LOD caching and a spatial grid.
 * **True personal heatmap (`Heatmap`):** additive density accumulator on canvas tiles with a 256-step palette (*indigo → blue → cyan → orange → red → yellow-white*), seamless across tiles and respecting active filters.
 * **Basemaps & public layers:** Google Map/Satellite/Terrain, **CyclOSM (Bike/MTB)**, Esri Dark/Topographic/Satellite, OpenTopoMap, **Waymarked Trails** (`MTB`, `Hiking`, `Cycling`) and **Public GPS tracks (OpenStreetMap)**.
+* **Route planner:** draw a route along trails and roads (MTB, Gravel, Road, Hiking) or as a straight line, with an elevation profile, saving to **Planned** and GPX export.
 * **Search & filters:** by name, place (10 km radius), date range, gear, category and saved map viewport.
 
 ### 2. 3D Terrain Cube & 3D Flyover

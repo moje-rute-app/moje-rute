@@ -16,6 +16,7 @@ The project is deliberately built without heavy frontend build tools (*no-bundle
 │   ├── app-core.js              # Core: version, constants, demo/app mode, language (loaded first)
 │   ├── app-import.js            # IndexedDB store and parsers (GPX / TCX / KML / FIT / ZIP / JSON)
 │   ├── app-map.js               # SVG sprite icons, 2D Canvas map layers, heatmap and Explorer
+│   ├── app-planner.js           # Route planner (Valhalla / BRouter, elevation profile, GPX)
 │   ├── app-routes.js            # Search, filtering, elevation profile and route details
 │   ├── app-stats.js             # Statistics, charts, calendar, records and HR/TRIMP training
 │   ├── app-nav.js               # Live Route Navigation (turn-by-turn), gear and pass comparison

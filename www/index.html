@@ -710,6 +710,13 @@
       backdrop-filter: blur(10px);
     }
     #plannerHud.open { display: flex; }
+    @media (min-width: 769px) {
+      #plannerHud { width: max-content; max-width: calc(100vw - 300px); }
+      body:has(#sidebar:not(.collapsed)) #plannerHud { left: 365px; transform: none; max-width: calc(100vw - 365px - 160px); }
+    }
+    @media (max-width: 768px) {
+      #plannerHud { top: auto; bottom: 26px; left: 8px; right: 8px; transform: none; max-width: none; }
+    }
     #plannerHud .input, #plannerHud select { height: 30px; width: auto; padding: 3px 8px; font-size: 12px; }
     #plannerHud .mini-btn { white-space: nowrap; }
     #plannerStats { font-size: 12px; font-weight: 700; color: var(--accent); padding: 0 4px; white-space: nowrap; }
@@ -1981,8 +1988,8 @@
   <script src="cloud-account.js?v=803db6dd"></script>
   <script src="app-core.js?v=9e22e094"></script>
   <script src="app-import.js?v=08de6ce7"></script>
-  <script src="app-map.js?v=379c4cca"></script>
-  <script src="app-planner.js?v=640fcc15"></script>
+  <script src="app-map.js?v=b6722e30"></script>
+  <script src="app-planner.js?v=f4824a74"></script>
   <script src="app-routes.js?v=6947cc54"></script>
   <script src="app-stats.js?v=55dd3d21"></script>
   <script src="app-nav.js?v=b6906ce4"></script>

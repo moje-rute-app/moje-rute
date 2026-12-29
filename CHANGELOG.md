@@ -4,6 +4,18 @@
 
 All notable changes to **Moje Rute** are documented in this file.
 
+## [Unreleased]
+
+### Fixed
+- **Route planner, changing the profile and deleting a point:** the route is recalculated. In v1.0.0 the old line stayed on the map while **Save planned** and **GPX** did nothing.
+- **Route planner, drawing over existing routes:** a click adds a point and no longer opens the card of the route under the cursor.
+- **Route planner, fast clicks:** a late router response after **Undo** or inserting a point no longer puts a deleted segment back into the route.
+- **Route planner, straight segments:** they stay straight when other points are moved or deleted.
+- **Route planner, Overview and phone:** clicking the small map in Overview no longer adds points; on a phone the tools sit at the bottom of the map and do not cover the **Maps** button, and **Plan route** closes the side panel.
+- **Route planner, units:** elevation gain and the elevation profile follow the km / mi setting.
+
+---
+
 ## [v1.0.0] — 2026-12-29
 
 ### Added

@@ -76,6 +76,7 @@ Owners of the official deployment: see [Google Sign-In Maintenance](google-oauth
 * **Browser geolocation (`navigator.geolocation`):** used on open (if permitted) and during live navigation to center the map and compute distance; coordinates never leave your device.
 * **Elevation tiles (3D Cube / Flyover):** AWS Elevation Tiles (`s3.amazonaws.com/elevation-tiles-prod/terrarium`).
 * **Surface & points of interest (only on user click):** Overpass API, Nominatim, and Wikipedia GeoSearch receive sampled coordinates of the selected route only when you click **Surface (OSM)** or **Discover places**. Nominatim also receives the place name you type when you click **Place (10 km)**.
+* **Route planner (only while you use it):** FOSSGIS Valhalla (`valhalla1.openstreetmap.de`) receives the coordinates of the points you place, and for elevation also the track calculated between them. If it does not respond, BRouter (`brouter.de`) receives the same points. Segments drawn as **Straight** are not sent anywhere. Your existing routes are not sent.
 * **Support via Revolut (only on user click):** the "Support the project (Revolut)" link only opens `revolut.me` in a new tab (`rel="noopener noreferrer"`, no page address is sent). No Revolut script, image or cookie is loaded into the landing page, the app or the documentation; the payment and the payer's data are handled solely by Revolut under its own privacy policy.
 
 ## 4. External Calls in Self-Hosted Sync & Origin Privacy

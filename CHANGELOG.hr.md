@@ -4,6 +4,18 @@
 
 Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
+## [Neobjavljeno]
+
+### Popravci
+- **Planer ruta, promjena profila i brisanje točke:** ruta se ponovno izračuna. U v1.0.0 stara linija je ostala na karti, a **Spremi u Planirane** i **GPX** nisu napravili ništa.
+- **Planer ruta, crtanje preko postojećih ruta:** klik dodaje točku i više ne otvara karticu rute ispod kursora.
+- **Planer ruta, brzi klikovi:** kasni odgovor routera nakon **Poništi** ili umetanja točke više ne vraća obrisanu dionicu u rutu.
+- **Planer ruta, ravne dionice:** ostaju ravne kad se pomiču ili brišu druge točke.
+- **Planer ruta, Pregled i mobitel:** klik na malu kartu u Pregledu više ne dodaje točke; na mobitelu su alati na dnu karte i ne prekrivaju gumb **Karte**, a **Planiraj rutu** zatvori bočnu traku.
+- **Planer ruta, jedinice:** uspon i visinski profil prate odabir km / mi.
+
+---
+
 ## [v1.0.0] — 2026-12-29
 
 ### Dodano
