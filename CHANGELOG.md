@@ -4,7 +4,7 @@
 
 All notable changes to **Moje Rute** are documented in this file.
 
-## [Unreleased]
+## [v1.0.1] — 2026-12-29
 
 ### Fixed
 - **Route planner, changing the profile and deleting a point:** the route is recalculated. In v1.0.0 the old line stayed on the map while **Save planned** and **GPX** did nothing.

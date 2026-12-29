@@ -1,4 +1,4 @@
-    const APP_VERSION = "v1.0.0";
+    const APP_VERSION = "v1.0.1";
     // Aplikacija se pokreće samo ako su stigli svi app*.js dijelovi. Djelomično učitana bi sinkronizacijom
     // mogla prepisati nespremljene lokalne izmjene, jer ih ne bi pročitala iz baze.
     let APP_LOAD_FAILED = false;
