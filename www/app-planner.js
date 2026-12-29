@@ -483,7 +483,7 @@
         const bytes = new TextEncoder().encode(gpx);
         let bin = "";
         for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-        const data_b64 = btoa(bin);
+        const data_b64 = window.btoa(bin);
         const safeName = rawName.replace(/[^a-zA-Z0-9čćžšđČĆŽŠĐ_-]+/g, "_").replace(/^_+|_+$/g, "") || "planirana_ruta";
         const garminChk = document.getElementById("plannerGarminChk");
         const wantedGarmin = !!(garminChk && garminChk.checked);
