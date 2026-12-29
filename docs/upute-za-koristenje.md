@@ -100,7 +100,7 @@ Gumbi u gornjoj traci (na užim ekranima vidi se samo ikona):
 * **Tema** (ikona sunca) i **?** (Pomoć s kratkim vodičem i poveznicom na prijavu greške).
 * **Instaliraj**: pojavi se u Chromeu i Edgeu na računalu i Androidu. Aplikacija se tada otvara kao zasebna aplikacija, bez adresne trake. Na iPhoneu u Safariju koristi **Dijeli → Dodaj na početni zaslon**.
 
-Na mobitelu se gornja traka mijenja ovisno o pogledu: **Heatmapa**, **Kvadrati** i izbor podloge karte su u pogledu **Karta**, a jezik, tema i **?** u **Pregledu**. Kartice **Baza ruta**, **Sažetak aktivnosti** i **Ciljevi & Oprema** otvaraš gumbom **☰** (Izbornik) gore lijevo.
+Na mobitelu se gornja traka mijenja ovisno o pogledu: **Heatmapa** i **Kvadrati** su u pogledu **Karta** (dok je izbor podloge **Karte** plutajući gumb na samoj karti), a jezik, tema i **?** u **Pregledu**. Kartice **Baza ruta**, **Sažetak aktivnosti** i **Ciljevi & Oprema** otvaraš gumbom **☰** (Izbornik) gore lijevo.
 
 ## 4. Pregled: tvoja početna stranica
 
@@ -116,7 +116,8 @@ Na mobitelu se gornja traka mijenja ovisno o pogledu: **Heatmapa**, **Kvadrati**
 ## 5. Karta ruta
 
 * **Lijeva traka** (na mobitelu gumb **Filtri**): **Odrađene** ili **Planirane** rute, uključivanje vrste aktivnosti klikom na pločicu (**Cesta**, **Gravel**, **MTB**…), brzi izbor **Sve**, **Samo bicikl** ili **Samo pješačenje**, tražilica, godine i datumi. **Očisti** briše pretragu, a **Prilagodi prikaz** zumira kartu na sve prikazane rute.
-* **Podloga karte:** padajući izbornik u gornjoj traci (**Google Karta**, satelit, teren, **CyclOSM** za biciklističke staze, topografske karte).
+* **Podloga karte:** plutajući gumb **Karte** u gornjem desnom kutu karte (uz `+`/`-` kontrole) otvara izbornik podloga (**Google Karta**, satelit, teren, **CyclOSM** za biciklističke staze, topografske i tamnu kartu) te pamti zadnji odabir.
+* **Planer ruta:** gumb **Planiraj rutu** u lijevoj traci otvara ugrađeni planer izravno iznad tvojih ruta, heatmape i kvadrata.
 * **Javni slojevi:** gumbi **MTB staze**, **Planinarske** i **Ciklo** prikazuju službeno markirane staze, a **Javni GPS** anonimne tragove drugih ljudi s OpenStreetMapa, korisne za otkrivanje neoznačenih staza.
 * **Heatmapa:** gustoća tvojih prolazaka. Što je boja jača, to češće onuda voziš ili hodaš. Poštuje filtre, pa možeš npr. gledati samo MTB.
 * **Kvadrati:** karta podijeljena na kvadrate od 1,5 do 2 km (kao *Explorer* kvadrati u VeloViewer ili StatsHunters). Vidiš koliko si kvadrata posjetio, najveću povezanu skupinu i **Max Kvadrat**, najveći puni kvadrat od posjećenih kvadrata.
@@ -144,8 +145,9 @@ Kartica rute je ono što je na Stravi stranica jedne aktivnosti. Na računalu je
 
 ## 7. Planirane rute i navigacija na terenu
 
-1. Trasu isplaniraj u alatu koji voliš (Komoot, RideWithGPS, Strava rute) i izvezi je kao `.gpx`.
-2. U **Učitaj** odaberi način pohrane *Planirana ruta* i uvezi datoteku. Za `.gpx` ili `.kml` bez vremenskih oznaka aplikacija to predloži sama.
+1. Trasu možeš izraditi izravno u ugrađenom **Planeru ruta** (**Karta ruta → Planiraj rutu**) ili u vanjskom alatu (Komoot, RideWithGPS, Strava rute) pa je uvesti kao `.gpx`.
+   - U **Planeru ruta** biraš profil (**MTB**, **Gravel / Trekking**, **Cesta**, **Planinarenje**) ili **Ravna** za dionice bez ucrtanih puteva. Klikom na kartu dodaješ točke, klikom na već nacrtanu liniju umećeš međutočku, povlačenjem je premještaš, a desnim klikom brišeš. Prelaskom preko visinskog profila vidiš točnu nadmorsku visinu iznad kursora i položaj na karti. Gumb **Spremi u Planirane** sprema rutu u preglednik/Google Drive (a na self-hosted instanci po izboru i u **Garmin Connect**), ili je preuzmi kao **GPX**.
+2. Ako uvoziš gotovu datoteku, u **Učitaj** odaberi način pohrane *Planirana ruta* (za `.gpx` ili `.kml` bez vremenskih oznaka aplikacija to predloži sama).
 3. Ruta se pojavi u pogledu **Planirano**, odvojeno od odrađenih aktivnosti.
 4. Dok imaš Wi-Fi, otvori rutu i klikni **Offline karta**, da karta radi i bez signala.
 5. Na terenu otvori rutu i klikni **Prati rutu**. Dopusti pristup lokaciji kad preglednik pita.

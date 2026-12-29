@@ -4,7 +4,10 @@
 
 Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
-## [Neobjavljeno]
+## [v1.0.0] — 2026-12-29
+
+### Dodano
+- **Ugrađeni Planer ruta (`Planiraj rutu`):** crtanje i uređivanje ruta izravno iznad osobnih ruta, heatmape i Explorer kvadrata koristeći FOSSGIS Valhallu (`mtb`, `gravel`, `road`, `hike`, uz podešen `use_roads`) i BRouter kao rezervu, s opcijom **Ravna** linija, umetanjem međutočaka klikom na liniju, povlačenjem/brisanjem točaka, SVG visinskim profilom s lebdećom visinom i markerom na karti, izvozom u **GPX** te spremanjem u **Planirane** (i po izboru na **Garmin Connect** na self-hosted instanci).
 
 ### Izmjene
 - **Izbornik podloge karte na karti (WikiLoc stil):** odabir podloge karte premješten je iz gornje navigacijske trake u plutajući gumb **Karte** / **Maps** s padajućim izbornikom u gornjem desnom kutu karte (`#mapFullHost`), čime se oslobađa prostor u gornjem izborniku na desktopu i mobitelu; zadnja odabrana podloga pamti se u `localStorage`.
