@@ -8,9 +8,9 @@ description: "Korisnički vodič za Moje Rute: uvoz GPX, FIT, TCX, KML i Garmin/
 
 * **Otvori aplikaciju (`?app=1`):** pokreće aplikaciju bez ugrađenih demo ruta — možeš se prijaviti Google računom (tvoje rute se čuvaju u skrivenoj mapi tvog Google Drivea) ili nastaviti lokalno u pregledniku (`IndexedDB`). Izbor načina pamti se u pregledniku (`moje_rute_mode`).
 * **Demo (`?demo=1`):** prikazuje **samo** ugrađene ogledne rute za razgledavanje bez prijave. Demo prikaz ne čita i ne mijenja tvoje podatke: ne prikazuje tvoje rute, ne vraća zadnji pogled karte ni tvoju lokaciju, ne čita privacy zone, ne prima uvoz i ne spaja se na Google Drive. Gumb *Otvori aplikaciju* vodi u tvoj prostor (`?app=1`).
-* **Jedinice i jezik:** prekidači `km / mi` i `HR / EN` u gornjoj traci rade u svakom trenutku. Svi spremljeni podaci ostaju metrički, a pretvorba se primjenjuje samo na prikazu (`mi`, `ft`, `mph`, `min/mi`, `°F`).
+* **Jedinice i jezik:** prekidači `km / mi` i `HR / EN` u gornjoj traci (na mobitelu u izborniku **☰**) rade u svakom trenutku. Svi spremljeni podaci ostaju metrički, a pretvorba se primjenjuje samo na prikazu (`mi`, `ft`, `mph`, `min/mi`, `°F`).
 
-Sučelje aplikacije podijeljeno je na četiri glavna pogleda: **Pregled**, **Karta ruta**, **Planirano** i **Statistika** (uz tamnu i svijetlu temu te mobilnu navigaciju).
+Sučelje aplikacije podijeljeno je na tri glavna pogleda: **Pregled**, **Karta ruta** i **Statistika** (uz tamnu i svijetlu temu te mobilnu navigaciju).
 
 ## 1. Pregled i pretraga
 
@@ -23,6 +23,7 @@ Sučelje aplikacije podijeljeno je na četiri glavna pogleda: **Pregled**, **Kar
 ## 2. Karta ruta i slojevi
 
 * **Sve rute na jednoj karti:** cijela povijest biciklizma, hodanja i planinarenja crta se odjednom brzim 2D Canvas prikazom.
+* **Brzi filtri na karti:** **Odrađene**, **Planirane** i **+ Planirane** (planirane uz odrađene).
 * **Podloge karte:** Google Karta / Satelit / Teren, **CyclOSM** (biciklističke staze), Esri Tamna / Topografska / Satelit i OpenTopoMap.
 * **Planer ruta (gumb Planiraj rutu u lijevoj traci):** crtanje rute po stazama i cestama ili ravnom linijom, uz visinski profil, spremanje u **Planirane** i izvoz u GPX.
 * **Osobna Heatmapa (gumb Heatmapa u gornjoj traci):** aditivni 256-stupanjski prikaz gustoće prolazaka, izračunat lokalno iz tvojih ruta, koji poštuje aktivne filtere po sportu, datumu i tražilici.

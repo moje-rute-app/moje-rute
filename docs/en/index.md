@@ -31,7 +31,7 @@ description: "Documentation for My Routes: a free open-source PWA map of all you
 
 ## Install as an App (PWA)
 
-When the app is served over **HTTPS** (e.g. on GitHub Pages or behind a reverse proxy on your own server) and the browser supports installation (Chrome, Edge on desktop or Android), an **Install** button appears on the far right of the top bar.
+When the app is served over **HTTPS** (e.g. on GitHub Pages or behind a reverse proxy on your own server) and the browser supports installation (Chrome, Edge on desktop or Android), an **Install** button appears in the top bar (in the **☰** menu on a phone).
 
 * Clicking **Install** adds the app to your desktop or home screen as a standalone app without an address bar (it opens its own `./?app=1` view). After installation the button hides automatically.
 * On iOS (Safari), install via **Share → Add to Home Screen**.

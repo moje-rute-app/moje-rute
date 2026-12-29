@@ -4,6 +4,16 @@
 
 Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
+## [Neobjavljeno]
+
+### Izmjene
+- **Karta i Planirano u jednom pogledu:** navigacija ima tri kartice (Pregled, Karta, Statistika). Planirane rute biraš gumbima **Odrađene**, **Planirane** i **+ Planirane** na samoj karti.
+- **Mobitel, gornja traka:** km / mi, HR / EN, tema i **Instaliraj** preseljeni su u izbornik **☰**, a gumb **Filtri** ima ikonu lijevka i natpis.
+- **Mobitel, podloga karte:** na uskom ekranu gumb **Karte** prikazuje samo ikonu, da ne prekriva filtere.
+- **Planer ruta na računalu:** kad je lijeva traka zatvorena, alati planera su ispod gumba na karti.
+
+---
+
 ## [v1.0.1] — 2026-12-29
 
 ### Popravci

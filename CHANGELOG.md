@@ -4,6 +4,16 @@
 
 All notable changes to **Moje Rute** are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- **Map and Planned in one view:** the navigation has three tabs (Overview, Map, Stats). Pick planned routes with the **Completed**, **Planned** and **+ Planned** buttons on the map itself.
+- **Phone, top bar:** km / mi, HR / EN, theme and **Install** moved to the **☰** menu, and the **Filters** button has a funnel icon and a label.
+- **Phone, basemap:** on a narrow screen the **Maps** button shows only its icon, so it does not cover the filters.
+- **Route planner on a computer:** with the left panel closed, the planner tools sit below the buttons on the map.
+
+---
+
 ## [v1.0.1] — 2026-12-29
 
 ### Fixed

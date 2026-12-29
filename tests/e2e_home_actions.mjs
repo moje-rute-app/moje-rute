@@ -72,7 +72,7 @@ const view = (page) => page.evaluate(() => { const b = map.getBounds(); return {
   await page.evaluate(() => map.setView([45.8, 16], 14, { animate: false }));
   await page.click("#fitBtn");
   await page.waitForFunction(() => map.getZoom() < 12);
-  await page.click("#navPlannedBtn");
+  await page.click("#mapBarPlannedBtn");
   await page.click("#navHomeBtn");
   assert.equal(await badge(page), "11 ruta na karti");
   assert.deepEqual(errors, []);

@@ -8,9 +8,9 @@ description: "My Routes user guide: importing GPX, FIT, TCX, KML and Garmin/Stra
 
 * **Open app (`?app=1`):** starts the app without the built-in demo routes — you can sign in with your Google account (your routes are kept in a hidden folder on your Google Drive) or continue locally in the browser (`IndexedDB`). The chosen mode is remembered in the browser (`moje_rute_mode`).
 * **Demo (`?demo=1`):** shows **only** the built-in sample routes for browsing without signing in. Demo view does not read or change your data: it does not show your routes, restore your last map view or your location, read privacy zones, accept uploads or connect to Google Drive. The *Open app* button takes you to your own workspace (`?app=1`).
-* **Units & language:** the `km / mi` and `HR / EN` toggles in the top bar work at any time. All stored data remains metric; conversion is applied on display only (`mi`, `ft`, `mph`, `min/mi`, `°F`).
+* **Units & language:** the `km / mi` and `HR / EN` toggles in the top bar (in the **☰** menu on a phone) work at any time. All stored data remains metric; conversion is applied on display only (`mi`, `ft`, `mph`, `min/mi`, `°F`).
 
-The app is split into four main views: **Overview**, **Route Map**, **Planned** and **Stats** (with dark and light themes and mobile navigation).
+The app is split into three main views: **Overview**, **Route Map** and **Stats** (with dark and light themes and mobile navigation).
 
 ## 1. Overview & Search
 
@@ -23,6 +23,7 @@ The app is split into four main views: **Overview**, **Route Map**, **Planned** 
 ## 2. Route Map & Layers
 
 * **All routes on one map:** your entire cycling, walking and hiking history is drawn at once with a fast 2D Canvas renderer.
+* **Quick filters on the map:** **Completed**, **Planned** and **+ Planned** (planned alongside completed).
 * **Base maps:** Google Map / Satellite / Terrain, **CyclOSM** (bike trails), Esri Dark / Topographic / Satellite and OpenTopoMap.
 * **Route planner (Plan route button in the left panel):** draw a route along trails and roads or as a straight line, with an elevation profile, saving to **Planned** and GPX export.
 * **Personal Heatmap (Heatmap button in the top bar):** additive 256-step density of your passes, computed locally from your own routes, respecting the active sport, date and search filters.

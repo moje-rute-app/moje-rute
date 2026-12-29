@@ -1,4 +1,4 @@
-const CACHE_NAME = "moje-rute-v70-bee1eb48";
+const CACHE_NAME = "moje-rute-v70-ebae3d0a";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
 // Datoteke dijeljene iz drugih aplikacija (Web Share Target) čekaju ovdje dok ih app ne preuzme.
@@ -6,7 +6,7 @@ const SHARE_CACHE = "moje-rute-share-v1";
 const SHARE_MAX_FILES = 20;
 const MAX_TILE_CACHE_ENTRIES = 1200;
 const MAX_APP_CACHE_ENTRIES = 80;
-const STATIC_ASSETS = ["./", "./index.html", "./app-core.js?v=2bec55b7", "./app-import.js?v=08de6ce7", "./app-map.js?v=b6722e30", "./app-planner.js?v=f4824a74", "./app-routes.js?v=6947cc54", "./app-stats.js?v=55dd3d21", "./app-nav.js?v=b6906ce4", "./app-upload.js?v=73a4df1a", "./app-3d.js?v=5cea8821", "./app-home.js?v=2ca2e795", "./app.js?v=23e8bac2", "./cloud-account.js?v=803db6dd", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
+const STATIC_ASSETS = ["./", "./index.html", "./app-core.js?v=2bec55b7", "./app-import.js?v=08de6ce7", "./app-map.js?v=b45c9ec8", "./app-planner.js?v=f4824a74", "./app-routes.js?v=6947cc54", "./app-stats.js?v=55dd3d21", "./app-nav.js?v=b6906ce4", "./app-upload.js?v=73a4df1a", "./app-3d.js?v=5cea8821", "./app-home.js?v=f7b618d0", "./app.js?v=23e8bac2", "./cloud-account.js?v=803db6dd", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
 const CDN_HOSTS = ["unpkg.com"];
 const TILE_HOSTS = [
   "mt0.google.com", "mt1.google.com", "mt2.google.com", "mt3.google.com",

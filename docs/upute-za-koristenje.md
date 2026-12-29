@@ -84,11 +84,10 @@ Iz Strava arhive čuvaju se nazivi aktivnosti, sport (cesta, gravel, MTB, planin
 
 ## 3. Snalaženje u aplikaciji
 
-Aplikacija ima četiri glavna pogleda. Na računalu su u gornjoj traci, a na mobitelu u donjoj traci.
+Aplikacija ima tri glavna pogleda. Na računalu su u gornjoj traci, a na mobitelu u donjoj traci.
 
 * **Pregled:** tvoja početna stranica, slično feedu na Stravi.
-* **Karta ruta:** sve rute na velikoj karti, s filtrima i slojevima.
-* **Planirano:** rute koje tek planiraš proći.
+* **Karta ruta** (na mobitelu **Karta**): sve rute na velikoj karti, s filtrima i slojevima. Ovdje su i rute koje tek planiraš proći.
 * **Statistika:** detaljni grafikoni, rekordi i trening.
 
 Gumbi u gornjoj traci (na užim ekranima vidi se samo ikona):
@@ -100,7 +99,7 @@ Gumbi u gornjoj traci (na užim ekranima vidi se samo ikona):
 * **Tema** (ikona sunca) i **?** (Pomoć s kratkim vodičem i poveznicom na prijavu greške).
 * **Instaliraj**: pojavi se u Chromeu i Edgeu na računalu i Androidu. Aplikacija se tada otvara kao zasebna aplikacija, bez adresne trake. Na iPhoneu u Safariju koristi **Dijeli → Dodaj na početni zaslon**.
 
-Na mobitelu se gornja traka mijenja ovisno o pogledu: **Heatmapa** i **Kvadrati** su u pogledu **Karta** (dok je izbor podloge **Karte** plutajući gumb na samoj karti), a jezik, tema i **?** u **Pregledu**. Kartice **Baza ruta**, **Sažetak aktivnosti** i **Ciljevi & Oprema** otvaraš gumbom **☰** (Izbornik) gore lijevo.
+Na mobitelu se gornja traka mijenja ovisno o pogledu: **Heatmapa** i **Kvadrati** su u pogledu **Karta** (dok je izbor podloge **Karte** plutajući gumb na samoj karti), a **?** u **Pregledu** i **Statistici**. Gumbi **km / mi**, **HR / EN**, **Tema** i **Instaliraj** te kartice **Baza ruta**, **Sažetak aktivnosti** i **Ciljevi & Oprema** otvaraš gumbom **☰** (Izbornik) gore lijevo u **Pregledu** i **Statistici**.
 
 ## 4. Pregled: tvoja početna stranica
 
@@ -115,8 +114,9 @@ Na mobitelu se gornja traka mijenja ovisno o pogledu: **Heatmapa** i **Kvadrati*
 
 ## 5. Karta ruta
 
+* **Brzi filtri** (gumbi gore lijevo na karti): **Odrađene** prikazuje prijeđene rute, **Planirane** one koje tek planiraš, a **+ Planirane** dodaje planirane rute na kartu uz odrađene.
 * **Lijeva traka** (na mobitelu gumb **Filtri**): **Odrađene** ili **Planirane** rute, uključivanje vrste aktivnosti klikom na pločicu (**Cesta**, **Gravel**, **MTB**…), brzi izbor **Sve**, **Samo bicikl** ili **Samo pješačenje**, tražilica, godine i datumi. **Očisti** briše pretragu, a **Prilagodi prikaz** zumira kartu na sve prikazane rute.
-* **Podloga karte:** plutajući gumb **Karte** u gornjem desnom kutu karte (uz `+`/`-` kontrole) otvara izbornik podloga (**Google Karta**, satelit, teren, **CyclOSM** za biciklističke staze, topografske i tamnu kartu) te pamti zadnji odabir.
+* **Podloga karte:** plutajući gumb **Karte** u gornjem desnom kutu karte (uz `+`/`-` kontrole; na uskom mobitelu vidi se samo ikona slojeva) otvara izbornik podloga (**Google Karta**, satelit, teren, **CyclOSM** za biciklističke staze, topografske i tamnu kartu) te pamti zadnji odabir.
 * **Planer ruta:** gumb **Planiraj rutu** u lijevoj traci otvara ugrađeni planer izravno iznad tvojih ruta, heatmape i kvadrata.
 * **Javni slojevi:** gumbi **MTB staze**, **Planinarske** i **Ciklo** prikazuju službeno markirane staze, a **Javni GPS** anonimne tragove drugih ljudi s OpenStreetMapa, korisne za otkrivanje neoznačenih staza.
 * **Heatmapa:** gustoća tvojih prolazaka. Što je boja jača, to češće onuda voziš ili hodaš. Poštuje filtre, pa možeš npr. gledati samo MTB.
@@ -148,7 +148,7 @@ Kartica rute je ono što je na Stravi stranica jedne aktivnosti. Na računalu je
 1. Trasu možeš izraditi izravno u ugrađenom **Planeru ruta** (**Karta ruta → Planiraj rutu**) ili u vanjskom alatu (Komoot, RideWithGPS, Strava rute) pa je uvesti kao `.gpx`.
    - U **Planeru ruta** biraš profil (**MTB**, **Gravel / Trekking**, **Cesta**, **Planinarenje**) ili **Ravna** za dionice bez ucrtanih puteva. Klikom na kartu dodaješ točke, klikom na već nacrtanu liniju umećeš međutočku, povlačenjem je premještaš, a desnim klikom brišeš. Promjena profila ponovno izračuna sve dionice osim ravnih. Prelaskom preko visinskog profila vidiš točnu nadmorsku visinu iznad kursora i položaj na karti. Gumb **Spremi u Planirane** sprema rutu u preglednik/Google Drive (a na self-hosted instanci po izboru i u **Garmin Connect**), ili je preuzmi kao **GPX**.
 2. Ako uvoziš gotovu datoteku, u **Učitaj** odaberi način pohrane *Planirana ruta* (za `.gpx` ili `.kml` bez vremenskih oznaka aplikacija to predloži sama).
-3. Ruta se pojavi u pogledu **Planirano**, odvojeno od odrađenih aktivnosti.
+3. Ruta se pojavi na karti kad odabereš **Planirane**, odvojeno od odrađenih aktivnosti.
 4. Dok imaš Wi-Fi, otvori rutu i klikni **Offline karta**, da karta radi i bez signala.
 5. Na terenu otvori rutu i klikni **Prati rutu**. Dopusti pristup lokaciji kad preglednik pita.
 6. Aplikacija prati tvoj položaj, pokazuje strelice skretanja i upozori te kad se od trase udaljiš više od 50 m. Zaslon za to vrijeme ostaje upaljen. Navigaciju završavaš gumbom **Zaustavi navigaciju** (kvadratić).
