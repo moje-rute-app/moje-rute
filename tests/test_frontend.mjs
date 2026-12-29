@@ -3419,3 +3419,30 @@ test("Izbornik podloge karte: plutajući pill gumb na karti umjesto selecta u he
   assert.ok(script.includes("function getSelectedBasemap()"), "app-core.js mora definirati getSelectedBasemap()");
   assert.ok(!script.includes('getElementById("basemapSel")'), "stari #basemapSel više se ne smije referencirati");
 });
+
+test("Route Planner: Valhalla + BRouter URL, spajanje segmenata, GPX i CSP", () => {
+  const { html, script } = extractInlineAppScript();
+  assert.ok(html.includes("https://valhalla1.openstreetmap.de") && html.includes("https://brouter.de"), "CSP connect-src mora dopustiti Valhalla i BRouter");
+  assert.ok(html.includes('id="openPlannerBtn"') && html.includes('id="plannerHud"'), "UI planera mora postojati");
+  assert.ok(script.includes("MojeRutePlanner") && script.includes("insertWaypointAt"), "app-planner.js mora definirati MojeRutePlanner i insertWaypointAt");
+  const ctx = vm.createContext({
+    window: {},
+    document: { addEventListener: () => {}, getElementById: () => null },
+    L: null,
+  });
+  ctx.window.addEventListener = () => {};
+  const plannerSrc = fs.readFileSync(path.join(ROOT, "www", "app-planner.js"), "utf8");
+  vm.runInContext(plannerSrc, ctx);
+  const P = ctx.window.MojeRutePlanner;
+  const url = P.buildBrouterUrl({ lat: 45.8, lng: 15.9 }, { lat: 45.81, lng: 15.91 }, "gravel");
+  assert.ok(url.startsWith("https://brouter.de/brouter?") && url.includes("profile=trekking") && url.includes("format=geojson"));
+  const merged = P.mergePlannerSegments([
+    { pts: [[45.8, 15.9], [45.805, 15.905]], eles: [120, 140] },
+    { pts: [[45.805, 15.905], [45.81, 15.91]], eles: [140, 165] },
+  ]);
+  assert.equal(merged.pts.length, 3, "spajanje segmenata ne smije duplicirati spojnu točku");
+  const st = P.computePlannerStats(merged.pts, merged.eles);
+  assert.ok(st.km > 1 && st.eleGain === 45, `očekivan uspon 45m, dobiveno ${st.eleGain}`);
+  const gpx = P.buildPlannerGpx("Test ruta", merged.pts, merged.eles);
+  assert.ok(gpx.includes("<name>Test ruta</name>") && gpx.includes("<ele>165.0</ele>"));
+});

@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="Moje Rute" />
   <meta name="theme-color" content="#10141a" />
   <meta name="robots" content="noindex" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js https://unpkg.com/three@0.147.0/build/three.min.js https://unpkg.com/three@0.147.0/examples/js/controls/OrbitControls.js https://accounts.google.com/gsi/client blob:; worker-src 'self' blob:; child-src 'self' blob: https://accounts.google.com; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.google.com https://tile.openstreetmap.org https://server.arcgisonline.com https://*.tile.opentopomap.org https://*.tile-cyclosm.openstreetmap.fr https://*.tile.openstreetmap.org https://tile.waymarkedtrails.org https://s3.amazonaws.com; connect-src 'self' https://unpkg.com/leaflet@1.9.4/ https://unpkg.com/maplibre-gl@5.24.2/ https://unpkg.com/three@0.147.0/ https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com https://accounts.google.com/gsi/ https://oauth2.googleapis.com https://www.googleapis.com https://server.arcgisonline.com https://*.tile.opentopomap.org https://*.tile-cyclosm.openstreetmap.fr https://*.tile.openstreetmap.org https://tile.waymarkedtrails.org https://s3.amazonaws.com https://nominatim.openstreetmap.org https://overpass.private.coffee https://overpass-api.de https://overpass.openstreetmap.fr https://hr.wikipedia.org https://en.wikipedia.org; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://unpkg.com/leaflet@1.9.4/dist/leaflet.js https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js https://unpkg.com/three@0.147.0/build/three.min.js https://unpkg.com/three@0.147.0/examples/js/controls/OrbitControls.js https://accounts.google.com/gsi/client blob:; worker-src 'self' blob:; child-src 'self' blob: https://accounts.google.com; frame-src https://accounts.google.com; style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css https://accounts.google.com/gsi/style; img-src 'self' data: blob: https://*.google.com https://tile.openstreetmap.org https://server.arcgisonline.com https://*.tile.opentopomap.org https://*.tile-cyclosm.openstreetmap.fr https://*.tile.openstreetmap.org https://tile.waymarkedtrails.org https://s3.amazonaws.com; connect-src 'self' https://unpkg.com/leaflet@1.9.4/ https://unpkg.com/maplibre-gl@5.24.2/ https://unpkg.com/three@0.147.0/ https://mt0.google.com https://mt1.google.com https://mt2.google.com https://mt3.google.com https://accounts.google.com/gsi/ https://oauth2.googleapis.com https://www.googleapis.com https://server.arcgisonline.com https://*.tile.opentopomap.org https://*.tile-cyclosm.openstreetmap.fr https://*.tile.openstreetmap.org https://tile.waymarkedtrails.org https://s3.amazonaws.com https://nominatim.openstreetmap.org https://overpass.private.coffee https://overpass-api.de https://overpass.openstreetmap.fr https://hr.wikipedia.org https://en.wikipedia.org https://valhalla1.openstreetmap.de https://brouter.de; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'none';" />
   <title>Moje rute</title>
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
@@ -701,6 +701,49 @@
       background: rgba(56, 189, 248, 0.16); color: var(--accent); font-weight: 700;
     }
     .bm-opt.active::after { content: "✓"; font-size: 12px; }
+    #plannerHud {
+      position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
+      z-index: 865; display: none; flex-wrap: wrap; align-items: center; gap: 6px;
+      max-width: calc(100vw - 24px); padding: 7px 10px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(10px);
+    }
+    #plannerHud.open { display: flex; }
+    #plannerHud .input, #plannerHud select { height: 30px; width: auto; padding: 3px 8px; font-size: 12px; }
+    #plannerHud .mini-btn { white-space: nowrap; }
+    #plannerStats { font-size: 12px; font-weight: 700; color: var(--accent); padding: 0 4px; white-space: nowrap; }
+    #plannerEleWrap {
+      position: relative; display: none; flex: 1 1 100%;
+      padding-top: 6px; border-top: 1px solid var(--border);
+    }
+    #plannerEleWrap.open { display: block; }
+    #plannerEleSvg { width: 100%; height: 40px; display: block; cursor: crosshair; }
+    #plannerEleRange {
+      position: absolute; top: 6px; left: 2px; font-size: 10px; color: var(--muted);
+      white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none;
+    }
+    #plannerEleDot {
+      position: absolute; width: 8px; height: 8px; border-radius: 50%;
+      background: #fff; border: 2px solid #e879f9;
+      transform: translate(-50%, -50%); pointer-events: none; display: none;
+    }
+    #plannerEleTip {
+      position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%);
+      padding: 2px 7px; border-radius: 6px;
+      background: var(--panel); border: 1px solid var(--border); color: var(--text);
+      font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums;
+      white-space: nowrap; pointer-events: none; box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+      display: none; z-index: 5;
+    }
+    .planner-wp {
+      width: 22px; height: 22px; border-radius: 50%;
+      background: #e879f9; color: #fff; border: 2px solid #fff;
+      font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+    }
+    .planner-wp.start { background: #22c55e; }
+    .planner-wp.end { background: #ef4444; }
 
     /* SVG ikone (sprite u <body>) umjesto emojija: jednaka težina linije, nasljeđuju boju teksta */
     .ico {
@@ -1336,7 +1379,7 @@
         </div>
       </aside>
     </div>
-    <p class="home-about">Moje Rute <a id="appVersionLink" href="https://github.com/moje-rute-app/moje-rute/releases/tag/v0.9.7" target="_blank" rel="noopener noreferrer">v0.9.7</a> · <a href="https://github.com/moje-rute-app/moje-rute" target="_blank" rel="noopener noreferrer" data-en="source code">izvorni kod</a> · <a href="https://github.com/moje-rute-app/moje-rute/issues" target="_blank" rel="noopener noreferrer" data-en="report a bug">prijavi grešku</a> · <a href="https://revolut.me/igorzzvc" target="_blank" rel="noopener noreferrer" data-en="support (Revolut)">podrži (Revolut)</a> · <span data-en="author">autor</span> <a href="https://www.linkedin.com/in/igor-m-233625a/" target="_blank" rel="noopener noreferrer">Igor Mihevc</a></p>
+    <p class="home-about">Moje Rute <a id="appVersionLink" href="https://github.com/moje-rute-app/moje-rute/releases/tag/v1.0.0" target="_blank" rel="noopener noreferrer">v1.0.0</a> · <a href="https://github.com/moje-rute-app/moje-rute" target="_blank" rel="noopener noreferrer" data-en="source code">izvorni kod</a> · <a href="https://github.com/moje-rute-app/moje-rute/issues" target="_blank" rel="noopener noreferrer" data-en="report a bug">prijavi grešku</a> · <a href="https://revolut.me/igorzzvc" target="_blank" rel="noopener noreferrer" data-en="support (Revolut)">podrži (Revolut)</a> · <span data-en="author">autor</span> <a href="https://www.linkedin.com/in/igor-m-233625a/" target="_blank" rel="noopener noreferrer">Igor Mihevc</a></p>
   </main>
 
   <aside id="mHomeDrawer" class="sidebar home-drawer collapsed" aria-label="Izbornik pregleda" data-en-aria="Overview menu">
@@ -1364,6 +1407,29 @@
         <button type="button" class="bm-opt" role="menuitemradio" aria-checked="false" data-bm="topo" data-en="Topographic (Esri)">Topografska (Esri)</button>
         <button type="button" class="bm-opt" role="menuitemradio" aria-checked="false" data-bm="otm">OpenTopoMap</button>
         <button type="button" class="bm-opt" role="menuitemradio" aria-checked="false" data-bm="sat" data-en="Satellite (Esri)">Satelit (Esri)</button>
+      </div>
+    </div>
+    <div id="plannerHud" role="region" aria-label="Planer ruta" data-en-aria="Route planner">
+      <input id="plannerNameInp" class="input" type="text" style="width:135px;" placeholder="Naziv rute..." data-en-ph="Route name..." />
+      <select id="plannerProfileSel" title="Profil rutiranja" data-en-title="Routing profile">
+        <option value="mtb">MTB</option>
+        <option value="gravel">Gravel / Trekking</option>
+        <option value="road" data-en="Road">Cesta</option>
+        <option value="hike" data-en="Hiking">Planinarenje</option>
+      </select>
+      <button id="plannerStraightBtn" type="button" class="mini-btn" style="flex:0;" aria-pressed="false" title="Crtaj ravnu liniju bez rutiranja" data-en-title="Draw straight line without routing" data-en="Straight">Ravna</button>
+      <button id="plannerUndoBtn" type="button" class="mini-btn" style="flex:0;" data-en="Undo">Poništi</button>
+      <button id="plannerClearBtn" type="button" class="mini-btn" style="flex:0;" data-en="Clear">Očisti</button>
+      <span id="plannerStats"></span>
+      <button id="plannerSaveBtn" type="button" class="mini-btn" style="flex:0;border-color:#e879f9;color:#f5d0fe;font-weight:700;" disabled data-en="Save planned">Spremi u Planirane</button>
+      <label id="plannerGarminLbl" style="display:none;align-items:center;gap:4px;font-size:11.5px;color:var(--text);white-space:nowrap;cursor:pointer;" title="Pošalji planiranu rutu i na Garmin Connect" data-en-title="Also send planned route to Garmin Connect"><input id="plannerGarminChk" type="checkbox" checked /> Garmin</label>
+      <button id="plannerGpxBtn" type="button" class="mini-btn" style="flex:0;" disabled>GPX</button>
+      <button id="plannerCloseBtn" type="button" class="mini-btn" style="flex:0;padding:4px 8px;" aria-label="Zatvori planer" data-en-aria="Close planner">✕</button>
+      <div id="plannerEleWrap" aria-label="Visinski profil" data-en-aria="Elevation profile">
+        <svg id="plannerEleSvg" viewBox="0 0 240 40" preserveAspectRatio="none"></svg>
+        <span id="plannerEleRange"></span>
+        <div id="plannerEleDot" aria-hidden="true"></div>
+        <div id="plannerEleTip" aria-hidden="true"></div>
       </div>
     </div>
     <div id="heatLegend" class="heat-legend" role="region" aria-label="Legenda osobne heatmape" data-en-aria="Personal heatmap legend">
@@ -1429,6 +1495,7 @@
           <button id="modePlannedBtn" class="mini-btn" data-en="Planned">Planirane</button>
         </div>
         <button id="overlayPlannedBtn" class="mini-btn" style="width:100%;margin-bottom:6px;"><svg class="ico" aria-hidden="true"><use href="#i-map"/></svg> <span data-en="Show planned on map">Prikaži planirane na karti</span></button>
+        <button id="openPlannerBtn" class="mini-btn" style="width:100%;margin-bottom:6px;border-color:#e879f9;color:#f5d0fe;"><svg class="ico" aria-hidden="true"><use href="#i-pencil"/></svg> <span data-en="Plan route">Planiraj rutu</span></button>
         <div class="trail-grid">
           <button id="trailMtbBtn" class="mini-btn trail-btn" title="Waymarked Trails — označene MTB staze" data-en-title="Waymarked Trails — marked MTB trails"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg> <span data-en="MTB trails">MTB staze</span></button>
           <button id="trailHikeBtn" class="mini-btn trail-btn" title="Waymarked Trails — označene planinarske staze" data-en-title="Waymarked Trails — marked hiking trails"><svg class="ico" aria-hidden="true"><use href="#i-hike"/></svg> <span data-en="Hiking">Planinarske</span></button>
@@ -1912,9 +1979,10 @@
   <script src="tracks_data.demo.js"></script>
   <script src="cloud-config.js"></script>
   <script src="cloud-account.js?v=803db6dd"></script>
-  <script src="app-core.js?v=62374295"></script>
+  <script src="app-core.js?v=9e22e094"></script>
   <script src="app-import.js?v=08de6ce7"></script>
   <script src="app-map.js?v=379c4cca"></script>
+  <script src="app-planner.js?v=640fcc15"></script>
   <script src="app-routes.js?v=6947cc54"></script>
   <script src="app-stats.js?v=55dd3d21"></script>
   <script src="app-nav.js?v=b6906ce4"></script>

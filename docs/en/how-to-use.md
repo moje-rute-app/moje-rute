@@ -100,7 +100,7 @@ Buttons in the top bar (on narrower screens only the icon shows):
 * **Theme** (sun icon) and **?** (Help with a short guide and a link for reporting bugs).
 * **Install**: appears in Chrome and Edge on computers and Android. The app then opens as a separate app, without the address bar. On iPhone in Safari use **Share → Add to Home Screen**.
 
-On a phone the top bar changes with the view: **Heatmap**, **Squares** and the basemap picker are in the **Map** view, while language, theme and **?** are in **Overview**. You open the **Route database**, **Activity summary** and **Goals & Gear** cards with the **☰** (Menu) button in the top left.
+On a phone the top bar changes with the view: **Heatmap** and **Squares** are in the **Map** view (while the **Maps** basemap picker sits as a floating pill on the map itself), and language, theme and **?** are in **Overview**. You open the **Route database**, **Activity summary** and **Goals & Gear** cards with the **☰** (Menu) button in the top left.
 
 ## 4. Overview: your home page
 
@@ -116,7 +116,8 @@ On a phone the top bar changes with the view: **Heatmap**, **Squares** and the b
 ## 5. Route Map
 
 * **Left panel** (on a phone the **Filters** button): **Completed** or **Planned** routes, switching activity types on and off by clicking a tile (**Road**, **Gravel**, **MTB**…), quick picks **All**, **Bike only** or **Foot only**, search, years and dates. **Clear** resets the search, and **Fit view** zooms the map to all shown routes.
-* **Basemap:** the drop-down in the top bar (**Google Map**, satellite, terrain, **CyclOSM** for cycling trails, topographic maps).
+* **Basemap:** the floating **Maps** pill button in the top-right corner of the map (next to `+`/`-` zoom controls) opens the basemap menu (**Google Map**, satellite, terrain, **CyclOSM** for cycling trails, topographic and dark maps) and remembers your choice.
+* **Route planner:** the **Plan route** button in the left panel opens the built-in planner right on top of your routes, heatmap and explorer squares.
 * **Public layers:** the **MTB trails**, **Hiking** and **Cycling** buttons show officially waymarked trails, and **Public GPS** shows anonymous tracks from other people on OpenStreetMap, handy for discovering unmarked trails.
 * **Heatmap:** how often you have been somewhere. The stronger the colour, the more often you ride or walk there. It respects the filters, so you can e.g. look at MTB only.
 * **Squares:** the map split into squares of 1.5 to 2 km (like *Explorer* squares in VeloViewer or StatsHunters). You see how many squares you have visited, the biggest connected group and the **Max Square**, the largest filled square made of visited squares.
@@ -144,8 +145,9 @@ The route card is what a single activity page is on Strava. On a computer it sit
 
 ## 7. Planned routes and navigation on the trail
 
-1. Plan the route in the tool you like (Komoot, RideWithGPS, Strava routes) and export it as `.gpx`.
-2. In **Upload** choose the *Planned route* storage mode and import the file. For a `.gpx` or `.kml` without timestamps the app suggests it by itself.
+1. You can draw a route directly in the built-in **Route planner** (**Route Map → Plan route**) or in an external tool (Komoot, RideWithGPS, Strava routes) and import it as `.gpx`.
+   - In **Route planner**, pick a profile (**MTB**, **Gravel / Trekking**, **Road**, **Hiking**) or **Straight** for off-trail segments. Click the map to add points, click an existing line to insert a via-point, drag markers to adjust, or right-click to remove a point. Hovering the elevation profile shows the exact elevation above the cursor and the matching spot on the map. Click **Save planned** to store it in the browser/Google Drive (and optionally send it to **Garmin Connect** on self-hosted instances), or download it as **GPX**.
+2. If importing an existing file, choose the *Planned route* storage mode in **Upload** (for a `.gpx` or `.kml` without timestamps the app suggests it by itself).
 3. The route appears in the **Planned** view, separate from completed activities.
 4. While you are on Wi-Fi, open the route and click **Offline map**, so the map works without signal.
 5. On the trail open the route and click **Follow route**. Allow location access when the browser asks.

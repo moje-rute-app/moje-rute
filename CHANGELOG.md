@@ -4,7 +4,10 @@
 
 All notable changes to **Moje Rute** are documented in this file.
 
-## [Unreleased]
+## [v1.0.0] — 2026-12-29
+
+### Added
+- **Built-in Route Planner (`Plan route`):** plan and edit routes directly over your personal routes, heatmap, and Explorer squares using FOSSGIS Valhalla (`mtb`, `gravel`, `road`, `hike`, with tuned `use_roads`) and BRouter fallback, with **Straight** line mode, click-on-line via-point insertion, marker dragging/removal, SVG elevation profile with cursor tooltip and map marker, **GPX** export, and saving to **Planned** (plus optional **Garmin Connect** sync on self-hosted instances).
 
 ### Changed
 - **Floating basemap picker on map (WikiLoc style):** moved the map basemap selector out of the top navigation bar into a floating **Maps** / **Karte** pill button with a popover menu in the top-right corner of the map (`#mapFullHost`), freeing space in the top bar on desktop and mobile; the selected basemap is persisted in `localStorage`.
