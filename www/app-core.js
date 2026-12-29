@@ -43,6 +43,15 @@
     function getMonthsFull() { return APP_LANG === "en" ? MONTHS_LONG_EN : MONTHS_LONG_HR; }
     function getWeekdaysShort() { return APP_LANG === "en" ? WEEKDAYS_EN : WEEKDAYS_HR; }
     function fmtNum(n, opts) { return Number(n || 0).toLocaleString(APP_LANG === "en" ? "en-US" : "hr-HR", opts); }
+    const BASEMAP_LS_KEY = "moje_rute_basemap_v1";
+    const VALID_BASEMAPS = new Set(["gmap", "ghyb", "gter", "cyclosm", "dark", "topo", "otm", "sat"]);
+    function getSelectedBasemap() {
+      try {
+        const v = localStorage.getItem(BASEMAP_LS_KEY);
+        if (v && VALID_BASEMAPS.has(v)) return v;
+      } catch (_) {}
+      return "gmap";
+    }
 
     const LIVE_DATA = window.GARMIN_MAP_DATA;
     const HAS_LIVE = !!(LIVE_DATA && (((LIVE_DATA.tracks || []).length > 0) || ((LIVE_DATA.planned || []).length > 0)));

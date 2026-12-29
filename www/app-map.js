@@ -150,7 +150,8 @@
       BASEMAPS.ghyb.setUrl(googleTileUrl("y"));
       BASEMAPS.gter.setUrl(googleTileUrl("p"));
     }
-    let currentBm = BASEMAPS.gmap.addTo(map);
+    let currentBmKey = getSelectedBasemap();
+    let currentBm = BASEMAPS[currentBmKey].addTo(map);
     const TRAIL_OVERLAYS = {
       mtb:     L.tileLayer("https://tile.waymarkedtrails.org/mtb/{z}/{x}/{y}.png", { maxZoom: 18, opacity: 0.88, zIndex: 230, attribution: "&copy; Waymarked Trails" }),
       hiking:  L.tileLayer("https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png", { maxZoom: 18, opacity: 0.88, zIndex: 230, attribution: "&copy; Waymarked Trails" }),
@@ -1069,16 +1070,58 @@
       document.getElementById("toggleSidebarBtn").classList.toggle("active", !sidebar.classList.contains("collapsed"));
     };
 
-    document.getElementById("basemapSel").onchange = (e) => {
+    function syncBasemapMenuState(activeKey) {
+      document.querySelectorAll("#basemapMenu .bm-opt").forEach((btn) => {
+        const isOn = btn.dataset.bm === activeKey;
+        btn.classList.toggle("active", isOn);
+        btn.setAttribute("aria-checked", isOn ? "true" : "false");
+      });
+    }
+    syncBasemapMenuState(currentBmKey);
+
+    function setBasemap(bmKey) {
+      if (!BASEMAPS[bmKey]) return;
+      currentBmKey = bmKey;
+      try { localStorage.setItem(BASEMAP_LS_KEY, bmKey); } catch (_) {}
       map.removeLayer(currentBm);
-      currentBm = BASEMAPS[e.target.value].addTo(map);
+      currentBm = BASEMAPS[bmKey].addTo(map);
+      syncBasemapMenuState(bmKey);
       if (explorerMode) explorerLayer.bringToFront();
       activeTrails.forEach(k => TRAIL_OVERLAYS[k] && TRAIL_OVERLAYS[k].bringToFront());
       fastRoutesLayer.bringToFront();
       if (typeof appView !== "undefined" && appView === "home" && typeof renderHomeFeed === "function") {
         renderHomeFeed();
       }
-    };
+    }
+
+    (() => {
+      const wrap = document.getElementById("basemapControl");
+      const toggleBtn = document.getElementById("basemapToggleBtn");
+      const menu = document.getElementById("basemapMenu");
+      if (!wrap || !toggleBtn || !menu) return;
+      const closeMenu = () => {
+        menu.classList.remove("open");
+        toggleBtn.setAttribute("aria-expanded", "false");
+      };
+      toggleBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const willOpen = !menu.classList.contains("open");
+        menu.classList.toggle("open", willOpen);
+        toggleBtn.setAttribute("aria-expanded", willOpen ? "true" : "false");
+      });
+      menu.addEventListener("click", (e) => {
+        const opt = e.target.closest(".bm-opt[data-bm]");
+        if (!opt) return;
+        setBasemap(opt.dataset.bm);
+        closeMenu();
+      });
+      document.addEventListener("click", (e) => {
+        if (!wrap.contains(e.target)) closeMenu();
+      });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && menu.classList.contains("open")) closeMenu();
+      });
+    })();
 
     function toggleTrailOverlay(key, btnId) {
       const layer = TRAIL_OVERLAYS[key];

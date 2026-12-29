@@ -965,7 +965,7 @@
       const coords = getFlatCoords(selectedTrack);
       const tiles = collectRouteTiles(coords, 220);
       if (!tiles.length) return;
-      const bmKey = document.getElementById("basemapSel").value || "gmap";
+      const bmKey = getSelectedBasemap();
       const urls = [];
       tiles.forEach(([z, x, y]) => {
         getBasemapTileUrls(bmKey, z, x, y).forEach(u => urls.push(u));

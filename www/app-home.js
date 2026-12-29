@@ -525,7 +525,7 @@
       const maxTile = (1 << z) - 1;
       const tx0 = Math.floor(ox / 256), tx1 = Math.floor((ox + cssW) / 256);
       const ty0 = Math.max(0, Math.floor(oy / 256)), ty1 = Math.min(maxTile, Math.floor((oy + cssH) / 256));
-      const bmKey = document.getElementById("basemapSel")?.value || "gmap";
+      const bmKey = getSelectedBasemap();
       const jobs = [];
       for (let ty = ty0; ty <= ty1; ty++) {
         for (let tx = tx0; tx <= tx1; tx++) {

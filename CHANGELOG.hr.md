@@ -6,6 +6,9 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
 ## [Neobjavljeno]
 
+### Izmjene
+- **Izbornik podloge karte na karti (WikiLoc stil):** odabir podloge karte premješten je iz gornje navigacijske trake u plutajući gumb **Karte** / **Maps** s padajućim izbornikom u gornjem desnom kutu karte (`#mapFullHost`), čime se oslobađa prostor u gornjem izborniku na desktopu i mobitelu; zadnja odabrana podloga pamti se u `localStorage`.
+
 ### Popravci
 - **Prikaz verzije u aplikaciji:** podnožje i prozor pomoći pokazuju v0.9.7 umjesto v0.9.6. `tools/sync_version.py` i test sada pokrivaju i `www/app.js`.
 - **Self-hosted, izmjena rute:** ako je `activity_overrides.json` oštećen, API vraća grešku i ne dira ništa (ni Garmin Connect). Prije je datoteku prepisao samo novom izmjenom i sve ranije su nestale.

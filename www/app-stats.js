@@ -360,7 +360,7 @@
 
       const mapEl = box.querySelector(".sp-map");
       if (mapEl && typeof L !== "undefined") {
-        const bmKey = (document.getElementById("basemapSel") && document.getElementById("basemapSel").value) || "gmap";
+        const bmKey = getSelectedBasemap();
         statsMiniMap = L.map(mapEl, { zoomControl: true, attributionControl: false, scrollWheelZoom: false });
         createMiniTileLayer(bmKey).addTo(statsMiniMap);
         const segs = getSegments(t);
