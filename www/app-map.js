@@ -1028,10 +1028,13 @@
       if (now - lastHoverTs < 65) return;
       lastHoverTs = now;
       const hit = findTrackNear(ev.containerPoint, 11);
-      const want = hit ? "pointer" : "";
+      const want = isPlannerDrawing() ? "crosshair" : (hit ? "pointer" : "");
       if (mapContainer.style.cursor !== want) mapContainer.style.cursor = want;
     });
+    // Dok se crta u Planeru ruta, klik dodaje točku i ne otvara postojeću rutu ispod kursora.
+    function isPlannerDrawing() { return !!(window.MojeRutePlanner && window.MojeRutePlanner.isActive()); }
     map.on("click", (ev) => {
+      if (isPlannerDrawing()) return;
       if (performance.now() - lastDragEndTs < 240) return;
       const hit = findTrackNear(ev.containerPoint, 16);
       if (hit) selectTrack(hit, false);

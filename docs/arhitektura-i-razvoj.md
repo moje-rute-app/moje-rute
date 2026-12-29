@@ -16,6 +16,7 @@ Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanill
 │   ├── app-core.js              # Jezgra: verzija, konstante, demo/app način rada, jezik (učitava se prvi)
 │   ├── app-import.js            # IndexedDB baza i parseri (GPX / TCX / KML / FIT / ZIP / JSON)
 │   ├── app-map.js               # SVG sprite ikone, 2D Canvas slojevi karte, heatmapa i Explorer
+│   ├── app-planner.js           # Planer ruta (Valhalla / BRouter, visinski profil, GPX)
 │   ├── app-routes.js            # Pretraživanje, filtriranje, profil visine i detalj rute
 │   ├── app-stats.js             # Statistika, grafikoni, kalendar, rekordi i HR/TRIMP trening
 │   ├── app-nav.js               # Live Route Navigation (turn-by-turn), oprema i usporedba prolazaka

@@ -25,10 +25,10 @@
   let active = false;
   let straightMode = false;
   let profileKey = "mtb";
+  // Svaka točka (osim prve) nosi dionicu koja do nje vodi: `straight` je način crtanja, `seg` geometrija, a `req`
+  // broj zadnjeg zahtjeva. Tako kasni odgovor routera ne može završiti na krivoj ili već obrisanoj dionici.
   let waypoints = [];
-  let segments = [];
   let segmentLayers = [];
-  let busyCount = 0;
   let eleHoverState = null;
   let eleHoverMarker = null;
 
@@ -233,7 +233,7 @@
     cur.setAttribute("vector-effect", "non-scaling-stroke");
     cur.setAttribute("display", "none");
     svg.replaceChildren(poly, line, cur);
-    const baseRangeTxt = `${Math.round(mn)}–${Math.round(mx)} ${tr("m n.v.", "m a.s.l.")}`;
+    const baseRangeTxt = `${eleVal(mn)}–${eleVal(mx)} ${eleUnit()} ${tr("n.v.", "a.s.l.")}`;
     eleHoverState = { pairs, mn, span, W, H, pad, baseRangeTxt };
     rng.textContent = baseRangeTxt;
     wrap.classList.add("open");
@@ -265,7 +265,7 @@
     dot.style.display = "block";
     const clampedPct = Math.max(8, Math.min(92, ratio * 100));
     tip.style.left = `${clampedPct.toFixed(1)}%`;
-    tip.textContent = `${Math.round(item.e)} m`;
+    tip.textContent = fmtEle(item.e);
     tip.style.display = "block";
     if (!eleHoverMarker) {
       eleHoverMarker = L.circleMarker(item.p, {
@@ -276,18 +276,23 @@
     }
   }
 
+  function currentSegments() { return waypoints.slice(1).map((wp) => wp.seg); }
+  function isBusy() { return waypoints.some((wp) => wp.pending); }
+  // Planer prima klikove samo na velikoj karti; u Pregledu je ista karta mali prikaz bez alata planera.
+  function isPlannerActive() { return active && (typeof appView === "undefined" || appView === "map"); }
+
   function updateHud() {
     const statsEl = document.getElementById("plannerStats");
     const saveBtn = document.getElementById("plannerSaveBtn");
     const gpxBtn = document.getElementById("plannerGpxBtn");
     const undoBtn = document.getElementById("plannerUndoBtn");
-    const { pts, eles } = mergePlannerSegments(segments);
+    const { pts, eles } = mergePlannerSegments(currentSegments());
     const hasRoute = pts.length >= 2;
-    if (saveBtn) saveBtn.disabled = !hasRoute || busyCount > 0;
-    if (gpxBtn) gpxBtn.disabled = !hasRoute || busyCount > 0;
+    if (saveBtn) saveBtn.disabled = !hasRoute || isBusy();
+    if (gpxBtn) gpxBtn.disabled = !hasRoute || isBusy();
     if (undoBtn) undoBtn.disabled = waypoints.length === 0;
     if (!statsEl) return;
-    if (busyCount > 0) {
+    if (isBusy()) {
       statsEl.textContent = tr("Rutiram…", "Routing…");
       return;
     }
@@ -303,7 +308,7 @@
     }
     const st = computePlannerStats(pts, eles);
     const distTxt = typeof fmtDist === "function" ? fmtDist(st.km, 1) : `${st.km.toFixed(1)} km`;
-    const eleTxt = st.eleGain > 0 ? ` · +${st.eleGain} m` : "";
+    const eleTxt = st.eleGain > 0 ? ` · ${fmtEle(st.eleGain, true)}` : "";
     statsEl.textContent = `${distTxt}${eleTxt}`;
     renderPlannerElevation(eles, pts);
   }
@@ -317,7 +322,7 @@
   function redrawMapLines() {
     if (typeof map === "undefined" || !map) return;
     clearSegmentLayers();
-    segments.forEach((s, segIdx) => {
+    currentSegments().forEach((s, segIdx) => {
       if (!s || !s.pts || s.pts.length < 2) return;
       const style = s.straight
         ? { color: "#f59e0b", weight: 3.5, opacity: 0.9, dashArray: "7 6" }
@@ -325,7 +330,7 @@
       const visLine = L.polyline(s.pts, style).addTo(map);
       const hitLine = L.polyline(s.pts, { color: "#000", weight: 16, opacity: 0.01 }).addTo(map);
       hitLine.on("click", (e) => {
-        if (!active || !e || !e.latlng) return;
+        if (!isPlannerActive() || !e || !e.latlng) return;
         L.DomEvent.stopPropagation(e);
         insertWaypointAt(segIdx + 1, e.latlng);
       });
@@ -347,33 +352,47 @@
     });
   }
 
-  async function computeSegmentAt(idx) {
-    const a = waypoints[idx], b = waypoints[idx + 1];
-    if (!a || !b) return;
-    if (straightMode) {
-      segments[idx] = straightSegment(a, b);
+  async function computeSegment(wp) {
+    const idx = waypoints.indexOf(wp);
+    if (idx < 1) return;
+    const prev = waypoints[idx - 1];
+    const req = ++wp.req;
+    if (wp.straight) {
+      wp.pending = false;
+      wp.seg = straightSegment(prev, wp);
       redrawMapLines();
       return;
     }
-    busyCount++;
+    wp.pending = true;
     updateHud();
+    let seg = null;
     try {
-      segments[idx] = await fetchRoutedSegment(a, b, profileKey);
-    } catch (_) {
-      segments[idx] = straightSegment(a, b);
+      seg = await fetchRoutedSegment(prev, wp, profileKey);
+    } catch (_) {}
+    if (wp.req !== req || waypoints.indexOf(wp) < 1) return;
+    if (!seg) {
+      seg = straightSegment(prev, wp);
       if (typeof showSyncToast === "function") {
         showSyncToast(tr("Router nedostupan — korištena ravna linija", "Router unavailable — used straight line"), "err", 3200);
       }
-    } finally {
-      busyCount = Math.max(0, busyCount - 1);
-      redrawMapLines();
     }
+    wp.pending = false;
+    wp.seg = seg;
+    redrawMapLines();
   }
 
+  // Redom, ne paralelno: javni routeri ograničavaju broj istodobnih zahtjeva.
   async function rerouteAll() {
-    segments = new Array(Math.max(0, waypoints.length - 1));
-    if (waypoints.length < 2) { redrawMapLines(); return; }
-    await Promise.all(segments.map((_, i) => computeSegmentAt(i)));
+    const todo = waypoints.slice(1).filter((wp) => !wp.straight);
+    todo.forEach((wp) => { wp.req++; wp.pending = true; });
+    updateHud();
+    for (const wp of todo) await computeSegment(wp);
+  }
+
+  function dropSegment(wp) {
+    wp.req++;
+    wp.pending = false;
+    wp.seg = null;
   }
 
   function createWaypointMarker(wp) {
@@ -384,44 +403,47 @@
       wp.lng = pos.lng;
       const idx = waypoints.indexOf(wp);
       if (idx < 0) return;
-      const jobs = [];
-      if (idx > 0) jobs.push(computeSegmentAt(idx - 1));
-      if (idx < waypoints.length - 1) jobs.push(computeSegmentAt(idx));
-      await Promise.all(jobs);
+      await Promise.all([computeSegment(wp), computeSegment(waypoints[idx + 1])]);
     });
     m.on("contextmenu", async (e) => {
       if (e && e.originalEvent) e.originalEvent.preventDefault();
       const idx = waypoints.indexOf(wp);
       if (idx < 0) return;
       map.removeLayer(m);
+      dropSegment(wp);
       waypoints.splice(idx, 1);
       refreshMarkerBadges();
-      await rerouteAll();
+      const next = waypoints[idx];
+      if (next && idx > 0) { await computeSegment(next); return; }
+      if (next) dropSegment(next);
+      redrawMapLines();
     });
     return m;
   }
 
+  function newWaypoint(latlng, straight) {
+    const wp = { lat: latlng.lat, lng: latlng.lng, marker: null, straight, seg: null, req: 0, pending: false };
+    wp.marker = createWaypointMarker(wp);
+    return wp;
+  }
+
   async function insertWaypointAt(insertIdx, latlng) {
     if (typeof map === "undefined" || !map) return;
-    const wp = { lat: latlng.lat, lng: latlng.lng, marker: null };
-    wp.marker = createWaypointMarker(wp);
+    const next = waypoints[insertIdx];
+    if (!next) return;
+    const wp = newWaypoint(latlng, next.straight);
     waypoints.splice(insertIdx, 0, wp);
-    segments.splice(insertIdx - 1, 1, null, null);
     refreshMarkerBadges();
-    const jobs = [];
-    if (insertIdx > 0) jobs.push(computeSegmentAt(insertIdx - 1));
-    if (insertIdx < waypoints.length - 1) jobs.push(computeSegmentAt(insertIdx));
-    await Promise.all(jobs);
+    await Promise.all([computeSegment(wp), computeSegment(next)]);
   }
 
   function addWaypoint(latlng) {
     if (typeof map === "undefined" || !map) return;
-    const wp = { lat: latlng.lat, lng: latlng.lng, marker: null };
-    wp.marker = createWaypointMarker(wp);
+    const wp = newWaypoint(latlng, straightMode);
     waypoints.push(wp);
     refreshMarkerBadges();
     if (waypoints.length >= 2) {
-      computeSegmentAt(waypoints.length - 2);
+      computeSegment(wp);
     } else {
       redrawMapLines();
     }
@@ -431,7 +453,6 @@
     if (!waypoints.length) return;
     const last = waypoints.pop();
     if (last && last.marker && typeof map !== "undefined") map.removeLayer(last.marker);
-    segments.pop();
     refreshMarkerBadges();
     redrawMapLines();
   }
@@ -443,7 +464,6 @@
     clearSegmentLayers();
     clearEleHover();
     waypoints = [];
-    segments = [];
     redrawMapLines();
   }
 
@@ -454,6 +474,9 @@
     const mapEl = document.getElementById("map");
     const garminLbl = document.getElementById("plannerGarminLbl");
     if (hud) hud.classList.toggle("open", active);
+    // Na mobitelu bočna traka prekriva cijelu kartu.
+    const sidebarBtn = document.getElementById("toggleSidebarBtn");
+    if (active && window.matchMedia("(max-width: 768px)").matches && sidebarBtn && !document.getElementById("sidebar").classList.contains("collapsed")) sidebarBtn.click();
     if (btn) btn.classList.toggle("active", active);
     if (garminLbl) garminLbl.style.display = (typeof serverApiAvailable !== "undefined" && serverApiAvailable) ? "inline-flex" : "none";
     if (mapEl) mapEl.style.cursor = active ? "crosshair" : "";
@@ -471,7 +494,7 @@
   }
 
   async function saveToPlanned() {
-    const { pts, eles } = mergePlannerSegments(segments);
+    const { pts, eles } = mergePlannerSegments(currentSegments());
     if (pts.length < 2) return;
     const nameInp = document.getElementById("plannerNameInp");
     const rawName = (nameInp && nameInp.value.trim()) || tr("Planirana ruta", "Planned route");
@@ -548,7 +571,7 @@
   }
 
   function downloadPlannerGpx() {
-    const { pts, eles } = mergePlannerSegments(segments);
+    const { pts, eles } = mergePlannerSegments(currentSegments());
     if (pts.length < 2) return;
     const nameInp = document.getElementById("plannerNameInp");
     const rawName = (nameInp && nameInp.value.trim()) || tr("Planirana ruta", "Planned route");
@@ -568,6 +591,7 @@
     mergePlannerSegments,
     computePlannerStats,
     buildPlannerGpx,
+    isActive: isPlannerActive,
   };
   if (typeof window !== "undefined") {
     window.MojeRutePlanner = plannerApi;
@@ -607,7 +631,7 @@
       }
       if (typeof map !== "undefined" && map) {
         map.on("click", (e) => {
-          if (!active || !e || !e.latlng) return;
+          if (!isPlannerActive() || !e || !e.latlng) return;
           addWaypoint(e.latlng);
         });
       }

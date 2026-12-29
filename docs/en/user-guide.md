@@ -24,6 +24,7 @@ The app is split into four main views: **Overview**, **Route Map**, **Planned** 
 
 * **All routes on one map:** your entire cycling, walking and hiking history is drawn at once with a fast 2D Canvas renderer.
 * **Base maps:** Google Map / Satellite / Terrain, **CyclOSM** (bike trails), Esri Dark / Topographic / Satellite and OpenTopoMap.
+* **Route planner (Plan route button in the left panel):** draw a route along trails and roads or as a straight line, with an elevation profile, saving to **Planned** and GPX export.
 * **Personal Heatmap (Heatmap button in the top bar):** additive 256-step density of your passes, computed locally from your own routes, respecting the active sport, date and search filters.
 * **Public layers (left sidebar):** *MTB trails*, *Hiking* and *Cycling* (official marked routes from `Waymarked Trails`) and **Public GPS** (anonymous public GPS traces from OpenStreetMap, useful for discovering unmarked trails).
 * **Squares (Explorer Tiles Z14):** the **Squares** button in the top bar shows total visited squares, the largest connected cluster and your **Max Square (`N×N`)**.

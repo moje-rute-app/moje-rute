@@ -24,6 +24,7 @@ Sučelje aplikacije podijeljeno je na četiri glavna pogleda: **Pregled**, **Kar
 
 * **Sve rute na jednoj karti:** cijela povijest biciklizma, hodanja i planinarenja crta se odjednom brzim 2D Canvas prikazom.
 * **Podloge karte:** Google Karta / Satelit / Teren, **CyclOSM** (biciklističke staze), Esri Tamna / Topografska / Satelit i OpenTopoMap.
+* **Planer ruta (gumb Planiraj rutu u lijevoj traci):** crtanje rute po stazama i cestama ili ravnom linijom, uz visinski profil, spremanje u **Planirane** i izvoz u GPX.
 * **Osobna Heatmapa (gumb Heatmapa u gornjoj traci):** aditivni 256-stupanjski prikaz gustoće prolazaka, izračunat lokalno iz tvojih ruta, koji poštuje aktivne filtere po sportu, datumu i tražilici.
 * **Javni slojevi (lijeva bočna traka):** *MTB staze*, *Planinarske* i *Ciklo* (službeno markirane rute iz `Waymarked Trails`) te **Javni GPS** (anonimni javni GPS tragovi s OpenStreetMapa, korisni za otkrivanje neoznačenih staza).
 * **Kvadrati (Explorer Tiles Z14):** gumb **Kvadrati** u gornjoj traci prikazuje ukupno posjećene kvadrate, najveći povezani klaster i **Max Kvadrat (`N×N`)**.

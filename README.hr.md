@@ -26,6 +26,7 @@ Može raditi na tri načina:
 * **Brzo renderiranje tisuća tragova:** prilagođeni Leaflet `Canvas` `L.GridLayer` s `Float32Array` Web Mercator LOD keširanjem i prostornom mrežom.
 * **Prava osobna termalna heatmapa (`Heatmapa`):** aditivni akumulator gustoće na canvas pločicama s 256-stupanjskom paletom (*indigo → plava → cijan → narančasta → crvena → žuto-bijela*), bez šavova među pločicama i uz poštivanje aktivnih filtera.
 * **Podloge i javni slojevi:** Google Karta/Satelit/Teren, **CyclOSM (Bicikl/MTB)**, Esri Tamna/Topografska/Satelit, OpenTopoMap, **Waymarked Trails** (`MTB staze`, `Planinarske`, `Ciklo`) te **Javni GPS tragovi (OpenStreetMap)**.
+* **Planer ruta:** crtanje rute po stazama i cestama (MTB, Gravel, Cesta, Planinarenje) ili ravnom linijom, visinski profil, spremanje u **Planirane** i izvoz u GPX.
 * **Pretraga i filteri:** po nazivu, mjestu (radijus 10 km), datumu, opremi, kategoriji i sačuvanoj lokaciji/zoomu karte.
 
 ### 2. 3D Kocka terena & 3D Flyover
