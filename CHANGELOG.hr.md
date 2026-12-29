@@ -4,7 +4,7 @@
 
 Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
-## [Neobjavljeno]
+## [v1.0.1] — 2026-12-29
 
 ### Popravci
 - **Planer ruta, promjena profila i brisanje točke:** ruta se ponovno izračuna. U v1.0.0 stara linija je ostala na karti, a **Spremi u Planirane** i **GPX** nisu napravili ništa.
