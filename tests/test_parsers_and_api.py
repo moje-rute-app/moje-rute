@@ -2158,5 +2158,97 @@ class SessionCookieTests(unittest.TestCase):
             self.assertEqual(code_old, 200, f"očekivano 200 uz --insecure-no-auth za {old_hdr}")
 
 
+class CoursesSyncSafetyTests(unittest.TestCase):
+    def test_build_planned_tracks_keeps_missing_mtb_planning_course_and_sync_latest_prunes_deleted(self) -> None:
+        gpx = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<gpx version="1.1"><trk><name>{name}</name><trkseg>'
+            '<trkpt lat="45.3000" lon="14.4000"><ele>10</ele></trkpt>'
+            '<trkpt lat="45.3100" lon="14.4100"><ele>50</ele></trkpt>'
+            '</trkseg></trk></gpx>'
+        )
+
+        class FakeCoursesClient:
+            def __init__(self, courses: list[dict]) -> None:
+                self._courses = courses
+
+            def get_courses(self) -> dict:
+                return {"coursesForUser": self._courses}
+
+            def get_activities_by_date(self, _s: str, _e: str) -> list[dict]:
+                return []
+
+            def get_gear(self, _p: str) -> list[dict]:
+                return []
+
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            cdir = base / "courses_gpx"
+            wdir = base / "www"
+            cdir.mkdir(parents=True)
+            wdir.mkdir(parents=True)
+            (cdir / "course_111.gpx").write_text(gpx.format(name="Adriatic fallback"), encoding="utf-8")
+            (cdir / "course_222.gpx").write_text(gpx.format(name="Obrisana ruta #107"), encoding="utf-8")
+            (cdir / "course_333.gpx").write_text(gpx.format(name="Živa ruta"), encoding="utf-8")
+            (cdir / "courses_index.json").write_text(
+                json.dumps([
+                    {"courseId": 222, "courseName": "Obrisana ruta #107"},
+                    {"courseId": 333, "courseName": "Živa ruta"},
+                ]),
+                encoding="utf-8",
+            )
+            (base / "routes_config.json").write_text(
+                json.dumps({"mtb_planning_course_ids": ["111"]}),
+                encoding="utf-8",
+            )
+            out_js = wdir / "tracks_data.js"
+            out_js.write_text(
+                'window.GARMIN_MAP_DATA = ' + json.dumps({
+                    "summary": {"total": 0, "planned_count": 2},
+                    "gear": [],
+                    "sea_tiles": [],
+                    "tracks": [],
+                    "planned": [
+                        {"id": "course_222", "n": "Obrisana ruta #107", "c": "planned", "km": 1.0},
+                        {"id": "course_333", "n": "Živa ruta", "c": "planned", "km": 1.0},
+                    ],
+                }) + ';\n',
+                encoding="utf-8",
+            )
+
+            sync_garmin_map.load_routes_config(base)
+            client = FakeCoursesClient([{"courseId": 333, "courseName": "Živa ruta"}])
+            planned, changed = sync_garmin_map.build_planned_tracks(base, client, {}, skip_download=True)
+            self.assertTrue(changed)
+            ids = {p["id"] for p in planned}
+            self.assertIn("course_111", ids)
+            self.assertIn("course_333", ids)
+            self.assertNotIn("course_222", ids)
+
+            (cdir / "courses_index.json").write_text(
+                json.dumps([
+                    {"courseId": 222, "courseName": "Obrisana ruta #107"},
+                    {"courseId": 333, "courseName": "Živa ruta"},
+                ]),
+                encoding="utf-8",
+            )
+            summary = sync_garmin_map.sync_latest_activities(
+                base,
+                base / "archive_catalog",
+                base / "archive_gpx",
+                wdir,
+                base / ".garminconnect",
+                {},
+                client=client,
+            )
+            self.assertIsNotNone(summary)
+            raw_after = out_js.read_text(encoding="utf-8")
+            payload = json.loads(raw_after[raw_after.index("{"):raw_after.rindex("}") + 1])
+            after_ids = {p["id"] for p in payload["planned"]}
+            self.assertIn("course_111", after_ids)
+            self.assertIn("course_333", after_ids)
+            self.assertNotIn("course_222", after_ids)
+
+
 if __name__ == "__main__":
     unittest.main()

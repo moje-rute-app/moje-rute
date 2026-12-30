@@ -2184,6 +2184,199 @@ def _brief_track(t: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _load_courses_map(course_list: list[dict[str, Any]]) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for cr in course_list:
+        if not isinstance(cr, dict):
+            continue
+        cid = str(cr.get("courseId") or "").strip()
+        cname = (cr.get("courseName") or cr.get("name") or "").strip()
+        if cid:
+            out[cid] = cname
+    return out
+
+
+def _build_course_track_from_gpx(
+    cid: str,
+    cname: str,
+    cgpx: Path,
+    custom_descs: dict[str, str],
+    km_api: float = 0.0,
+    ele_api: int = 0,
+) -> dict[str, Any] | None:
+    pts, raw_eles = parse_gpx(cgpx)
+    eles = interpolate_eles(raw_eles)
+    segs = clean_and_split_segments(pts, max_jump_m=3000.0)
+    flat_pts = [pt for seg in segs for pt in seg]
+    if len(flat_pts) < 2:
+        return None
+    km_geo = round(sum(dist_m(seg[k], seg[k + 1]) for seg in segs for k in range(len(seg) - 1)) / 1000.0, 2)
+    ele_gain = ele_api if ele_api > 0 else calc_ele_gain(eles, threshold=2.0)
+    src_label = "Garmin Explore / MTB Planning" if cid in MTB_PLANNING_COURSE_IDS else "Garmin Connect Courses"
+    pact: dict[str, Any] = {
+        "id": f"course_{cid}",
+        "course_id": cid,
+        "n": cname,
+        "c": "planned",
+        "src": src_label,
+        "km": km_api if km_api > 0 else km_geo,
+        "ele": ele_gain,
+    }
+    desc, is_loop = build_description(pact, flat_pts, eles, custom_descs)
+    pact["pts"] = len(flat_pts)
+    pact["mine"] = int(round(min(eles))) if eles else None
+    pact["maxe"] = int(round(max(eles))) if eles else None
+    pact["ep"] = downsample_profile(eles, 24)
+    pact["loop"] = is_loop
+    pact["desc"] = desc
+    pub_segs = apply_privacy_zones_to_segments(segs)
+    if not pub_segs:
+        return None
+    pact["p"] = encode_polyline(pub_segs[0]) if len(pub_segs) == 1 else [encode_polyline(s) for s in pub_segs]
+    return pact
+
+
+def build_planned_tracks(
+    base: Path,
+    client: Any,
+    custom_descs: dict[str, str],
+    skip_download: bool = False,
+) -> tuple[list[dict[str, Any]], bool]:
+    """Izgradi listu planiranih ruta iz planned_gpx/ i Garmin Connect courses (uz lokalni fallback za MTB planning)."""
+    planned_tracks: list[dict[str, Any]] = []
+    planned_dir = base / "planned_gpx"
+    planned_meta: dict[str, dict[str, Any]] = {}
+    if (planned_dir / "meta.json").exists():
+        planned_meta = json.loads((planned_dir / "meta.json").read_text(encoding="utf-8"))
+    if planned_dir.exists():
+        for pf in sorted(planned_dir.glob("*.gpx")):
+            pts, raw_eles, meta_name, _, _ = parse_gpx_full(pf)
+            eles = interpolate_eles(raw_eles)
+            segs = clean_and_split_segments(pts, max_jump_m=3000.0)
+            flat_pts = [pt for seg in segs for pt in seg]
+            if len(flat_pts) < 2:
+                continue
+            ov = planned_meta.get(pf.stem, {})
+            km = round(
+                sum(dist_m(seg[k], seg[k + 1]) for seg in segs for k in range(len(seg) - 1)) / 1000.0,
+                2,
+            )
+            ele_gain = calc_ele_gain(eles, threshold=2.0)
+            pact: dict[str, Any] = {
+                "id": f"plan_{pf.stem}",
+                "n": str(ov.get("n") or meta_name or pf.stem).strip(),
+                "c": "planned",
+                "src": str(ov.get("src") or "Lokalno / Planirano"),
+                "km": km,
+                "ele": ele_gain,
+            }
+            desc, is_loop = build_description(pact, flat_pts, eles, custom_descs)
+            pact["pts"] = len(flat_pts)
+            pact["mine"] = int(round(min(eles))) if eles else None
+            pact["maxe"] = int(round(max(eles))) if eles else None
+            pact["ep"] = downsample_profile(eles, 24)
+            pact["loop"] = is_loop
+            pact["desc"] = desc
+            pub_segs = apply_privacy_zones_to_segments(segs)
+            if not pub_segs:
+                continue
+            pact["p"] = encode_polyline(pub_segs[0]) if len(pub_segs) == 1 else [encode_polyline(s) for s in pub_segs]
+            planned_tracks.append(pact)
+
+    courses_dir = base / "courses_gpx"
+    courses_dir.mkdir(parents=True, exist_ok=True)
+    courses_idx_file = courses_dir / "courses_index.json"
+    prev_courses: list[dict[str, Any]] = []
+    if courses_idx_file.exists():
+        try:
+            prev_courses = json.loads(courses_idx_file.read_text(encoding="utf-8"))
+        except Exception:
+            prev_courses = []
+    prev_map = _load_courses_map(prev_courses)
+
+    course_list: list[dict[str, Any]] = []
+    courses_changed = False
+    if client is not None and hasattr(client, "get_courses"):
+        try:
+            raw_courses = client.get_courses()
+            course_list = (raw_courses.get("coursesForUser", raw_courses) if isinstance(raw_courses, dict) else raw_courses) or []
+            new_map = _load_courses_map(course_list)
+            if prev_map or new_map:
+                added_ids = sorted(set(new_map) - set(prev_map))
+                removed_ids = sorted(set(prev_map) - set(new_map))
+                if added_ids:
+                    print(
+                        f"[courses] Dodano {len(added_ids)}: "
+                        + ", ".join(f"{cid} ({new_map[cid]})" for cid in added_ids),
+                        flush=True,
+                    )
+                if removed_ids:
+                    print(
+                        f"[courses] Uklonjeno s Garmina {len(removed_ids)}: "
+                        + ", ".join(f"{cid} ({prev_map[cid]})" for cid in removed_ids),
+                        flush=True,
+                    )
+                courses_changed = bool(added_ids or removed_ids)
+            _atomic_write_text(courses_idx_file, json.dumps(course_list, ensure_ascii=False, indent=2))
+        except Exception as exc:
+            print(f"Upozorenje: get_courses nije uspio ({exc})", flush=True)
+    if not course_list and prev_courses:
+        course_list = prev_courses
+
+    seen_course_ids: set[str] = set()
+    for cr in course_list:
+        cid = str(cr.get("courseId") or "")
+        cname = (cr.get("courseName") or cr.get("name") or "").strip()
+        if not cid or not cname:
+            continue
+        seen_course_ids.add(cid)
+        cname_low = cname.lower()
+        if any(sk in cname_low for sk in SKIP_COURSE_SUBSTRINGS):
+            continue
+        cgpx = courses_dir / f"course_{cid}.gpx"
+        if not cgpx.exists() and client is not None and hasattr(client, "download_course") and not skip_download:
+            try:
+                raw_bytes = client.download_course(cid, fmt="gpx")
+                if raw_bytes and (b"<trkpt" in raw_bytes or b"<rtept" in raw_bytes):
+                    cgpx.write_bytes(raw_bytes)
+            except Exception as exc:
+                print(f"Upozorenje: download_course({cid}) neuspjeh ({exc})", flush=True)
+        if not cgpx.exists():
+            continue
+        km_api = round(float(cr.get("distanceInMeters") or 0.0) / 1000.0, 2)
+        ele_api = int(round(float(cr.get("elevationGain") or 0.0)))
+        pact = _build_course_track_from_gpx(cid, cname, cgpx, custom_descs, km_api=km_api, ele_api=ele_api)
+        if pact is not None:
+            planned_tracks.append(pact)
+
+    # Lokalni fallback za mtb_planning_course_ids ako su uklonjeni s Garmin Connecta.
+    for cid in sorted(str(x) for x in MTB_PLANNING_COURSE_IDS):
+        if cid in seen_course_ids:
+            continue
+        cgpx = courses_dir / f"course_{cid}.gpx"
+        if not cgpx.is_file():
+            continue
+        _, _, gpx_name, _, _ = parse_gpx_full(cgpx)
+        cname = (gpx_name or prev_map.get(cid) or f"course_{cid}").strip()
+        if any(sk in cname.lower() for sk in SKIP_COURSE_SUBSTRINGS):
+            continue
+        print(
+            f"[courses] Upozorenje: mtb_planning ruta course_{cid} više nije na Garminu — zadržana iz lokalne arhive ({cgpx.name}).",
+            flush=True,
+        )
+        pact = _build_course_track_from_gpx(cid, cname, cgpx, custom_descs)
+        if pact is not None:
+            planned_tracks.append(pact)
+
+    planned_tracks.sort(
+        key=lambda t: (
+            0 if "MTB Planning" in t.get("src", "") else (1 if "My Tracks" in t.get("src", "") else 2),
+            t["n"].lower(),
+        )
+    )
+    return planned_tracks, courses_changed
+
+
 def sync_latest_activities(
     base: Path,
     archive_catalog_dir: Path,
@@ -2243,8 +2436,14 @@ def sync_latest_activities(
         key=lambda k: (recent_api[k]["d"], recent_api[k]["t"]),
     )
 
+    courses_changed = False
+    if hasattr(client, "get_courses"):
+        fresh_planned, courses_changed = build_planned_tracks(base, client, custom_descs, skip_download=False)
+        if courses_changed:
+            planned_tracks = fresh_planned
+
     latest_brief = _brief_track(tracks[0]) if tracks else None
-    if not new_ids:
+    if not new_ids and not courses_changed:
         summary["added_count"] = 0
         summary["added"] = []
         summary["latest"] = latest_brief
@@ -2312,7 +2511,7 @@ def sync_latest_activities(
         act["p"] = encode_polyline(pub_segs[0]) if len(pub_segs) == 1 else [encode_polyline(s) for s in pub_segs]
         new_tracks.append(act)
 
-    if not new_tracks:
+    if not new_tracks and not courses_changed:
         summary["added_count"] = 0
         summary["added"] = []
         summary["latest"] = latest_brief
@@ -2542,112 +2741,9 @@ def _run_main(args: argparse.Namespace) -> int:
         )
 
     # Planirane rute (lokalne planned_gpx + Garmin Connect Courses / MTB Planning)
-    planned_tracks: list[dict[str, Any]] = []
-    planned_dir = base / "planned_gpx"
-    planned_meta: dict[str, dict[str, Any]] = {}
-    if (planned_dir / "meta.json").exists():
-        planned_meta = json.loads((planned_dir / "meta.json").read_text(encoding="utf-8"))
-    if planned_dir.exists():
-        for pf in sorted(planned_dir.glob("*.gpx")):
-            pts, raw_eles, meta_name, _, _ = parse_gpx_full(pf)
-            eles = interpolate_eles(raw_eles)
-            segs = clean_and_split_segments(pts, max_jump_m=3000.0)
-            flat_pts = [pt for seg in segs for pt in seg]
-            if len(flat_pts) < 2:
-                continue
-            ov = planned_meta.get(pf.stem, {})
-            km = round(
-                sum(dist_m(seg[k], seg[k + 1]) for seg in segs for k in range(len(seg) - 1)) / 1000.0,
-                2,
-            )
-            ele_gain = calc_ele_gain(eles, threshold=2.0)
-            pact: dict[str, Any] = {
-                "id": f"plan_{pf.stem}",
-                "n": str(ov.get("n") or meta_name or pf.stem).strip(),
-                "c": "planned",
-                "src": str(ov.get("src") or "Lokalno / Planirano"),
-                "km": km,
-                "ele": ele_gain,
-            }
-            desc, is_loop = build_description(pact, flat_pts, eles, custom_descs)
-            pact["pts"] = len(flat_pts)
-            pact["mine"] = int(round(min(eles))) if eles else None
-            pact["maxe"] = int(round(max(eles))) if eles else None
-            pact["ep"] = downsample_profile(eles, 24)
-            pact["loop"] = is_loop
-            pact["desc"] = desc
-            pub_segs = apply_privacy_zones_to_segments(segs)
-            if not pub_segs:
-                continue
-            pact["p"] = encode_polyline(pub_segs[0]) if len(pub_segs) == 1 else [encode_polyline(s) for s in pub_segs]
-            planned_tracks.append(pact)
-
-    courses_dir = base / "courses_gpx"
-    courses_dir.mkdir(parents=True, exist_ok=True)
-    courses_idx_file = courses_dir / "courses_index.json"
-    course_list: list[dict[str, Any]] = []
-    if client is not None:
-        try:
-            raw_courses = client.get_courses()
-            course_list = (raw_courses.get("coursesForUser", raw_courses) if isinstance(raw_courses, dict) else raw_courses) or []
-            _atomic_write_text(courses_idx_file, json.dumps(course_list, ensure_ascii=False, indent=2))
-        except Exception as exc:
-            print(f"Upozorenje: get_courses nije uspio ({exc})", flush=True)
-    if not course_list and courses_idx_file.exists():
-        course_list = json.loads(courses_idx_file.read_text(encoding="utf-8"))
-
-    for cr in course_list:
-        cid = str(cr.get("courseId") or "")
-        cname = (cr.get("courseName") or cr.get("name") or "").strip()
-        if not cid or not cname:
-            continue
-        cname_low = cname.lower()
-        if any(sk in cname_low for sk in SKIP_COURSE_SUBSTRINGS):
-            continue
-        cgpx = courses_dir / f"course_{cid}.gpx"
-        if not cgpx.exists() and client is not None and not args.skip_download:
-            try:
-                raw_bytes = client.download_course(cid, fmt="gpx")
-                if raw_bytes and (b"<trkpt" in raw_bytes or b"<rtept" in raw_bytes):
-                    cgpx.write_bytes(raw_bytes)
-            except Exception as exc:
-                print(f"Upozorenje: download_course({cid}) neuspjeh ({exc})", flush=True)
-        if not cgpx.exists():
-            continue
-        pts, raw_eles = parse_gpx(cgpx)
-        eles = interpolate_eles(raw_eles)
-        segs = clean_and_split_segments(pts, max_jump_m=3000.0)
-        flat_pts = [pt for seg in segs for pt in seg]
-        if len(flat_pts) < 2:
-            continue
-        km_api = round(float(cr.get("distanceInMeters") or 0.0) / 1000.0, 2)
-        km_geo = round(sum(dist_m(seg[k], seg[k + 1]) for seg in segs for k in range(len(seg) - 1)) / 1000.0, 2)
-        ele_api = int(round(float(cr.get("elevationGain") or 0.0)))
-        ele_gain = ele_api if ele_api > 0 else calc_ele_gain(eles, threshold=2.0)
-        src_label = "Garmin Explore / MTB Planning" if cid in MTB_PLANNING_COURSE_IDS else "Garmin Connect Courses"
-        pact = {
-            "id": f"course_{cid}",
-            "course_id": cid,
-            "n": cname,
-            "c": "planned",
-            "src": src_label,
-            "km": km_api if km_api > 0 else km_geo,
-            "ele": ele_gain,
-        }
-        desc, is_loop = build_description(pact, flat_pts, eles, custom_descs)
-        pact["pts"] = len(flat_pts)
-        pact["mine"] = int(round(min(eles))) if eles else None
-        pact["maxe"] = int(round(max(eles))) if eles else None
-        pact["ep"] = downsample_profile(eles, 24)
-        pact["loop"] = is_loop
-        pact["desc"] = desc
-        pub_segs = apply_privacy_zones_to_segments(segs)
-        if not pub_segs:
-            continue
-        pact["p"] = encode_polyline(pub_segs[0]) if len(pub_segs) == 1 else [encode_polyline(s) for s in pub_segs]
-        planned_tracks.append(pact)
-
-    planned_tracks.sort(key=lambda t: (0 if "MTB Planning" in t.get("src", "") else (1 if "My Tracks" in t.get("src", "") else 2), t["n"].lower()))
+    planned_tracks, _ = build_planned_tracks(
+        base, client, custom_descs, skip_download=bool(getattr(args, "skip_download", False))
+    )
 
     ov_applied = apply_activity_overrides(tracks, planned_tracks, base / "activity_overrides.json", summary)
     summary["overrides_applied"] = ov_applied
