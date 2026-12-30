@@ -36,7 +36,7 @@ const server = http.createServer((req, res) => {
   if (req.method !== "GET") { posts.push(req.url); res.writeHead(405); res.end(); return; }
   const u = new URL(req.url, "http://x");
   let p = path.join(site, decodeURIComponent(u.pathname));
-  if (p.endsWith("/")) p += "index.html";
+  if (fs.existsSync(p) && fs.statSync(p).isDirectory()) p = path.join(p, "index.html");
   if (!p.startsWith(site) || !fs.existsSync(p)) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { "Content-Type": MIME[path.extname(p)] || "application/octet-stream" });
   fs.createReadStream(p).pipe(res);
@@ -78,6 +78,7 @@ await page.goto(`${ORIGIN}/?app=1`);
 await page.locator("#cloudOnboarding[open]").waitFor();
 await page.click("#cloudOnboardLocalBtn");
 await page.evaluate(async (r) => { await MojeRuteDB.putMany([r]); }, garminRoute);
+await page.evaluate(async () => { await navigator.serviceWorker.ready; });
 await page.goto(`${ORIGIN}/?app=1`);
 await page.waitForFunction(() => document.querySelector('.feed-map-canvas[data-tid="12345678901"]'));
 
