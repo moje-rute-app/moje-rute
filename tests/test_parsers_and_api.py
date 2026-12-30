@@ -2159,6 +2159,28 @@ class SessionCookieTests(unittest.TestCase):
 
 
 class CoursesSyncSafetyTests(unittest.TestCase):
+    def test_mtb_planning_fallback_skips_route_already_in_planned_gpx(self) -> None:
+        gpx = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<gpx version="1.1"><trk><name>{name}</name><trkseg>'
+            '<trkpt lat="45.3000" lon="14.4000"><ele>10</ele></trkpt>'
+            '<trkpt lat="{lat}" lon="14.4100"><ele>50</ele></trkpt>'
+            '</trkseg></trk></gpx>'
+        )
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            (base / "courses_gpx").mkdir()
+            (base / "planned_gpx").mkdir()
+            (base / "planned_gpx" / "kopija.gpx").write_text(gpx.format(name="Ruta A", lat="45.3100"), encoding="utf-8")
+            (base / "courses_gpx" / "course_111.gpx").write_text(gpx.format(name="Ruta A", lat="45.3100"), encoding="utf-8")
+            (base / "courses_gpx" / "course_112.gpx").write_text(gpx.format(name="Ruta A", lat="45.3200"), encoding="utf-8")
+            (base / "routes_config.json").write_text(
+                json.dumps({"mtb_planning_course_ids": ["111", "112"]}), encoding="utf-8"
+            )
+            sync_garmin_map.load_routes_config(base)
+            planned, _ = sync_garmin_map.build_planned_tracks(base, None, {}, skip_download=True)
+            self.assertEqual({p["id"] for p in planned}, {"plan_kopija", "course_112"})
+
     def test_build_planned_tracks_keeps_missing_mtb_planning_course_and_sync_latest_prunes_deleted(self) -> None:
         gpx = (
             '<?xml version="1.0" encoding="UTF-8"?>'
