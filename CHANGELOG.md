@@ -6,6 +6,9 @@ All notable changes to **Moje Rute** are documented in this file.
 
 ## [Unreleased]
 
+### Added
+- **Self-hosted session cookie (server, D1):** added `POST /api/session`, `POST /api/session/logout`, the `"session"` feature in `/api/health`, and environment variables `MOJE_RUTE_SESSION_HOURS` (default `720`, range `1`–`720`) and `MOJE_RUTE_SESSION_COOKIE_INSECURE` (default `0`). The `moje_rute_session` cookie (`HttpOnly; SameSite=Strict; Path=/api/`, `Secure` by default) carries an HMAC-SHA256 signed value without the token and requires strict origin checks (`Sec-Fetch-Site: same-origin` / exact `Origin` host and port). The UI does not use it yet.
+
 ### Changed
 - **Map and Planned in one view:** the navigation has three tabs (Overview, Map, Stats). Pick planned routes with the **Completed**, **Planned** and **+ Planned** buttons on the map itself.
 - **Phone, top bar:** km / mi, HR / EN, theme and **Install** moved to the **☰** menu, and the **Filters** button has a funnel icon and a label.

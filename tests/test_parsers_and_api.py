@@ -1844,5 +1844,319 @@ class ApiIntegrationTests(unittest.TestCase):
                     os.environ.pop("MOJE_RUTE_TELEMETRY_PING", None)
 
 
+class SessionCookieTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+        (self.base / "www").mkdir(parents=True, exist_ok=True)
+        (self.base / "www" / "tracks_data.js").write_text(
+            'window.GARMIN_MAP_DATA = {"summary":{"total":0,"planned_count":0},"tracks":[],"planned":[]};\n',
+            encoding="utf-8",
+        )
+        self.orig_env = {
+            k: os.environ.get(k)
+            for k in (
+                "MOJE_RUTE_API_TOKEN",
+                "MOJE_RUTE_ALLOWED_HOSTS",
+                "MOJE_RUTE_TRUSTED_PROXY",
+                "MOJE_RUTE_SESSION_HOURS",
+                "MOJE_RUTE_SESSION_COOKIE_INSECURE",
+            )
+        }
+        self.orig_insecure = api_server.INSECURE_NO_AUTH
+        self.test_token = "s" * 36 + "-session-api-token"
+        os.environ["MOJE_RUTE_API_TOKEN"] = self.test_token
+        os.environ.pop("MOJE_RUTE_ALLOWED_HOSTS", None)
+        os.environ.pop("MOJE_RUTE_TRUSTED_PROXY", None)
+        os.environ.pop("MOJE_RUTE_SESSION_HOURS", None)
+        os.environ.pop("MOJE_RUTE_SESSION_COOKIE_INSECURE", None)
+        api_server.INSECURE_NO_AUTH = False
+        api_server.configure_paths(self.base)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), api_server.ApiHandler)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        for k, v in self.orig_env.items():
+            if v is not None:
+                os.environ[k] = v
+            else:
+                os.environ.pop(k, None)
+        api_server.INSECURE_NO_AUTH = self.orig_insecure
+        api_server.configure_paths(Path(os.environ.get("MOJE_RUTE_BASE_DIR", "/opt/garmin-map")))
+        self.tmp.cleanup()
+
+    def _raw_req(
+        self,
+        method: str,
+        path: str,
+        body: dict | None = None,
+        headers: dict | None = None,
+    ) -> tuple[int, dict, str, dict[str, str]]:
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        hdrs = {"Content-Type": "application/json"} if body is not None else {}
+        if headers:
+            hdrs.update(headers)
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", data=data, headers=hdrs, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                raw = resp.read().decode("utf-8")
+                return resp.status, (json.loads(raw) if raw else {}), raw, dict(resp.headers.items())
+        except urllib.error.HTTPError as err:
+            with err:
+                raw = err.read().decode("utf-8")
+                return err.code, (json.loads(raw) if raw else {}), raw, dict(err.headers.items())
+
+    def _issue_cookie(self, token: str | None = None, extra_headers: dict | None = None) -> tuple[str, str, dict]:
+        hdrs = {"X-API-Token": self.test_token if token is None else token}
+        if extra_headers:
+            hdrs.update(extra_headers)
+        code, data, raw, resp_hdrs = self._raw_req("POST", "/api/session", headers=hdrs)
+        self.assertEqual(code, 200, raw)
+        set_cookie = resp_hdrs.get("Set-Cookie", "")
+        self.assertNotIn(self.test_token, raw)
+        for k, v in resp_hdrs.items():
+            self.assertNotIn(self.test_token, f"{k}: {v}")
+        cookie_pair = set_cookie.split(";", 1)[0]
+        return set_cookie, cookie_pair, data
+
+    def test_health_exposes_session_feature(self) -> None:
+        code, data, _, _ = self._raw_req("GET", "/api/health", headers={"X-API-Token": self.test_token})
+        self.assertEqual(code, 200)
+        self.assertIn("session", data.get("features", []))
+
+    def test_cookie_attributes_and_secure_policy(self) -> None:
+        set_cookie, pair, data = self._issue_cookie()
+        self.assertTrue(data["ok"])
+        self.assertIsInstance(data["expires_at"], int)
+        self.assertTrue(pair.startswith("moje_rute_session=v1."))
+        self.assertIn("HttpOnly", set_cookie)
+        self.assertIn("SameSite=Strict", set_cookie)
+        self.assertIn("Path=/api/", set_cookie)
+        self.assertIn("Max-Age=2592000", set_cookie)
+        self.assertIn("Secure", set_cookie)
+        self.assertNotIn("Domain=", set_cookie)
+
+        # Origin http:// bez iznimke -> 400 bez kolačića
+        code_http, err_http, _, hdrs_http = self._raw_req(
+            "POST",
+            "/api/session",
+            headers={"X-API-Token": self.test_token, "Origin": f"http://127.0.0.1:{self.port}"},
+        )
+        self.assertEqual(code_http, 400)
+        self.assertIn("HTTPS", err_http.get("error", ""))
+        self.assertNotIn("Set-Cookie", hdrs_http)
+
+        # Iznimka na loopbacku dopušta kolačić bez Secure
+        os.environ["MOJE_RUTE_SESSION_COOKIE_INSECURE"] = "1"
+        sc_local, _, _ = self._issue_cookie(extra_headers={"Origin": f"http://127.0.0.1:{self.port}"})
+        self.assertNotIn("Secure", sc_local)
+
+        # Iznimka NE vrijedi za non-loopback host
+        os.environ["MOJE_RUTE_ALLOWED_HOSTS"] = "example.com"
+        code_non_lb, _, _, hdrs_non_lb = self._raw_req(
+            "POST",
+            "/api/session",
+            headers={"X-API-Token": self.test_token, "Host": "example.com", "Origin": "http://example.com"},
+        )
+        self.assertEqual(code_non_lb, 400)
+        self.assertNotIn("Set-Cookie", hdrs_non_lb)
+
+        sc_non_lb, _, _ = self._issue_cookie(extra_headers={"Host": "example.com", "Origin": "https://example.com"})
+        self.assertIn("Secure", sc_non_lb)
+
+    def test_cookie_auth_get_post_and_invalid_variants(self) -> None:
+        _, pair, _ = self._issue_cookie()
+        ok_hdrs = {"Cookie": pair, "Sec-Fetch-Site": "same-origin", "Origin": f"http://127.0.0.1:{self.port}"}
+
+        code_get, data_get, _, _ = self._raw_req("GET", "/api/health", headers=ok_hdrs)
+        self.assertEqual(code_get, 200)
+        self.assertTrue(data_get["ok"])
+
+        with mock.patch.object(api_server, "run_sync_script", return_value={"planned_count": 0}):
+            code_post, _, _, _ = self._raw_req("POST", "/api/sync-garmin", body={}, headers=ok_hdrs)
+        self.assertEqual(code_post, 200)
+
+        # Basic Auth ne smeta kolačiću
+        basic_hdrs = dict(ok_hdrs)
+        basic_hdrs["Authorization"] = "Basic dXNlcjpwYXNz"
+        code_basic, _, _, _ = self._raw_req("GET", "/api/health", headers=basic_hdrs)
+        self.assertEqual(code_basic, 200)
+
+        # Neispravan X-API-Token ili Bearer uz valjan kolačić -> 401 bez fallbacka
+        for bad_hdr in (
+            {"X-API-Token": "wrong"},
+            {"X-API-Token": ""},
+            {"Authorization": "Bearer wrong"},
+            {"Authorization": "Bearer "},
+        ):
+            hdrs = {**ok_hdrs, **bad_hdr}
+            code_bad, _, _, _ = self._raw_req("GET", "/api/health", headers=hdrs)
+            self.assertEqual(code_bad, 401, f"Očekivano 401 za {bad_hdr}")
+
+        now = int(time.time())
+        max_age_s = api_server.get_session_max_age_s()
+        expired_val = api_server._sign_session_value(self.test_token, now - 10)
+        too_far_val = api_server._sign_session_value(self.test_token, now + max_age_s + 120)
+        forged_val = f"v1.{now + 600}." + ("0" * 64)
+        good_val = pair.split("=", 1)[1]
+        changed_exp_val = f"v1.{now + 700}.{good_val.split('.')[2]}"
+        other_tok_val = api_server._sign_session_value("x" * 40, now + 600)
+        arabic_digits_val = "v1.\u0661\u0662\u0663." + ("a" * 64)
+        self.assertFalse(api_server.verify_session_value(arabic_digits_val, self.test_token, max_age_s))
+        bad_values = [
+            expired_val,
+            too_far_val,
+            forged_val,
+            changed_exp_val,
+            other_tok_val,
+            "v2.123." + ("a" * 64),
+            "not-a-cookie",
+        ]
+        for bv in bad_values:
+            code_v, _, _, _ = self._raw_req(
+                "GET",
+                "/api/health",
+                headers={**ok_hdrs, "Cookie": f"moje_rute_session={bv}"},
+            )
+            self.assertEqual(code_v, 401, f"Očekivano 401 za {bv!r}")
+
+        # Promjena tokena na serveru poništava postojeći kolačić
+        os.environ["MOJE_RUTE_API_TOKEN"] = "n" * 36 + "-rotated-token"
+        code_rot, _, _, _ = self._raw_req("GET", "/api/health", headers=ok_hdrs)
+        self.assertEqual(code_rot, 401)
+
+    def test_cookie_strict_origin_checks(self) -> None:
+        _, pair, _ = self._issue_cookie()
+        cases = [
+            {"Cookie": pair, "Sec-Fetch-Site": "cross-site"},
+            {"Cookie": pair, "Sec-Fetch-Site": "same-site"},
+            {"Cookie": pair, "Sec-Fetch-Site": "none"},
+            {"Cookie": pair, "Sec-Fetch-Site": "same-origin", "Origin": f"http://127.0.0.1:{self.port + 1}"},
+            {"Cookie": pair, "Origin": f"http://127.0.0.1:{self.port + 1}"},
+            {"Cookie": pair, "Origin": "http://127.0.0.1"},
+            {"Cookie": pair},
+        ]
+        for hdrs in cases:
+            code_get, _, _, _ = self._raw_req("GET", "/api/health", headers=hdrs)
+            self.assertEqual(code_get, 403, f"GET očekivano 403 za {hdrs}")
+            code_post, _, _, _ = self._raw_req("POST", "/api/sync-garmin", body={}, headers=hdrs)
+            self.assertEqual(code_post, 403, f"POST očekivano 403 za {hdrs}")
+
+    def test_session_endpoint_rejects_cookie_only_weak_and_insecure_no_auth(self) -> None:
+        _, pair, _ = self._issue_cookie()
+        code_co, _, _, hdrs_co = self._raw_req(
+            "POST",
+            "/api/session",
+            headers={"Cookie": pair, "Sec-Fetch-Site": "same-origin"},
+        )
+        self.assertEqual(code_co, 401)
+        self.assertNotIn("Set-Cookie", hdrs_co)
+
+        for bad_tok in ("", "kratak", "promijeni-ovaj-token"):
+            code_w, _, _, hdrs_w = self._raw_req("POST", "/api/session", headers={"X-API-Token": bad_tok})
+            self.assertEqual(code_w, 401)
+            self.assertNotIn("Set-Cookie", hdrs_w)
+
+        os.environ.pop("MOJE_RUTE_API_TOKEN", None)
+        api_server.INSECURE_NO_AUTH = True
+        code_insec, _, _, hdrs_insec = self._raw_req("POST", "/api/session")
+        self.assertEqual(code_insec, 400)
+        self.assertNotIn("Set-Cookie", hdrs_insec)
+
+    def test_multiple_cookies_and_logout(self) -> None:
+        _, pair, _ = self._issue_cookie()
+        ok_hdrs = {"Sec-Fetch-Site": "same-origin", "Origin": f"http://127.0.0.1:{self.port}"}
+
+        # Prvi neispravan, drugi valjan -> radi
+        code_dup, _, _, _ = self._raw_req(
+            "GET",
+            "/api/health",
+            headers={**ok_hdrs, "Cookie": f"moje_rute_session=bad; {pair}"},
+        )
+        self.assertEqual(code_dup, 200)
+
+        # Najviše prvih 5 kolačića se gleda -> 6. valjani se ignorira
+        five_bad = "; ".join(["moje_rute_session=bad"] * 5)
+        code_six, _, _, _ = self._raw_req(
+            "GET",
+            "/api/health",
+            headers={**ok_hdrs, "Cookie": f"{five_bad}; {pair}"},
+        )
+        self.assertEqual(code_six, 401)
+
+        # Cross-site logout -> 403
+        code_x_out, _, _, hdrs_x_out = self._raw_req(
+            "POST",
+            "/api/session/logout",
+            headers={"Sec-Fetch-Site": "cross-site"},
+        )
+        self.assertEqual(code_x_out, 403)
+        self.assertNotIn("Set-Cookie", hdrs_x_out)
+
+        # Logout bez sesije uz strogi izvor -> 204 bez tijela, briše kolačić
+        code_out, _, raw_out, hdrs_out = self._raw_req("POST", "/api/session/logout", headers=ok_hdrs)
+        self.assertEqual(code_out, 204)
+        self.assertEqual(raw_out, "")
+        sc_out = hdrs_out.get("Set-Cookie", "")
+        self.assertIn("moje_rute_session=;", sc_out)
+        self.assertIn("Max-Age=0", sc_out)
+        self.assertIn("Path=/api/", sc_out)
+        self.assertIn("HttpOnly", sc_out)
+        self.assertIn("SameSite=Strict", sc_out)
+        self.assertIn("Secure", sc_out)
+
+    def test_session_hours_validation_blocks_startup(self) -> None:
+        self.assertEqual(api_server.validate_session_hours(""), (True, 720, ""))
+        self.assertEqual(api_server.validate_session_hours("1"), (True, 1, ""))
+        self.assertEqual(api_server.validate_session_hours("720"), (True, 720, ""))
+        for bad in ("0", "721", "-1", "12.5", "abc", "\u0661\u0662"):
+            ok, _, _ = api_server.validate_session_hours(bad)
+            self.assertFalse(ok, f"Očekivano odbijeno za {bad!r}")
+
+        os.environ["MOJE_RUTE_SESSION_HOURS"] = "999"
+        with mock.patch("sys.argv", ["api_server.py", "--base-dir", str(self.base)]):
+            self.assertEqual(api_server.main(), 2)
+
+    def test_huge_expiry_cookie_returns_401_and_allows_valid_fallback(self) -> None:
+        _, pair, _ = self._issue_cookie()
+        ok_hdrs = {"Sec-Fetch-Site": "same-origin", "Origin": f"http://127.0.0.1:{self.port}"}
+        huge_exp = "9" * 5000
+        huge_cookie = f"moje_rute_session=v1.{huge_exp}." + ("a" * 64)
+        code_huge, _, _, _ = self._raw_req("GET", "/api/health", headers={**ok_hdrs, "Cookie": huge_cookie})
+        self.assertEqual(code_huge, 401)
+        code_huge_ok, _, _, _ = self._raw_req(
+            "GET",
+            "/api/health",
+            headers={**ok_hdrs, "Cookie": f"{huge_cookie}; {pair}"},
+        )
+        self.assertEqual(code_huge_ok, 200)
+
+    def test_non_ascii_token_returns_401_not_500(self) -> None:
+        for bad_hdr in (
+            {"X-API-Token": "t\xe9st-token"},
+            {"Authorization": "Bearer t\xe9st-token"},
+        ):
+            code_h, _, _, _ = self._raw_req("GET", "/api/health", headers=bad_hdr)
+            self.assertEqual(code_h, 401, f"/api/health očekivano 401 za {bad_hdr}")
+            code_s, _, _, hdrs_s = self._raw_req("POST", "/api/session", headers=bad_hdr)
+            self.assertEqual(code_s, 401, f"/api/session očekivano 401 za {bad_hdr}")
+            self.assertNotIn("Set-Cookie", hdrs_s)
+
+    def test_insecure_no_auth_allows_old_token_headers(self) -> None:
+        os.environ.pop("MOJE_RUTE_API_TOKEN", None)
+        api_server.INSECURE_NO_AUTH = True
+        for old_hdr in (
+            {"X-API-Token": "stari-token"},
+            {"Authorization": "Bearer stari-token"},
+        ):
+            code_old, _, _, _ = self._raw_req("GET", "/api/health", headers=old_hdr)
+            self.assertEqual(code_old, 200, f"očekivano 200 uz --insecure-no-auth za {old_hdr}")
+
+
 if __name__ == "__main__":
     unittest.main()
