@@ -279,6 +279,48 @@
     function isSelfHostedRuntime() {
       return !isStaticHostedRuntime() && !DEMO_ONLY;
     }
+    function canUseSessionCookie() {
+      if (!isSelfHostedRuntime()) return false;
+      if (location.protocol === "https:") return true;
+      if (location.protocol === "http:") {
+        return location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname === "[::1]" || location.hostname === "::1";
+      }
+      return false;
+    }
+    let _sessionExchangePromise = null;
+    let _sessionExchangeFailed = false;
+    function establishSession(tok) {
+      const val = String(tok || "").trim();
+      if (!val || !canUseSessionCookie() || _sessionExchangeFailed) return Promise.resolve(false);
+      if (_sessionExchangePromise) return _sessionExchangePromise;
+      _sessionExchangePromise = (async () => {
+        try {
+          const rSess = await fetch("/api/session", { method: "POST", headers: { "X-API-Token": val } });
+          if (rSess.status !== 200) {
+            _sessionExchangeFailed = true;
+            return false;
+          }
+          const rCheck = await fetch("/api/health", { method: "GET" });
+          if (rCheck.status !== 200) {
+            _sessionExchangeFailed = true;
+            return false;
+          }
+          try {
+            if (localStorage.getItem("moje_rute_api_token") === val) localStorage.removeItem("moje_rute_api_token");
+          } catch (_) {}
+          try {
+            if (sessionStorage.getItem("moje_rute_api_token") === val) sessionStorage.removeItem("moje_rute_api_token");
+          } catch (_) {}
+          return true;
+        } catch (_) {
+          _sessionExchangeFailed = true;
+          return false;
+        } finally {
+          _sessionExchangePromise = null;
+        }
+      })();
+      return _sessionExchangePromise;
+    }
     function getStoredApiToken() {
       if (!isSelfHostedRuntime()) return "";
       try {
@@ -305,6 +347,9 @@
 
     async function apiFetch(url, options = {}) {
       const { silent = false, ...fetchOpts } = options;
+      if (DEMO_ONLY) {
+        fetchOpts.credentials = "omit";
+      }
       const makeHeaders = (tok) => {
         const h = new Headers(fetchOpts.headers || {});
         if (tok) h.set("X-API-Token", tok);
@@ -318,7 +363,18 @@
           tok = entered.trim();
           resp = await fetch(url, { ...fetchOpts, headers: makeHeaders(tok) });
           if (resp.ok) {
-            setStoredApiToken(tok);
+            if ((typeof serverHealth === "undefined" || !serverHealth) && canUseSessionCookie()) {
+              try {
+                const rh = await fetch("/api/health", { method: "GET", headers: { "X-API-Token": tok } });
+                if (rh.ok) serverHealth = await rh.json().catch(() => null);
+              } catch (_) {}
+            }
+            const hasSess = typeof serverHealth !== "undefined" && serverHealth && Array.isArray(serverHealth.features) && serverHealth.features.includes("session");
+            let sessOk = false;
+            if (hasSess) {
+              try { sessOk = await establishSession(tok); } catch (_) { sessOk = false; }
+            }
+            if (!sessOk) setStoredApiToken(tok);
             serverAuthRequired = false;
             serverTokenValid = true;
             renderHomeSourceCard();

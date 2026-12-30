@@ -11,7 +11,7 @@
 - **Geolokacija preglednika:** pri otvaranju i na gumb lokacije aplikacija može zatražiti `navigator.geolocation` (samo uz dozvolu preglednika) za centriranje karte i terensku navigaciju; trenutna pozicija koristi se isključivo lokalno u pregledniku i nikad se ne šalje na naš poslužitelj.
 - **Self-hosted arhiva i rute:** `www/tracks_data.js`, `planned_gpx/`, `courses_gpx/`, `archive_gpx/` nalaze se isključivo na vašem vlastitom poslužitelju (`tracks_data.js` se piše s `0640` po defaultu).
 - **Garmin Connect OAuth tokeni** (`.garminconnect/` s `0700`/`0600` dozvolama) i osobne konfiguracije (`routes_config.json`, `activity_overrides.json`, uključujući opcijske `privacy_zones` za rezanje početka/kraja oko kućne adrese) spremaju se lokalno i isključeni su iz Gita.
-- **Postavke u pregledniku:** oprema, pragovi pulsa (`HRmax`/`HRrest`), zadnji viewport i `MOJE_RUTE_API_TOKEN` spremaju se lokalno u `localStorage` / `sessionStorage`, a offline pločice u `Cache API` (`moje-rute-tiles-v1`).
+- **Postavke u pregledniku:** oprema, pragovi pulsa (`HRmax`/`HRrest`) i zadnji viewport spremaju se lokalno u `localStorage` / `sessionStorage`, a offline pločice u `Cache API` (`moje-rute-tiles-v1`). Na self-hosted instanci koja podržava sesijske kolačiće, `MOJE_RUTE_API_TOKEN` zamjenjuje se za `HttpOnly` kolačić `moje_rute_session` (zadano 30 dana, ne produžuje se) i briše se iz `localStorage`; na `http://` adresi koja nije lokalna token ostaje u `localStorage` (za lokalni Docker na `http://127.0.0.1:8080` treba `MOJE_RUTE_SESSION_COOKIE_INSECURE=1`).
 
 ## Google prijava i Google Drive
 

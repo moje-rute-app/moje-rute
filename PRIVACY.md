@@ -11,7 +11,7 @@
 - **Browser geolocation:** on open and when clicking the locate button, the app may request `navigator.geolocation` (only with browser permission) to center the map and power trail navigation; your current position is used strictly locally in the browser and never sent to our server.
 - **Self-hosted archive and routes:** `www/tracks_data.js`, `planned_gpx/`, `courses_gpx/`, `archive_gpx/` stay exclusively on your own server (`tracks_data.js` is written with `0640` permissions by default).
 - **Garmin Connect OAuth tokens** (`.garminconnect/` with `0700`/`0600` permissions) and personal configs (`routes_config.json`, `activity_overrides.json`, including optional `privacy_zones` for trimming route starts/ends around your home) are stored locally and excluded from Git.
-- **Browser settings:** gear, heart rate thresholds (`HRmax`/`HRrest`), last viewport and `MOJE_RUTE_API_TOKEN` are stored locally in `localStorage` / `sessionStorage`, and offline map tiles in `Cache API` (`moje-rute-tiles-v1`).
+- **Browser settings:** gear, heart rate thresholds (`HRmax`/`HRrest`), and last viewport are stored locally in `localStorage` / `sessionStorage`, and offline map tiles in `Cache API` (`moje-rute-tiles-v1`). On a self-hosted instance that supports session cookies, `MOJE_RUTE_API_TOKEN` is exchanged for the `HttpOnly` cookie `moje_rute_session` (30 days by default, not renewed by use) and removed from `localStorage`; on a non-local `http://` address the token stays in `localStorage` (local Docker on `http://127.0.0.1:8080` requires `MOJE_RUTE_SESSION_COOKIE_INSECURE=1`).
 
 ## Google Sign-In and Google Drive
 
