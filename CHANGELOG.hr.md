@@ -7,7 +7,8 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 ## [Neobjavljeno]
 
 ### Dodano
-- **Self-hosted sesijski kolačić (server, D1):** dodani `POST /api/session`, `POST /api/session/logout`, značajka `"session"` u `/api/health` te varijable `MOJE_RUTE_SESSION_HOURS` (zadano `720`, raspon `1`–`720`) i `MOJE_RUTE_SESSION_COOKIE_INSECURE` (zadano `0`). Kolačić `moje_rute_session` (`HttpOnly; SameSite=Strict; Path=/api/`, zadano `Secure`) nosi HMAC-SHA256 potpisanu vrijednost bez tokena i uz strogu provjeru izvora (`Sec-Fetch-Site: same-origin` / točan `Origin` host i port). Korisničko sučelje ga još ne koristi.
+- **Self-hosted sesijski kolačić (sučelje, D2):** aplikacija automatski zamjenjuje `MOJE_RUTE_API_TOKEN` za `HttpOnly` kolačić `moje_rute_session` (zadano 30 dana, ne produžuje se) i uklanja token iz `localStorage` tek nakon potvrde `/api/health` bez zaglavlja; demo način (`?demo=1`) šalje `credentials: "omit"` na `/api/`. Na `http://` adresi koja nije lokalna token ostaje u `localStorage`; za lokalni Docker na `http://127.0.0.1:8080` treba `MOJE_RUTE_SESSION_COOKIE_INSECURE=1`.
+- **Self-hosted sesijski kolačić (server, D1):** dodani `POST /api/session`, `POST /api/session/logout`, značajka `"session"` u `/api/health` te varijable `MOJE_RUTE_SESSION_HOURS` (zadano `720`, raspon `1`–`720`) i `MOJE_RUTE_SESSION_COOKIE_INSECURE` (zadano `0`). Kolačić `moje_rute_session` (`HttpOnly; SameSite=Strict; Path=/api/`, zadano `Secure`) nosi HMAC-SHA256 potpisanu vrijednost bez tokena i uz strogu provjeru izvora (`Sec-Fetch-Site: same-origin` / točan `Origin` host i port).
 
 ### Izmjene
 - **Karta i Planirano u jednom pogledu:** navigacija ima tri kartice (Pregled, Karta, Statistika). Planirane rute biraš gumbima **Odrađene**, **Planirane** i **+ Planirane** na samoj karti.

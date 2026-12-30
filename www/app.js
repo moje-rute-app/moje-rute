@@ -712,6 +712,9 @@
         if (r.status === 401 && tokHealth) setStoredApiToken("");
         document.getElementById("syncLatestBtn").style.display = serverApiAvailable ? "" : "none";
         renderHomeSourceCard();
+        if (r.ok && tokHealth && serverHealth && Array.isArray(serverHealth.features) && serverHealth.features.includes("session")) {
+          establishSession(tokHealth).catch(() => {});
+        }
       }).catch(() => {
         serverApiAvailable = false;
         serverAuthRequired = false;
@@ -729,11 +732,14 @@
           try {
             const r = await fetch("/api/health", { method: "GET", headers: { "X-API-Token": tok } });
             if (r.ok) {
-              setStoredApiToken(tok);
+              const healthData = await r.json().catch(() => null);
+              const canSess = healthData && Array.isArray(healthData.features) && healthData.features.includes("session");
+              const sessOk = canSess ? await establishSession(tok) : false;
+              if (!sessOk) setStoredApiToken(tok);
               serverApiAvailable = true;
               serverAuthRequired = false;
               serverTokenValid = true;
-              serverHealth = await r.json().catch(() => null);
+              serverHealth = healthData;
               renderHomeSourceCard();
               showSyncToast(tr("API token potvrđen.", "API token confirmed."), "ok");
             } else {

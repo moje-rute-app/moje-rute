@@ -160,17 +160,21 @@ await page.waitForTimeout(300);
 assert.equal(await page.evaluate(() => localStorage.getItem("moje_rute_api_token") || ""), "");
 console.log("ok - selfhosted 1: krivi token odbijen");
 
-// 2. Ispravan token -> potvrđen i zapamćen nakon reloada
+// 2. Ispravan token -> zamijenjen za HttpOnly kolačić, localStorage i sessionStorage prazni i nakon reloada
 nextPrompt = TOKEN_1;
 await page.click("#homeApiTokenBtn");
 await page.waitForFunction(() => serverTokenValid === true);
-assert.equal(await page.evaluate(() => localStorage.getItem("moje_rute_api_token")), TOKEN_1);
+assert.equal(await page.evaluate(() => localStorage.getItem("moje_rute_api_token") || ""), "");
+assert.equal(await page.evaluate(() => sessionStorage.getItem("moje_rute_api_token") || ""), "");
+assert.equal(await page.evaluate(() => document.cookie.includes("moje_rute_session")), false);
 
 await page.reload();
 await page.waitForFunction(() => typeof serverTokenValid !== "undefined" && serverTokenValid === true);
-console.log("ok - selfhosted 2: ispravan token zapamćen nakon reloada");
+assert.equal(await page.evaluate(() => localStorage.getItem("moje_rute_api_token") || ""), "");
+assert.equal(await page.evaluate(() => sessionStorage.getItem("moje_rute_api_token") || ""), "");
+console.log("ok - selfhosted 2: ispravan token zamijenjen za kolačić, storage prazan nakon reloada");
 
-// 3. Upload GPX-a kroz UI na /api/upload-planned s pohranjenim tokenom
+// 3. Upload GPX-a kroz UI na /api/upload-planned prolazi BEZ X-API-Token zaglavlja
 await page.click("#homeUploadBtn");
 await page.waitForSelector("#uploadModal.open");
 await page.selectOption("#uploadTargetSel", "server_planned");
@@ -180,40 +184,56 @@ await page.setInputFiles("#uploadFileInput", {
   buffer: Buffer.from(GPX, "utf8")
 });
 await page.click("#uploadGarminChk", { force: true }).catch(() => {});
-const [upResp] = await Promise.all([
+const [upReq, upResp] = await Promise.all([
+  page.waitForRequest((r) => r.url().includes("/api/upload-planned")),
   page.waitForResponse((r) => r.url().includes("/api/upload-planned")),
   page.click("#uploadSubmitBtn")
 ]);
+assert.equal(upReq.headers()["x-api-token"], undefined, "upload ne smije slati X-API-Token kad postoji kolačić");
 assert.equal(upResp.status(), 200, `Upload GPX neuspješan: HTTP ${upResp.status()}`);
 const upBody = await upResp.json();
 assert.equal(upBody.ok, true);
-console.log("ok - selfhosted 3: upload GPX-a s tokenom prošao");
+console.log("ok - selfhosted 3: upload GPX-a prolazi s kolačićem bez X-API-Token zaglavlja");
 
-// 3b. Sesijski kolačić (D1): zamijeni token za HttpOnly kolačić, pozovi /api/health bez tokena
-const sessCheck = await page.evaluate(async (tok) => {
-  const rSess = await fetch("/api/session", {
-    method: "POST",
-    headers: { "X-API-Token": tok }
-  });
-  const sessBody = await rSess.json();
+// 3b. Sesijski kolačić: /api/health bez tokena (200), sadrži "session", nevidljiv u document.cookie
+const sessCheck = await page.evaluate(async () => {
   const rHealth = await fetch("/api/health");
   const healthBody = await rHealth.json();
   return {
-    sessStatus: rSess.status,
-    sessOk: sessBody.ok,
     healthStatus: rHealth.status,
     healthFeatures: healthBody.features || [],
     docCookie: document.cookie
   };
-}, TOKEN_1);
-assert.equal(sessCheck.sessStatus, 200);
-assert.equal(sessCheck.sessOk, true);
+});
 assert.equal(sessCheck.healthStatus, 200);
 assert.equal(sessCheck.healthFeatures.includes("session"), true);
 assert.equal(sessCheck.docCookie.includes("moje_rute_session"), false);
-console.log("ok - selfhosted 3b: sesijski kolačić radi, nije vidljiv u document.cookie");
+console.log("ok - selfhosted 3b: /api/health bez tokena 200, kolačić nije u document.cookie");
 
-// 4. Promjena tokena na serveru -> reload briše stari token i traži novi
+// 3c. ?demo=1 uz valjan kolačić: nijedan /api/ zahtjev ne nosi kolačić
+const demoApiHeaderPromises = [];
+const demoPage = await context.newPage();
+demoPage.on("request", (req) => {
+  if (req.url().includes("/api/")) {
+    const url = req.url();
+    demoApiHeaderPromises.push(req.allHeaders().then((hdrs) => ({ url, cookie: hdrs["cookie"] || "" })));
+  }
+});
+await demoPage.goto(`${PROXY_ORIGIN}/index.html?demo=1`);
+await demoPage.waitForFunction(() => typeof DEMO_ONLY !== "undefined" && DEMO_ONLY === true);
+const demoCredCheck = await demoPage.evaluate(async () => {
+  const r = await apiFetch("/api/health", { silent: true });
+  return r.status;
+});
+assert.equal(demoCredCheck, 401, "demo apiFetch mora slati credentials: omit (očekivano 401 bez kolačića)");
+const demoApiCookies = await Promise.all(demoApiHeaderPromises);
+for (const c of demoApiCookies) {
+  assert.equal(c.cookie.includes("moje_rute_session"), false, `demo zahtjev ne smije nositi kolačić: ${c.url}`);
+}
+await demoPage.close();
+console.log("ok - selfhosted 3c: ?demo=1 ne šalje kolačić na /api/");
+
+// 4. Promjena tokena na serveru -> reload traži novi unos
 apiProc.kill();
 await new Promise((r) => setTimeout(r, 300));
 apiPort = await getFreePort();
@@ -222,7 +242,180 @@ apiProc = await startApi(apiPort, TOKEN_2);
 await page.reload();
 await page.waitForFunction(() => typeof serverAuthRequired !== "undefined" && serverAuthRequired === true);
 assert.equal(await page.evaluate(() => localStorage.getItem("moje_rute_api_token") || ""), "");
-console.log("ok - selfhosted 4: promjena tokena na serveru briše stari token");
+console.log("ok - selfhosted 4: promjena tokena na serveru poništava sesiju i traži novi unos");
+
+// Helper za svježi kontekst u D2 scenarijima
+async function withFreshPage(fn) {
+  const ctx = await browser.newContext({ locale: "hr-HR", viewport: { width: 1280, height: 800 }, serviceWorkers: "block" });
+  await wire(ctx);
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await fn(p, ctx);
+  } finally {
+    await ctx.close();
+  }
+}
+
+// 5. Postojeći token u localStorage (današnji korisnik): nakon učitavanja nestane, ostaje prijavljen bez pitanja
+await withFreshPage(async (p) => {
+  let dialogs = 0;
+  p.on("dialog", (d) => { dialogs++; d.dismiss(); });
+  await p.goto(`${PROXY_ORIGIN}/index.html`);
+  await p.evaluate((tok) => localStorage.setItem("moje_rute_api_token", tok), TOKEN_2);
+  await p.reload();
+  await p.waitForFunction(() => serverTokenValid === true && localStorage.getItem("moje_rute_api_token") === null);
+  assert.equal(dialogs, 0);
+  const hStatus = await p.evaluate(async () => (await fetch("/api/health")).status);
+  assert.equal(hStatus, 200);
+});
+console.log("ok - selfhosted 5: postojeći token u localStorage se migrira u kolačić bez pitanja");
+
+// 6. Server bez "session" u features: token ostaje, /api/session se ne zove
+await withFreshPage(async (p) => {
+  let sessionCalls = 0;
+  await p.route("**/api/session", (r) => { sessionCalls++; r.abort(); });
+  await p.route("**/api/health", async (route) => {
+    const resp = await route.fetch();
+    const json = await resp.json();
+    json.features = (json.features || []).filter((f) => f !== "session");
+    await route.fulfill({ response: resp, json });
+  });
+  await p.goto(`${PROXY_ORIGIN}/index.html`);
+  await p.evaluate((tok) => localStorage.setItem("moje_rute_api_token", tok), TOKEN_2);
+  await p.reload();
+  await p.waitForFunction(() => serverTokenValid === true);
+  await p.waitForTimeout(250);
+  assert.equal(sessionCalls, 0);
+  assert.equal(await p.evaluate(() => localStorage.getItem("moje_rute_api_token")), TOKEN_2);
+});
+console.log("ok - selfhosted 6: server bez 'session' ostavlja token i ne zove /api/session");
+
+// 7. POST /api/session vrati 400, 429 i prekid mreže: token ostaje i upload radi
+for (const mode of ["400", "429", "abort"]) {
+  await withFreshPage(async (p) => {
+    await p.route("**/api/session", (route) => {
+      if (mode === "abort") return route.abort();
+      return route.fulfill({ status: Number(mode), json: { ok: false, error: mode } });
+    });
+    await p.goto(`${PROXY_ORIGIN}/index.html`);
+    await p.evaluate((tok) => localStorage.setItem("moje_rute_api_token", tok), TOKEN_2);
+    await p.reload();
+    await p.waitForFunction(() => serverTokenValid === true);
+    await p.waitForTimeout(250);
+    assert.equal(await p.evaluate(() => localStorage.getItem("moje_rute_api_token")), TOKEN_2);
+    const upSt = await p.evaluate(async (gpx) => {
+      const r = await apiFetch("/api/upload-planned", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: "fallback.gpx", data_b64: btoa(gpx), sync_garmin: false })
+      });
+      return r.status;
+    }, GPX);
+    assert.equal(upSt, 200, `upload fallback mora raditi kad /api/session vrati ${mode}`);
+  });
+}
+console.log("ok - selfhosted 7: /api/session 400/429/abort ostavlja token i upload radi");
+
+// 8. 200 na /api/session, ali provjera bez tokena vrati 401: token ostaje
+await withFreshPage(async (p) => {
+  await p.route("**/api/health", async (route) => {
+    if (!route.request().headers()["x-api-token"]) {
+      return route.fulfill({ status: 401, json: { ok: false, error: "no cookie" } });
+    }
+    return route.continue();
+  });
+  await p.goto(`${PROXY_ORIGIN}/index.html`);
+  await p.evaluate((tok) => localStorage.setItem("moje_rute_api_token", tok), TOKEN_2);
+  await p.reload();
+  await p.waitForFunction(() => serverTokenValid === true);
+  await p.waitForTimeout(250);
+  assert.equal(await p.evaluate(() => localStorage.getItem("moje_rute_api_token")), TOKEN_2);
+});
+console.log("ok - selfhosted 8: /api/session 200 uz 401 bez tokena ostavlja token");
+
+// 9. prompt tijekom uploada: točno jedan uspješan upload nakon unosa
+await withFreshPage(async (p) => {
+  let uploadCount = 0;
+  p.on("request", (req) => {
+    if (req.url().includes("/api/upload-planned") && req.method() === "POST") uploadCount++;
+  });
+  p.on("dialog", (d) => d.accept(TOKEN_2));
+  await p.goto(`${PROXY_ORIGIN}/index.html`);
+  await p.waitForFunction(() => serverAuthRequired === true);
+  const upSt = await p.evaluate(async (gpx) => {
+    const r = await apiFetch("/api/upload-planned", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: "prompt_upload.gpx", data_b64: btoa(gpx), sync_garmin: false })
+    });
+    return r.status;
+  }, GPX);
+  assert.equal(upSt, 200);
+  assert.equal(uploadCount, 2, "očekivano 1×401 + točno 1×200 upload nakon prompta");
+  assert.equal(await p.evaluate(() => localStorage.getItem("moje_rute_api_token") || ""), "");
+});
+console.log("ok - selfhosted 9: prompt tijekom uploada šalje točno jedan uspješan upload");
+
+// 10. Krug 2: /api/session visi -> prompt upload i gumb potvrđuju unutar 7 s i spremaju token
+for (const hangTarget of ["session", "health_no_tok"]) {
+  await withFreshPage(async (p) => {
+    let uploadCount = 0;
+    const heldRoutes = [];
+    p.on("request", (req) => {
+      if (req.url().includes("/api/upload-planned") && req.method() === "POST") uploadCount++;
+    });
+    if (hangTarget === "session") {
+      await p.route("**/api/session", (route) => { heldRoutes.push(route); });
+    } else {
+      await p.route("**/api/health", async (route) => {
+        if (!route.request().headers()["x-api-token"]) {
+          heldRoutes.push(route);
+          return;
+        }
+        return route.continue();
+      });
+    }
+    p.on("dialog", (d) => d.accept(TOKEN_2));
+    await p.goto(`${PROXY_ORIGIN}/index.html`);
+    if (hangTarget === "session") {
+      await p.waitForFunction(() => serverAuthRequired === true);
+    } else {
+      await p.waitForFunction(() => typeof serverApiAvailable !== "undefined");
+    }
+    const t0 = Date.now();
+    const upSt = await p.evaluate(async (gpx) => {
+      const r = await apiFetch("/api/upload-planned", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: `hang_${Date.now()}.gpx`, data_b64: btoa(gpx), sync_garmin: false })
+      });
+      return r.status;
+    }, GPX);
+    const elapsed = Date.now() - t0;
+    assert.equal(upSt, 200);
+    assert.ok(elapsed < 7000, `apiFetch prompt uz viseći ${hangTarget} trajao ${elapsed} ms`);
+    assert.equal(uploadCount, 2, "očekivano 1×401 + točno 1×200 upload");
+    assert.equal(await p.evaluate(() => localStorage.getItem("moje_rute_api_token")), TOKEN_2);
+    for (const r of heldRoutes) await r.abort().catch(() => {});
+  });
+}
+
+await withFreshPage(async (p) => {
+  const heldRoutes = [];
+  await p.route("**/api/session", (route) => { heldRoutes.push(route); });
+  p.on("dialog", (d) => d.accept(TOKEN_2));
+  await p.goto(`${PROXY_ORIGIN}/index.html`);
+  await p.waitForFunction(() => serverAuthRequired === true);
+  const t0 = Date.now();
+  await p.click("#homeApiTokenBtn");
+  await p.waitForFunction(() => serverTokenValid === true, null, { timeout: 7000 });
+  const elapsed = Date.now() - t0;
+  assert.ok(elapsed < 7000, `homeApiTokenBtn uz viseći /api/session trajao ${elapsed} ms`);
+  assert.equal(await p.evaluate(() => localStorage.getItem("moje_rute_api_token")), TOKEN_2);
+  for (const r of heldRoutes) await r.abort().catch(() => {});
+});
+console.log("ok - selfhosted 10: viseći /api/session i /api/health istječu za <=5 s i spremaju token");
 
 assert.deepEqual(errors, [], `JS greške u self-hosted testu: ${errors.join("; ")}`);
 

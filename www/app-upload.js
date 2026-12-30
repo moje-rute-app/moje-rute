@@ -279,6 +279,53 @@
     function isSelfHostedRuntime() {
       return !isStaticHostedRuntime() && !DEMO_ONLY;
     }
+    function canUseSessionCookie() {
+      if (!isSelfHostedRuntime()) return false;
+      if (location.protocol === "https:") return true;
+      if (location.protocol === "http:") {
+        return location.hostname === "localhost" || location.hostname === "127.0.0.1" || location.hostname === "[::1]" || location.hostname === "::1";
+      }
+      return false;
+    }
+    const SESSION_EXCHANGE_TIMEOUT_MS = 5000;
+    let _sessionExchangePromise = null;
+    let _sessionExchangeFailed = false;
+    function establishSession(tok, externalSignal) {
+      const val = String(tok || "").trim();
+      if (!val || !canUseSessionCookie() || _sessionExchangeFailed) return Promise.resolve(false);
+      if (_sessionExchangePromise) return _sessionExchangePromise;
+      const ac = externalSignal ? null : new AbortController();
+      const timer = ac ? setTimeout(() => ac.abort(), SESSION_EXCHANGE_TIMEOUT_MS) : null;
+      const sig = externalSignal || ac.signal;
+      _sessionExchangePromise = (async () => {
+        try {
+          const rSess = await fetch("/api/session", { method: "POST", headers: { "X-API-Token": val }, signal: sig });
+          if (rSess.status !== 200) {
+            _sessionExchangeFailed = true;
+            return false;
+          }
+          const rCheck = await fetch("/api/health", { method: "GET", signal: sig });
+          if (rCheck.status !== 200) {
+            _sessionExchangeFailed = true;
+            return false;
+          }
+          try {
+            if (localStorage.getItem("moje_rute_api_token") === val) localStorage.removeItem("moje_rute_api_token");
+          } catch (_) {}
+          try {
+            if (sessionStorage.getItem("moje_rute_api_token") === val) sessionStorage.removeItem("moje_rute_api_token");
+          } catch (_) {}
+          return true;
+        } catch (_) {
+          _sessionExchangeFailed = true;
+          return false;
+        } finally {
+          if (timer) clearTimeout(timer);
+          _sessionExchangePromise = null;
+        }
+      })();
+      return _sessionExchangePromise;
+    }
     function getStoredApiToken() {
       if (!isSelfHostedRuntime()) return "";
       try {
@@ -305,6 +352,9 @@
 
     async function apiFetch(url, options = {}) {
       const { silent = false, ...fetchOpts } = options;
+      if (DEMO_ONLY) {
+        fetchOpts.credentials = "omit";
+      }
       const makeHeaders = (tok) => {
         const h = new Headers(fetchOpts.headers || {});
         if (tok) h.set("X-API-Token", tok);
@@ -318,7 +368,26 @@
           tok = entered.trim();
           resp = await fetch(url, { ...fetchOpts, headers: makeHeaders(tok) });
           if (resp.ok) {
-            setStoredApiToken(tok);
+            let sessOk = false;
+            if (canUseSessionCookie()) {
+              const ac = new AbortController();
+              const timer = setTimeout(() => ac.abort(), SESSION_EXCHANGE_TIMEOUT_MS);
+              try {
+                if (typeof serverHealth === "undefined" || !serverHealth) {
+                  const rh = await fetch("/api/health", { method: "GET", headers: { "X-API-Token": tok }, signal: ac.signal });
+                  if (rh.ok) serverHealth = await rh.json().catch(() => null);
+                }
+                const hasSess = typeof serverHealth !== "undefined" && serverHealth && Array.isArray(serverHealth.features) && serverHealth.features.includes("session");
+                if (hasSess) {
+                  sessOk = await establishSession(tok, ac.signal);
+                }
+              } catch (_) {
+                sessOk = false;
+              } finally {
+                clearTimeout(timer);
+              }
+            }
+            if (!sessOk) setStoredApiToken(tok);
             serverAuthRequired = false;
             serverTokenValid = true;
             renderHomeSourceCard();

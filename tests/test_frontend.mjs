@@ -3459,3 +3459,45 @@ test("Route Planner: Valhalla + BRouter URL, spajanje segmenata, GPX i CSP", () 
   const gpx = P.buildPlannerGpx("Test ruta", merged.pts, merged.eles);
   assert.ok(gpx.includes("<name>Test ruta</name>") && gpx.includes("<ele>165.0</ele>"));
 });
+
+test("D2 establishSession: ne šalje ništa na mojerute.app, github.io ni http://192.168.0.50", async () => {
+  const { script } = extractInlineAppScript();
+  const grab = (name) => {
+    const i = script.indexOf(`function ${name}(`);
+    assert.ok(i >= 0, `nedostaje ${name}`);
+    let d = 0, s = script.indexOf("{", i);
+    for (let j = s; j < script.length; j++) {
+      if (script[j] === "{") d++;
+      else if (script[j] === "}" && --d === 0) return script.slice(i, j + 1);
+    }
+    throw new Error(`nezatvorena funkcija ${name}`);
+  };
+  const code = `
+    let _sessionExchangePromise = null;
+    let _sessionExchangeFailed = false;
+    ${grab("isStaticHostedRuntime")}
+    ${grab("isSelfHostedRuntime")}
+    ${grab("canUseSessionCookie")}
+    ${grab("establishSession")}
+    establishSession;
+  `;
+  for (const loc of [
+    { hostname: "mojerute.app", protocol: "https:" },
+    { hostname: "example.github.io", protocol: "https:" },
+    { hostname: "192.168.0.50", protocol: "http:" },
+  ]) {
+    let called = 0;
+    const ctx = vm.createContext({
+      location: loc,
+      DEMO_ONLY: false,
+      GoogleDriveSync: { hasEmbeddedClientId: () => false },
+      localStorage: { getItem: () => null, removeItem: () => {} },
+      sessionStorage: { getItem: () => null, removeItem: () => {} },
+      fetch: async () => { called++; throw new Error("fetch ne smije biti pozvan"); },
+    });
+    const fn = vm.runInContext(code, ctx);
+    const ok = await fn("a".repeat(40));
+    assert.equal(ok, false, `očekivano false za ${loc.protocol}//${loc.hostname}`);
+    assert.equal(called, 0, `fetch ne smije biti pozvan za ${loc.protocol}//${loc.hostname}`);
+  }
+});
