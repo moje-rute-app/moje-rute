@@ -63,6 +63,7 @@ Projekt je namjerno građen bez teških frontend build alata (*no-bundler Vanill
 }
 ```
 * **Fail-closed API, Host/Origin provjera & CSRF:** `api_server.py` zahtijeva `MOJE_RUTE_API_TOKEN` (`≥ 32` znaka, blokira zadane slabe stringove; `--insecure-no-auth` samo na `127.0.0.1`/`::1`), provjerava `Host` i `Origin` (`host:port`) protiv `MOJE_RUTE_ALLOWED_HOSTS` (DNS rebinding zaštita), ignorira `X-Forwarded-Host` bez `MOJE_RUTE_TRUSTED_PROXY=1` te provjerava `Sec-Fetch-Site`.
+* **Sesijski kolačić:** sučelje zamijeni token za potpisani `HttpOnly; SameSite=Strict` kolačić `moje_rute_session` (`POST /api/session`), koji ne sadrži sam token. Zahtjevi s kolačićem prolaze strožu provjeru: `Sec-Fetch-Site: same-origin` i točan host i port iz `Origin`, a bez oba zaglavlja se odbijaju. Pojedinosti su u [Self-Hosted uputi](self-hosted.md).
 * **Docker izolacija (`.dockerignore`):** kontejner radi kao neprivilegirani `10001:10001`, a `.dockerignore` sprječava ulazak osobnih podataka (`tracks_data.js`, `.garminconnect/`, `.env`, `routes.local.json`, `deploy/.htpasswd`) u image.
 * **XXE i Path Traversal zaštita:** `defusedxml`, blokiranje XML vanjskih entiteta (`DOCTYPE` / `ENTITY`), sigurno raspakiravanje `.kmz` / `.zip` arhiva s ograničenjem veličine i provjera putanja unutar dopuštenih direktorija.
 * **Sanitizacija podataka:** uvoz u `IndexedDB` i spajanje kroz `mergeRouteVaultState()` filtriraju dopuštena polja i ne koriste neprovjereni HTML u popupovima/tooltipovima.
