@@ -176,7 +176,7 @@ SESSION_COOKIE_MIN_HOURS = 1
 SESSION_COOKIE_MAX_HOURS = 720
 SESSION_COOKIE_MAX_CANDIDATES = 5
 SESSION_CLOCK_SKEW_S = 60
-_SESSION_VAL_RE = re.compile(r"v1\.([0-9]+)\.([0-9a-f]{64})", re.ASCII)
+_SESSION_VAL_RE = re.compile(r"v1\.([0-9]{1,12})\.([0-9a-f]{64})", re.ASCII)
 _ASCII_INT_RE = re.compile(r"[0-9]+", re.ASCII)
 _LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
 _WEAK_API_TOKENS = {
@@ -1296,6 +1296,8 @@ class ApiHandler(BaseHTTPRequestHandler):
 
     def _check_auth(self) -> bool:
         expected = get_api_token()
+        if INSECURE_NO_AUTH and not expected:
+            return True
         if self._has_token_header():
             ok_tok, err_msg = validate_api_token(expected, insecure_no_auth=INSECURE_NO_AUTH)
             if not ok_tok:
@@ -1304,14 +1306,12 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._send_json(401, {"ok": False, "error": err_msg})
                 return False
             tok = self._extract_token_from_headers()
-            if expected and tok and secrets.compare_digest(tok, expected):
+            if expected and tok and secrets.compare_digest(tok.encode("utf-8"), expected.encode("utf-8")):
                 return True
             if self.command == "POST":
                 self._drain_small_body()
             self._send_json(401, {"ok": False, "error": "Neautoriziran pristup"})
             return False
-        if INSECURE_NO_AUTH and not expected:
-            return True
         ok_tok, err_msg = validate_api_token(expected, insecure_no_auth=INSECURE_NO_AUTH)
         if not ok_tok:
             if self.command == "POST":
@@ -1426,7 +1426,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             self._send_json(401, {"ok": False, "error": "Za otvaranje sesije obavezan je API token u zaglavlju"})
             return
         tok = self._extract_token_from_headers()
-        if not tok or not secrets.compare_digest(tok, expected):
+        if not tok or not secrets.compare_digest(tok.encode("utf-8"), expected.encode("utf-8")):
             self._drain_small_body()
             self._send_json(401, {"ok": False, "error": "Neautoriziran pristup"})
             return

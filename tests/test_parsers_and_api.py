@@ -2122,6 +2122,41 @@ class SessionCookieTests(unittest.TestCase):
         with mock.patch("sys.argv", ["api_server.py", "--base-dir", str(self.base)]):
             self.assertEqual(api_server.main(), 2)
 
+    def test_huge_expiry_cookie_returns_401_and_allows_valid_fallback(self) -> None:
+        _, pair, _ = self._issue_cookie()
+        ok_hdrs = {"Sec-Fetch-Site": "same-origin", "Origin": f"http://127.0.0.1:{self.port}"}
+        huge_exp = "9" * 5000
+        huge_cookie = f"moje_rute_session=v1.{huge_exp}." + ("a" * 64)
+        code_huge, _, _, _ = self._raw_req("GET", "/api/health", headers={**ok_hdrs, "Cookie": huge_cookie})
+        self.assertEqual(code_huge, 401)
+        code_huge_ok, _, _, _ = self._raw_req(
+            "GET",
+            "/api/health",
+            headers={**ok_hdrs, "Cookie": f"{huge_cookie}; {pair}"},
+        )
+        self.assertEqual(code_huge_ok, 200)
+
+    def test_non_ascii_token_returns_401_not_500(self) -> None:
+        for bad_hdr in (
+            {"X-API-Token": "t\xe9st-token"},
+            {"Authorization": "Bearer t\xe9st-token"},
+        ):
+            code_h, _, _, _ = self._raw_req("GET", "/api/health", headers=bad_hdr)
+            self.assertEqual(code_h, 401, f"/api/health očekivano 401 za {bad_hdr}")
+            code_s, _, _, hdrs_s = self._raw_req("POST", "/api/session", headers=bad_hdr)
+            self.assertEqual(code_s, 401, f"/api/session očekivano 401 za {bad_hdr}")
+            self.assertNotIn("Set-Cookie", hdrs_s)
+
+    def test_insecure_no_auth_allows_old_token_headers(self) -> None:
+        os.environ.pop("MOJE_RUTE_API_TOKEN", None)
+        api_server.INSECURE_NO_AUTH = True
+        for old_hdr in (
+            {"X-API-Token": "stari-token"},
+            {"Authorization": "Bearer stari-token"},
+        ):
+            code_old, _, _, _ = self._raw_req("GET", "/api/health", headers=old_hdr)
+            self.assertEqual(code_old, 200, f"očekivano 200 uz --insecure-no-auth za {old_hdr}")
+
 
 if __name__ == "__main__":
     unittest.main()
