@@ -13,6 +13,9 @@
 (function (root) {
   "use strict";
 
+  // tr je u app-core.js; u testovima ga nema.
+  const L = (hr, en) => (typeof root.tr === "function" ? root.tr(hr, en) : hr);
+
   const SCOPE = "https://www.googleapis.com/auth/drive.appdata";
   const OWNER_KEY = "moje_rute_cloud_owner_v1";
   const MAX_VAULT_BYTES = 30 * 1024 * 1024;
@@ -78,18 +81,18 @@
     const j = await r.json();
     const u = j && j.user;
     const pid = u && typeof u.permissionId === "string" ? u.permissionId : "";
-    if (!PERMISSION_ID_RE.test(pid)) throw new Error("Neispravan odgovor Google računa.");
+    if (!PERMISSION_ID_RE.test(pid)) throw new Error(L("Neispravan odgovor Google računa.", "Invalid response from the Google account."));
     const name = u && typeof u.displayName === "string" ? u.displayName.slice(0, 80) : "";
     return { permissionId: pid, displayName: name };
   }
 
   function parseVaultPayload(text) {
     const s = typeof text === "string" ? text : "";
-    if (s.length > MAX_VAULT_BYTES) throw new Error("Drive vault je prevelik.");
+    if (s.length > MAX_VAULT_BYTES) throw new Error(L("Drive vault je prevelik.", "Drive vault is too large."));
     let j;
-    try { j = JSON.parse(s); } catch (_) { throw new Error("Drive vault nije ispravan JSON."); }
+    try { j = JSON.parse(s); } catch (_) { throw new Error(L("Drive vault nije ispravan JSON.", "Drive vault is not valid JSON.")); }
     if (!j || typeof j !== "object" || Array.isArray(j) || !Array.isArray(j.tracks)) {
-      throw new Error("Drive vault ne odgovara shemi.");
+      throw new Error(L("Drive vault ne odgovara shemi.", "Drive vault does not match the schema."));
     }
     return j.tracks.filter((x) => x && typeof x === "object" && !Array.isArray(x)).slice(0, MAX_VAULT_ITEMS);
   }
@@ -108,11 +111,11 @@
 
   function parseInboxPayload(text) {
     const s = typeof text === "string" ? text : "";
-    if (s.length > MAX_INBOX_BYTES) throw new Error("Garmin inbox je prevelik.");
+    if (s.length > MAX_INBOX_BYTES) throw new Error(L("Garmin inbox je prevelik.", "Garmin inbox is too large."));
     let j;
-    try { j = JSON.parse(s); } catch (_) { throw new Error("Garmin inbox nije ispravan JSON."); }
+    try { j = JSON.parse(s); } catch (_) { throw new Error(L("Garmin inbox nije ispravan JSON.", "Garmin inbox is not valid JSON.")); }
     if (!j || typeof j !== "object" || Array.isArray(j) || !Array.isArray(j.tracks)) {
-      throw new Error("Garmin inbox ne odgovara shemi.");
+      throw new Error(L("Garmin inbox ne odgovara shemi.", "Garmin inbox does not match the schema."));
     }
     // Inbox nosi odrađene aktivnosti i planirane rute (bez tombstoneova).
     return j.tracks
@@ -133,11 +136,11 @@
 
   function parseCommutePatchPayload(text) {
     const s = typeof text === "string" ? text : "";
-    if (s.length > MAX_INBOX_BYTES) throw new Error("Commuting prijenos je prevelik.");
+    if (s.length > MAX_INBOX_BYTES) throw new Error(L("Commuting prijenos je prevelik.", "Commuting transfer is too large."));
     let j;
-    try { j = JSON.parse(s); } catch (_) { throw new Error("Commuting prijenos nije ispravan JSON."); }
+    try { j = JSON.parse(s); } catch (_) { throw new Error(L("Commuting prijenos nije ispravan JSON.", "Commuting transfer is not valid JSON.")); }
     if (!j || typeof j !== "object" || j.kind !== "commute_patch" || !Array.isArray(j.commute)) {
-      throw new Error("Commuting prijenos ne odgovara shemi.");
+      throw new Error(L("Commuting prijenos ne odgovara shemi.", "Commuting transfer does not match the schema."));
     }
     return j.commute
       .filter((x) => x && typeof x === "object" && !Array.isArray(x))
@@ -352,15 +355,15 @@
             return;
           }
           settle((p) => {
-            if (!p.interactive) { reauth = true; p.reject(codedError("reauth_required", "Prijavi se ponovno.")); }
-            else p.reject(codedError((resp && resp.error) || "auth_failed", "Prijava nije uspjela."));
+            if (!p.interactive) { reauth = true; p.reject(codedError("reauth_required", L("Prijavi se ponovno.", "Sign in again."))); }
+            else p.reject(codedError((resp && resp.error) || "auth_failed", L("Prijava nije uspjela.", "Sign-in failed.")));
           });
         },
         error_callback: (err) => {
           const type = (err && err.type) || "auth_failed";
           settle((p) => {
-            if (!p.interactive) { reauth = true; p.reject(codedError("reauth_required", "Prijavi se ponovno.")); }
-            else p.reject(codedError(type, type === "popup_closed" ? "Prozor za prijavu je zatvoren." : "Prijava nije uspjela."));
+            if (!p.interactive) { reauth = true; p.reject(codedError("reauth_required", L("Prijavi se ponovno.", "Sign in again."))); }
+            else p.reject(codedError(type, type === "popup_closed" ? L("Prozor za prijavu je zatvoren.", "The sign-in window was closed.") : L("Prijava nije uspjela.", "Sign-in failed.")));
           });
         }
       });
@@ -373,7 +376,7 @@
 
     function ensureToken({ interactive } = {}) {
       if (valid()) return Promise.resolve(token);
-      if (!interactive && reauth) return Promise.reject(codedError("reauth_required", "Prijavi se ponovno."));
+      if (!interactive && reauth) return Promise.reject(codedError("reauth_required", L("Prijavi se ponovno.", "Sign in again.")));
       if (inflight) return inflight;
       token = null;
       inflight = new Promise((resolve, reject) => {

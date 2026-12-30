@@ -3501,3 +3501,25 @@ test("D2 establishSession: ne šalje ništa na mojerute.app, github.io ni http:/
     assert.equal(called, 0, `fetch ne smije biti pozvan za ${loc.protocol}//${loc.hostname}`);
   }
 });
+
+test("Poruke u sučelju idu kroz tr(): nema hrvatskog teksta dodijeljenog izravno", () => {
+  const dir = path.join(ROOT, "www");
+  const direct = /(?:\.(?:textContent|title|placeholder)\s*=|showSyncToast(?:Html)?\(|\b(?:alert|confirm)\(|new Error\()\s*(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g;
+  const hr = /[čćžšđ]|\b(ruta|rute|podlogu|greška|nije|nema|bez|spremljen|dodano)\b/i;
+  const hits = [];
+  for (const f of fs.readdirSync(dir).filter((n) => /^(app.*|cloud-account)\.js$/.test(n))) {
+    fs.readFileSync(path.join(dir, f), "utf8").split("\n").forEach((line, i) => {
+      if (line.includes("APP_LOAD_FAILED")) return; // samo za konzolu, korisnik vidi prevedenu poruku
+      for (const m of line.matchAll(direct)) if (hr.test(m[2].replace(/\btr\(.*$/, ""))) hits.push(`${f}:${i + 1}: ${m[2]}`);
+    });
+  }
+  assert.deepEqual(hits, []);
+});
+
+test("Nazivi koraka sinkronizacije s poslužitelja imaju engleski prijevod", () => {
+  const src = fs.readFileSync(path.join(ROOT, "www", "app-upload.js"), "utf8");
+  const py = ["api_server.py", "sync_garmin_map.py"].map((f) => fs.readFileSync(path.join(ROOT, f), "utf8")).join("\n");
+  const stages = new Set([...py.matchAll(/"stage": "([^"]+)"|\[stage\] ([^"]+)"/g)].map((m) => m[1] || m[2]).filter((s) => !s.startsWith("(")));
+  assert.ok(stages.size >= 4);
+  for (const s of stages) assert.ok(src.includes(`"${s}": "`), `Nema prijevoda za korak: ${s}`);
+});

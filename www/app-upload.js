@@ -268,7 +268,7 @@
       return new Promise((resolve, reject) => {
         const fr = new FileReader();
         fr.onload = () => resolve(String(fr.result).split(",")[1] || "");
-        fr.onerror = () => reject(new Error("Greška čitanja datoteke"));
+        fr.onerror = () => reject(new Error(typeof tr === "function" ? tr("Greška čitanja datoteke", "Error reading the file") : "Greška čitanja datoteke"));
         fr.readAsDataURL(file);
       });
     }
@@ -607,7 +607,7 @@
       const oldHtml = btn.innerHTML;
       btn.disabled = true;
       btn.innerHTML = `${ic("loader", "spin")} <span class="hide-sm">Sync…</span>`;
-      showSyncToastHtml(`${ic("loader", "spin")} Provjeravam Garmin Connect…`, "", 0);
+      showSyncToastHtml(`${ic("loader", "spin")} ${tr("Provjeravam Garmin Connect…", "Checking Garmin Connect…")}`, "", 0);
       try {
         const resp = await apiFetch("/api/sync-latest", { method: "POST" });
         const res = await readJsonSafe(resp);
@@ -616,7 +616,7 @@
           serverHealth = { ...(serverHealth || {}), garmin_connected: false };
           renderHomeSourceCard();
           await reloadDataScript(null);
-          showSyncToast(res.message || "Garmin nije povezan, pokreni --login", "err", 6000);
+          showSyncToast(tr(res.message || "Garmin nije povezan, pokreni --login", "Garmin is not connected, run --login"), "err", 6000);
           return;
         }
         const sum = res.summary || {};
@@ -625,20 +625,32 @@
         if (addedCnt > 0) {
           await reloadDataScript(newest ? newest.id : null);
           const msg = addedCnt === 1 && newest
-            ? `${ic("check")} Dodano: <b>${esc(newest.n)}</b> (${Number(newest.km || 0).toFixed(1)} km)`
-            : `${ic("check")} Dodano ${addedCnt} novih aktivnosti${newest ? ` · zadnja: <b>${esc(newest.n)}</b>` : ""}`;
+            ? `${ic("check")} ${tr("Dodano", "Added")}: <b>${esc(newest.n)}</b> (${Number(newest.km || 0).toFixed(1)} km)`
+            : `${ic("check")} ${tr(`Dodano ${addedCnt} novih aktivnosti`, `Added ${addedCnt} new ${addedCnt === 1 ? "activity" : "activities"}`)}${newest ? ` · ${tr("zadnja", "latest")}: <b>${esc(newest.n)}</b>` : ""}`;
           showSyncToastHtml(msg, "ok", 5500);
         } else {
-          const tail = sum.latest ? ` (zadnja: ${esc(sum.latest.d)} · ${esc(sum.latest.n)})` : "";
-          showSyncToastHtml(`${ic("check")} Nema novih aktivnosti${tail}`, "", 4000);
+          const tail = sum.latest ? ` (${tr("zadnja", "latest")}: ${esc(sum.latest.d)} · ${esc(sum.latest.n)})` : "";
+          showSyncToastHtml(`${ic("check")} ${tr("Nema novih aktivnosti", "No new activities")}${tail}`, "", 4000);
         }
       } catch (err) {
-        showSyncToastHtml(`${ic("alert")} Sync nije uspio: ${esc(err.message)}`, "err", 6000);
+        showSyncToastHtml(`${ic("alert")} ${tr("Sync nije uspio:", "Sync failed:")} ${esc(err.message)}`, "err", 6000);
       } finally {
         btn.innerHTML = oldHtml;
         btn.disabled = false;
       }
     };
+
+    // Poslužitelj šalje nazive koraka na hrvatskom.
+    const SYNC_STAGES_EN = {
+      "Pokretanje sinkronizacije": "Starting the sync",
+      "Preuzimanje GPX datoteka": "Downloading GPX files",
+      "Obrada ruta": "Processing routes",
+      "Generiranje karte": "Generating the map"
+    };
+    function syncStageLabel(stage) {
+      if (!stage) return tr("Sinkronizacija u tijeku", "Sync in progress");
+      return tr(stage, SYNC_STAGES_EN[stage] || stage);
+    }
 
     function formatSyncDoneToast(summary) {
       const tot = Number((summary && summary.total) || 0);
@@ -658,7 +670,7 @@
       const transientCodes = new Set([429, 502, 503, 504]);
       while (true) {
         if (Date.now() - startedAt > maxWaitMs) {
-          throw new Error("Sinkronizacija još traje na poslužitelju — provjeri uskoro.");
+          throw new Error(typeof tr === "function" ? tr("Sinkronizacija još traje na poslužitelju — provjeri uskoro.", "The sync is still running on the server. Check again soon.") : "Sinkronizacija još traje na poslužitelju — provjeri uskoro.");
         }
         await waitFn(intervalMs);
         intervalMs = Math.min(10000, Math.round(intervalMs * 1.4));
@@ -679,14 +691,14 @@
           throw new Error((st && st.error) || `HTTP ${stResp.status}`);
         }
         if (st.status === "idle" || (expectedJobId && st.job_id && st.job_id !== expectedJobId)) {
-          throw new Error("Status sinkronizacije nije poznat (poslužitelj je možda restartan). Osvježi stranicu za provjeru.");
+          throw new Error(typeof tr === "function" ? tr("Status sinkronizacije nije poznat (poslužitelj je možda restartan). Osvježi stranicu za provjeru.", "The sync status is unknown (the server may have restarted). Refresh the page to check.") : "Status sinkronizacije nije poznat (poslužitelj je možda restartan). Osvježi stranicu za provjeru.");
         }
         if (st.status === "running") {
           if (onProgress) onProgress(st.progress || {});
           continue;
         }
         if (st.status === "error") {
-          throw new Error(st.error || "Sinkronizacija nije uspjela");
+          throw new Error(st.error || (typeof tr === "function" ? tr("Sinkronizacija nije uspjela", "Sync failed") : "Sinkronizacija nije uspjela"));
         }
         return st.summary || {};
       }
@@ -696,8 +708,8 @@
       const btn = document.getElementById("syncGarminBtn");
       const oldHtml = btn.innerHTML;
       btn.disabled = true;
-      btn.innerHTML = `${ic("loader", "spin")} Sinkroniziram...`;
-      showSyncToastHtml(`${ic("loader", "spin")} Pokrećem sinkronizaciju s Garmin Connectom…`, "", 0);
+      btn.innerHTML = `${ic("loader", "spin")} ${tr("Sinkroniziram...", "Syncing...")}`;
+      showSyncToastHtml(`${ic("loader", "spin")} ${tr("Pokrećem sinkronizaciju s Garmin Connectom…", "Starting the Garmin Connect sync…")}`, "", 0);
       try {
         const resp = await apiFetch("/api/sync-garmin", { method: "POST" });
         const res = await readJsonSafe(resp);
@@ -706,7 +718,7 @@
           serverHealth = { ...(serverHealth || {}), garmin_connected: false };
           renderHomeSourceCard();
           await reloadDataScript(null);
-          showSyncToast(res.message || "Garmin nije povezan, pokreni --login", "err", 6000);
+          showSyncToast(tr(res.message || "Garmin nije povezan, pokreni --login", "Garmin is not connected, run --login"), "err", 6000);
           btn.innerHTML = oldHtml;
           return;
         }
@@ -718,7 +730,7 @@
             (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
             (pr) => {
               const detail = pr.total > 0 ? ` (${Number(pr.done || 0)}/${Number(pr.total)})` : "";
-              const stage = pr.stage ? esc(pr.stage) : "Sinkronizacija u tijeku";
+              const stage = esc(syncStageLabel(pr.stage));
               showSyncToastHtml(`${ic("loader", "spin")} ${stage}${detail}…`, "", 0);
             },
             960000,

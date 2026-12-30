@@ -73,6 +73,25 @@ await page.locator("#map3d canvas").waitFor({ state: "attached" });
 await click("openCubeBtn");
 await page.locator("#cubeCanvasWrap canvas").waitFor({ state: "attached" });
 assert.deepEqual([...vendor].sort(), ["OrbitControls.js", "maplibre-gl.css", "maplibre-gl.js", "three.min.js"], "svaka biblioteka se učita jednom");
+
+// Na engleskom sve poruke učitavanja i promjene podloge moraju biti engleske.
+await click("closeCubeBtn");
+const texts = await page.evaluate(async () => {
+  APP_LANG = "en";
+  const load = document.getElementById("cubeLoad"), seen = [];
+  const obs = new MutationObserver(() => seen.push(load.textContent));
+  obs.observe(load, { childList: true, characterData: true, subtree: true });
+  document.getElementById("openCubeBtn").click();
+  const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await new Promise((r) => setTimeout(r, 100)); };
+  await until(() => document.querySelector("#cubeCanvasWrap canvas") && load.style.display === "none");
+  document.getElementById("cubeLayer").dispatchEvent(new Event("change"));
+  await until(() => seen.length > 1);
+  obs.disconnect();
+  return [...seen, document.getElementById("cubeSub").textContent];
+});
+assert.ok(texts.includes("Loading AWS Terrarium DEM and terrain map..."), texts.join(" | "));
+assert.ok(texts.includes("Changing the basemap..."), texts.join(" | "));
+assert.doesNotMatch(texts.join(" "), /[čćžšđ]|Mijenjam|blok terena/i);
 assert.deepEqual(errors, []);
 await browser.close();
 server.close();

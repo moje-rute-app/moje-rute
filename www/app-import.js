@@ -9,14 +9,14 @@
       ));
       function openDb() {
         return new Promise((resolve, reject) => {
-          if (typeof indexedDB === "undefined") { reject(new Error("IndexedDB nije dostupan")); return; }
+          if (typeof indexedDB === "undefined") { reject(new Error(typeof tr === "function" ? tr("IndexedDB nije dostupan", "IndexedDB is not available") : "IndexedDB nije dostupan")); return; }
           const req = indexedDB.open(DB_NAME, 1);
           req.onupgradeneeded = () => {
             const db = req.result;
             if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
           };
           req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error || new Error("IndexedDB greška"));
+          req.onerror = () => reject(req.error || new Error(typeof tr === "function" ? tr("IndexedDB greška", "IndexedDB error") : "IndexedDB greška"));
         });
       }
       async function withStore(mode, fn) {
@@ -363,7 +363,7 @@
 
     function parseFitBuffer(buf, fallbackName, sportOverride, targetMode, opts = {}) {
       const dv = new DataView(buf);
-      if (dv.byteLength < 16) throw new Error("FIT datoteka je prekratka");
+      if (dv.byteLength < 16) throw new Error(typeof tr === "function" ? tr("FIT datoteka je prekratka", "The FIT file is too short") : "FIT datoteka je prekratka");
       const headerSize = dv.getUint8(0);
       const dataSize = dv.getUint32(4, true);
       const endPos = Math.min(dv.byteLength, headerSize + dataSize);
@@ -498,7 +498,7 @@
         total += value.byteLength;
         if (total > maxBytes) {
           try { await reader.cancel(); } catch (_) {}
-          throw new Error("Dekomprimirana arhiva prelazi sigurnosni limit");
+          throw new Error(typeof tr === "function" ? tr("Dekomprimirana arhiva prelazi sigurnosni limit", "The decompressed archive exceeds the safety limit") : "Dekomprimirana arhiva prelazi sigurnosni limit");
         }
         chunks.push(value);
       }
