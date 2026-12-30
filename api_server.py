@@ -8,6 +8,7 @@ import base64
 import binascii
 import datetime as dt
 import hashlib
+import hmac
 import inspect
 import io
 import json
@@ -169,6 +170,15 @@ configure_paths(Path(os.environ.get("MOJE_RUTE_BASE_DIR", "/opt/garmin-map")))
 INSECURE_NO_AUTH = False
 BIND_HOST = os.environ.get("MOJE_RUTE_API_HOST", "127.0.0.1")
 MIN_API_TOKEN_LEN = 32
+SESSION_COOKIE_NAME = "moje_rute_session"
+SESSION_COOKIE_DEFAULT_HOURS = 720
+SESSION_COOKIE_MIN_HOURS = 1
+SESSION_COOKIE_MAX_HOURS = 720
+SESSION_COOKIE_MAX_CANDIDATES = 5
+SESSION_CLOCK_SKEW_S = 60
+_SESSION_VAL_RE = re.compile(r"v1\.([0-9]+)\.([0-9a-f]{64})", re.ASCII)
+_ASCII_INT_RE = re.compile(r"[0-9]+", re.ASCII)
+_LOOPBACK_HOSTS = ("127.0.0.1", "::1", "localhost")
 _WEAK_API_TOKENS = {
     "promijeni-ovaj-token",
     "tajni-token",
@@ -246,6 +256,77 @@ def _has_wildcard_allowed_hosts() -> bool:
     if not raw:
         return False
     return any(item.strip() == "*" for item in raw.split(","))
+
+
+def validate_session_hours(raw: str | None = None) -> tuple[bool, int, str]:
+    """Provjeri MOJE_RUTE_SESSION_HOURS (zadano 720 h, raspon 1–720)."""
+    val = os.environ.get("MOJE_RUTE_SESSION_HOURS") if raw is None else raw
+    s = (val or "").strip()
+    if not s:
+        return True, SESSION_COOKIE_DEFAULT_HOURS, ""
+    if not _ASCII_INT_RE.fullmatch(s):
+        return False, 0, f"MOJE_RUTE_SESSION_HOURS mora biti cijeli broj od {SESSION_COOKIE_MIN_HOURS} do {SESSION_COOKIE_MAX_HOURS}"
+    hours = int(s)
+    if not (SESSION_COOKIE_MIN_HOURS <= hours <= SESSION_COOKIE_MAX_HOURS):
+        return False, 0, f"MOJE_RUTE_SESSION_HOURS mora biti u rasponu {SESSION_COOKIE_MIN_HOURS}–{SESSION_COOKIE_MAX_HOURS}"
+    return True, hours, ""
+
+
+def get_session_max_age_s() -> int:
+    ok, hours, err = validate_session_hours()
+    if not ok:
+        raise ValueError(err)
+    return hours * 3600
+
+
+def _sign_session_value(token: str, expires_at: int) -> str:
+    msg = f"moje-rute-session:v1:{expires_at}".encode("ascii")
+    sig = hmac.new(token.encode("utf-8"), msg, hashlib.sha256).hexdigest()
+    return f"v1.{expires_at}.{sig}"
+
+
+def verify_session_value(value: str, token: str, max_age_s: int, now: int | None = None) -> bool:
+    if not value or not token:
+        return False
+    m = _SESSION_VAL_RE.fullmatch(value)
+    if not m:
+        return False
+    exp_s, sig_hex = m.group(1), m.group(2)
+    exp = int(exp_s)
+    cur = int(time.time()) if now is None else int(now)
+    if exp <= cur or exp > cur + max_age_s + SESSION_CLOCK_SKEW_S:
+        return False
+    expected_msg = f"moje-rute-session:v1:{exp_s}".encode("ascii")
+    expected_sig = hmac.new(token.encode("utf-8"), expected_msg, hashlib.sha256).hexdigest()
+    return secrets.compare_digest(sig_hex, expected_sig)
+
+
+def _format_session_cookie(value: str, max_age_s: int, secure: bool) -> str:
+    parts = [
+        f"{SESSION_COOKIE_NAME}={value}",
+        "HttpOnly",
+        "SameSite=Strict",
+        "Path=/api/",
+        f"Max-Age={max_age_s}",
+    ]
+    if secure:
+        parts.append("Secure")
+    return "; ".join(parts)
+
+
+def _extract_session_cookies(cookie_headers: list[str] | None, limit: int = SESSION_COOKIE_MAX_CANDIDATES) -> list[str]:
+    if not cookie_headers:
+        return []
+    found: list[str] = []
+    prefix = f"{SESSION_COOKIE_NAME}="
+    for hdr in cookie_headers:
+        for chunk in hdr.split(";"):
+            item = chunk.strip()
+            if item.startswith(prefix):
+                found.append(item[len(prefix):])
+                if len(found) >= limit:
+                    return found
+    return found
 
 
 def validate_allowed_hosts(insecure_no_auth: bool = False) -> tuple[bool, str]:
@@ -1100,7 +1181,7 @@ class ApiHandler(BaseHTTPRequestHandler):
         except Exception:
             pass
 
-    def _send_json(self, code: int, obj: dict[str, Any]) -> None:
+    def _send_json(self, code: int, obj: dict[str, Any], extra_headers: list[tuple[str, str]] | None = None) -> None:
         raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         if code >= 400:
             self.close_connection = True
@@ -1108,11 +1189,24 @@ class ApiHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        if extra_headers:
+            for k, v in extra_headers:
+                self.send_header(k, v)
         if code >= 400:
             self.send_header("Connection", "close")
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
+        self.wfile.flush()
+
+    def _send_no_content(self, extra_headers: list[tuple[str, str]] | None = None) -> None:
+        self.send_response(204)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if extra_headers:
+            for k, v in extra_headers:
+                self.send_header(k, v)
+        self.end_headers()
         self.wfile.flush()
 
     def log_message(self, fmt: str, *args: Any) -> None:
@@ -1150,8 +1244,72 @@ class ApiHandler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def _allow_insecure_session_cookie(self) -> bool:
+        if os.environ.get("MOJE_RUTE_SESSION_COOKIE_INSECURE", "").strip() != "1":
+            return False
+        req_host = _extract_hostname(self._effective_request_host())
+        return req_host in _LOOPBACK_HOSTS
+
+    def _has_token_header(self) -> bool:
+        if self.headers.get("X-API-Token") is not None:
+            return True
+        auth_hdr = (self.headers.get("Authorization") or "").strip().lower()
+        return auth_hdr == "bearer" or auth_hdr.startswith("bearer ")
+
+    def _extract_token_from_headers(self) -> str:
+        tok = (self.headers.get("X-API-Token") or "").strip()
+        if not tok:
+            auth_hdr = (self.headers.get("Authorization") or "").strip()
+            if auth_hdr.lower().startswith("bearer "):
+                tok = auth_hdr[7:].strip()
+        return tok
+
+    def _check_strict_origin(self) -> bool:
+        sfs_raw = self.headers.get("Sec-Fetch-Site")
+        origin_raw = self.headers.get("Origin")
+        has_sfs = sfs_raw is not None
+        has_origin = origin_raw is not None
+        if not has_sfs and not has_origin:
+            if self.command == "POST":
+                self._drain_small_body()
+            self._send_json(403, {"ok": False, "error": "Nedostaje Sec-Fetch-Site ili Origin zaglavlje"})
+            return False
+        if has_sfs:
+            sfs = sfs_raw.strip().lower()
+            if sfs != "same-origin":
+                if self.command == "POST":
+                    self._drain_small_body()
+                self._send_json(403, {"ok": False, "error": "Blokiran cross-site zahtjev"})
+                return False
+        if has_origin:
+            origin = origin_raw.strip()
+            parsed_o = urllib.parse.urlsplit(origin)
+            o_scheme = parsed_o.scheme.lower()
+            o_netloc = parsed_o.netloc.lower()
+            req_hp = self._effective_request_host()
+            if o_scheme not in ("http", "https") or not o_netloc or "@" in o_netloc or not req_hp or o_netloc != req_hp:
+                if self.command == "POST":
+                    self._drain_small_body()
+                self._send_json(403, {"ok": False, "error": "Neodgovarajući Origin zahtjeva"})
+                return False
+        return True
+
     def _check_auth(self) -> bool:
         expected = get_api_token()
+        if self._has_token_header():
+            ok_tok, err_msg = validate_api_token(expected, insecure_no_auth=INSECURE_NO_AUTH)
+            if not ok_tok:
+                if self.command == "POST":
+                    self._drain_small_body()
+                self._send_json(401, {"ok": False, "error": err_msg})
+                return False
+            tok = self._extract_token_from_headers()
+            if expected and tok and secrets.compare_digest(tok, expected):
+                return True
+            if self.command == "POST":
+                self._drain_small_body()
+            self._send_json(401, {"ok": False, "error": "Neautoriziran pristup"})
+            return False
         if INSECURE_NO_AUTH and not expected:
             return True
         ok_tok, err_msg = validate_api_token(expected, insecure_no_auth=INSECURE_NO_AUTH)
@@ -1160,13 +1318,16 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._drain_small_body()
             self._send_json(401, {"ok": False, "error": err_msg})
             return False
-        tok = (self.headers.get("X-API-Token") or "").strip()
-        if not tok:
-            auth_hdr = (self.headers.get("Authorization") or "").strip()
-            if auth_hdr.lower().startswith("bearer "):
-                tok = auth_hdr[7:].strip()
-        if tok and secrets.compare_digest(tok, expected):
-            return True
+        try:
+            max_age_s = get_session_max_age_s()
+        except ValueError:
+            if self.command == "POST":
+                self._drain_small_body()
+            self._send_json(500, {"ok": False, "error": "Neispravna konfiguracija trajanja sesije"})
+            return False
+        candidates = _extract_session_cookies(self.headers.get_all("Cookie"))
+        if any(verify_session_value(c, expected, max_age_s) for c in candidates):
+            return self._check_strict_origin()
         if self.command == "POST":
             self._drain_small_body()
         self._send_json(401, {"ok": False, "error": "Neautoriziran pristup"})
@@ -1220,7 +1381,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                     "ok": True,
                     "garmin_connected": has_garmin_tokenstore(),
                     "last_sync_at": last_sync_at,
-                    "features": ["upload", "sync", "sync_status", "sync_latest", "delete_planned", "update_activity", "track_telemetry"],
+                    "features": ["upload", "sync", "sync_status", "sync_latest", "delete_planned", "update_activity", "track_telemetry", "session"],
                 })
                 return
             if req_path == "/api/sync-status":
@@ -1249,13 +1410,83 @@ class ApiHandler(BaseHTTPRequestHandler):
             print(f"[api] Neobrađena GET greška: {exc}", file=sys.stderr, flush=True)
             self._send_json(500, {"ok": False, "error": "Interna greška poslužitelja"})
 
+    def _handle_session_create(self) -> None:
+        expected = get_api_token()
+        if INSECURE_NO_AUTH and not expected:
+            self._drain_small_body()
+            self._send_json(400, {"ok": False, "error": "Sesijski kolačić nije dostupan uz --insecure-no-auth bez postavljenog tokena"})
+            return
+        ok_tok, err_msg = validate_api_token(expected, insecure_no_auth=INSECURE_NO_AUTH)
+        if not ok_tok:
+            self._drain_small_body()
+            self._send_json(401, {"ok": False, "error": err_msg})
+            return
+        if not self._has_token_header():
+            self._drain_small_body()
+            self._send_json(401, {"ok": False, "error": "Za otvaranje sesije obavezan je API token u zaglavlju"})
+            return
+        tok = self._extract_token_from_headers()
+        if not tok or not secrets.compare_digest(tok, expected):
+            self._drain_small_body()
+            self._send_json(401, {"ok": False, "error": "Neautoriziran pristup"})
+            return
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+            if length < 0:
+                self._send_json(400, {"ok": False, "error": "Neispravan Content-Length"})
+                return
+            if not self._check_csrf(length):
+                return
+            if length > MAX_JSON_CONTROL_BYTES:
+                self._send_json(413, {"ok": False, "error": "Zahtjev prelazi maksimalnu veličinu"})
+                return
+            if length > 0:
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
+                if not isinstance(body, dict):
+                    raise ValueError("JSON tijelo mora biti objekt")
+        except Exception as exc:
+            print(f"[api] Neispravan POST zahtjev (/api/session): {exc}", file=sys.stderr, flush=True)
+            self._send_json(400, {"ok": False, "error": "Neispravan JSON zahtjev"})
+            return
+        allow_insecure = self._allow_insecure_session_cookie()
+        origin = (self.headers.get("Origin") or "").strip()
+        if origin and urllib.parse.urlsplit(origin).scheme.lower() == "http" and not allow_insecure:
+            self._send_json(
+                400,
+                {"ok": False, "error": "Sesijski kolačić zahtijeva HTTPS; za lokalni rad postavi MOJE_RUTE_SESSION_COOKIE_INSECURE=1"},
+            )
+            return
+        try:
+            max_age_s = get_session_max_age_s()
+        except ValueError as exc:
+            self._send_json(500, {"ok": False, "error": str(exc)})
+            return
+        expires_at = int(time.time()) + max_age_s
+        cookie_val = _sign_session_value(expected, expires_at)
+        cookie_hdr = _format_session_cookie(cookie_val, max_age_s, secure=not allow_insecure)
+        self._send_json(200, {"ok": True, "expires_at": expires_at}, extra_headers=[("Set-Cookie", cookie_hdr)])
+
+    def _handle_session_logout(self) -> None:
+        if not self._check_strict_origin():
+            return
+        self._drain_small_body()
+        allow_insecure = self._allow_insecure_session_cookie()
+        cookie_hdr = _format_session_cookie("", 0, secure=not allow_insecure)
+        self._send_no_content(extra_headers=[("Set-Cookie", cookie_hdr)])
+
     def do_POST(self) -> None:
         try:
             if not self._check_host():
                 return
+            req_path = urllib.parse.urlsplit(self.path).path
+            if req_path == "/api/session":
+                self._handle_session_create()
+                return
+            if req_path == "/api/session/logout":
+                self._handle_session_logout()
+                return
             if not self._check_auth():
                 return
-            req_path = urllib.parse.urlsplit(self.path).path
             try:
                 length = int(self.headers.get("Content-Length") or 0)
                 if length < 0:
@@ -1958,6 +2189,10 @@ def main() -> int:
     ok_hosts, host_err = validate_allowed_hosts(insecure_no_auth=INSECURE_NO_AUTH)
     if not ok_hosts:
         print(f"[api] GREŠKA: {host_err}", file=sys.stderr, flush=True)
+        return 2
+    ok_sess, _, sess_err = validate_session_hours()
+    if not ok_sess:
+        print(f"[api] GREŠKA: {sess_err}", file=sys.stderr, flush=True)
         return 2
     ok_wr, wr_msg = check_writable_dirs(BASE_DIR)
     if not ok_wr:

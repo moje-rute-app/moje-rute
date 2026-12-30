@@ -94,6 +94,7 @@ async function startApi(port, token) {
       MOJE_RUTE_BASE_DIR: baseDir,
       MOJE_RUTE_API_TOKEN: token,
       MOJE_RUTE_ALLOWED_HOSTS: `127.0.0.1:${proxyPort},127.0.0.1:${port},localhost`,
+      MOJE_RUTE_SESSION_COOKIE_INSECURE: "1",
       MOJE_RUTE_PYTHON: PY
     },
     stdio: ["ignore", "pipe", "pipe"]
@@ -187,6 +188,30 @@ assert.equal(upResp.status(), 200, `Upload GPX neuspješan: HTTP ${upResp.status
 const upBody = await upResp.json();
 assert.equal(upBody.ok, true);
 console.log("ok - selfhosted 3: upload GPX-a s tokenom prošao");
+
+// 3b. Sesijski kolačić (D1): zamijeni token za HttpOnly kolačić, pozovi /api/health bez tokena
+const sessCheck = await page.evaluate(async (tok) => {
+  const rSess = await fetch("/api/session", {
+    method: "POST",
+    headers: { "X-API-Token": tok }
+  });
+  const sessBody = await rSess.json();
+  const rHealth = await fetch("/api/health");
+  const healthBody = await rHealth.json();
+  return {
+    sessStatus: rSess.status,
+    sessOk: sessBody.ok,
+    healthStatus: rHealth.status,
+    healthFeatures: healthBody.features || [],
+    docCookie: document.cookie
+  };
+}, TOKEN_1);
+assert.equal(sessCheck.sessStatus, 200);
+assert.equal(sessCheck.sessOk, true);
+assert.equal(sessCheck.healthStatus, 200);
+assert.equal(sessCheck.healthFeatures.includes("session"), true);
+assert.equal(sessCheck.docCookie.includes("moje_rute_session"), false);
+console.log("ok - selfhosted 3b: sesijski kolačić radi, nije vidljiv u document.cookie");
 
 // 4. Promjena tokena na serveru -> reload briše stari token i traži novi
 apiProc.kill();

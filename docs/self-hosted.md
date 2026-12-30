@@ -146,6 +146,8 @@ U `routes_config.json` možeš definirati jednu ili više kružnih zona privatno
 | :--- | :--- | :--- |
 | `MOJE_RUTE_BASE_DIR` | `/opt/garmin-map` | Bazna mapa podataka (`archive_gpx/`, `planned_gpx/`, `courses_gpx/`, `.garminconnect/`, `www/`). U systemd jedinicama postavljena je na `/var/lib/garmin-map`. |
 | `MOJE_RUTE_API_TOKEN` | *(obavezno, ≥ 32 znaka)* | Obavezan token za `/api/*` (`X-API-Token` / `Authorization: Bearer`). Server odbija start bez snažnog tokena (osim s `--insecure-no-auth` na `127.0.0.1`/`::1`). |
+| `MOJE_RUTE_SESSION_HOURS` | `720` | Trajanje sesijskog `HttpOnly` kolačića (`moje_rute_session`) u satima (raspon `1`–`720`, zadano 30 dana). Neispravna vrijednost sprječava start servera. |
+| `MOJE_RUTE_SESSION_COOKIE_INSECURE` | `0` | Zadano kolačić uvijek ima atribut `Secure`. Postavi `1` samo za lokalni HTTP rad na `localhost`, `127.0.0.1` ili `::1` (inače se `http` `Origin` na `POST /api/session` odbija s `400`). |
 | `MOJE_RUTE_ALLOWED_HOSTS` | `127.0.0.1,localhost,::1` | Allowlista dopuštenih `Host`/`Origin` unosa (`host` ili `host:port`, npr. `moje-rute.example.com,127.0.0.1:8080`) protiv DNS rebindinga (`*` nije dopušten bez `--insecure-no-auth`) |
 | `MOJE_RUTE_TRUSTED_PROXY` | `0` | Postavi `1` samo iza lokalnog reverse proxyja koji pouzdano postavlja `X-Forwarded-Host` |
 | `MOJE_RUTE_TELEMETRY_PING` | `0` | Opcijski opt-in: postavi `1` ako želiš 1× dnevno poslati anonimni `selfhosted_heartbeat` (nasumični `instance_id` i verzija, bez IP-a, domene ili ruta) |
@@ -159,6 +161,15 @@ U `routes_config.json` možeš definirati jednu ili više kružnih zona privatno
 | `MOJE_RUTE_API_PORT` | `8089` | Port API poslužitelja |
 | `MOJE_RUTE_PYTHON` | *(venv/sys)* | Putanja do Python interpretera |
 | `MOJE_RUTE_SYNC_SCRIPT` | `./sync_garmin_map.py` | Putanja do skripte za sinkronizaciju |
+
+### Sesijski kolačić (`POST /api/session`, `POST /api/session/logout`)
+
+Poslužitelj uz `X-API-Token` / `Authorization: Bearer` podržava i `HttpOnly` sesijski kolačić `moje_rute_session` (`SameSite=Strict; Path=/api/; Max-Age=<trajanje>`, zadano `Secure`). Korisničko sučelje ga još ne koristi.
+
+* **`POST /api/session`** — prima **samo** valjani token iz `X-API-Token` ili `Authorization: Bearer` (zahtjev samo s kolačićem dobiva `401`, da se sesija ne može sama produživati), vraća `{"ok": true, "expires_at": <unix>}` i postavlja `Set-Cookie`. Vrijednost kolačića je potpisana HMAC-SHA256 vrijednost bez samog tokena.
+* **`POST /api/session/logout`** — ne traži valjanu sesiju, ali traži provjeru `Host` i strogi izvor (`Sec-Fetch-Site: same-origin` / točan `Origin` host i port), briše kolačić (`Max-Age=0`) i ne vraća nikakve podatke (`204`).
+* **`GET /api/health`** uključuje `"session"` u popisu `features`.
+* Kolačić vrijedi za sve portove istog hosta (zato zahtjevi s kolačićem strogo provjeravaju `Sec-Fetch-Site: same-origin` i točan host+port iz `Origin`). Promjena `MOJE_RUTE_API_TOKEN` odmah poništava sve postojeće sesije, dok odjava briše kolačić samo u tom pregledniku.
 
 ## 5. Ažuriranje postojeće instalacije
 

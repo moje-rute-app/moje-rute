@@ -6,6 +6,9 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
 ## [Neobjavljeno]
 
+### Dodano
+- **Self-hosted sesijski kolačić (server, D1):** dodani `POST /api/session`, `POST /api/session/logout`, značajka `"session"` u `/api/health` te varijable `MOJE_RUTE_SESSION_HOURS` (zadano `720`, raspon `1`–`720`) i `MOJE_RUTE_SESSION_COOKIE_INSECURE` (zadano `0`). Kolačić `moje_rute_session` (`HttpOnly; SameSite=Strict; Path=/api/`, zadano `Secure`) nosi HMAC-SHA256 potpisanu vrijednost bez tokena i uz strogu provjeru izvora (`Sec-Fetch-Site: same-origin` / točan `Origin` host i port). Korisničko sučelje ga još ne koristi.
+
 ### Izmjene
 - **Karta i Planirano u jednom pogledu:** navigacija ima tri kartice (Pregled, Karta, Statistika). Planirane rute biraš gumbima **Odrađene**, **Planirane** i **+ Planirane** na samoj karti.
 - **Mobitel, gornja traka:** km / mi, HR / EN, tema i **Instaliraj** preseljeni su u izbornik **☰**, a gumb **Filtri** ima ikonu lijevka i natpis.

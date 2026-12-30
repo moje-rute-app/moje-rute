@@ -146,6 +146,8 @@ In `routes_config.json`, define one or more circular privacy zones (`privacy_zon
 | :--- | :--- | :--- |
 | `MOJE_RUTE_BASE_DIR` | `/opt/garmin-map` | Base data directory (`archive_gpx/`, `planned_gpx/`, `courses_gpx/`, `.garminconnect/`, `www/`). Set to `/var/lib/garmin-map` in systemd units. |
 | `MOJE_RUTE_API_TOKEN` | *(required, ≥ 32 chars)* | Required token for `/api/*` (`X-API-Token` / `Authorization: Bearer`). Server refuses to start without a strong token (except with `--insecure-no-auth` on `127.0.0.1`/`::1`). |
+| `MOJE_RUTE_SESSION_HOURS` | `720` | Lifetime of the `HttpOnly` session cookie (`moje_rute_session`) in hours (range `1`–`720`, default 30 days). An invalid value prevents server startup. |
+| `MOJE_RUTE_SESSION_COOKIE_INSECURE` | `0` | By default the cookie always includes `Secure`. Set `1` only for local HTTP development on `localhost`, `127.0.0.1`, or `::1` (otherwise an `http` `Origin` on `POST /api/session` is rejected with `400`). |
 | `MOJE_RUTE_ALLOWED_HOSTS` | `127.0.0.1,localhost,::1` | Allowlist of permitted `Host`/`Origin` entries (`host` or `host:port`, e.g. `my-routes.example.com,127.0.0.1:8080`) against DNS rebinding (`*` is rejected without `--insecure-no-auth`) |
 | `MOJE_RUTE_TRUSTED_PROXY` | `0` | Set `1` only behind a local reverse proxy that reliably sets `X-Forwarded-Host` |
 | `MOJE_RUTE_TELEMETRY_PING` | `0` | Optional opt-in: set `1` to send an anonymous `selfhosted_heartbeat` once every 24h (random `instance_id` and version, no IP, domain, or routes) |
@@ -159,6 +161,15 @@ In `routes_config.json`, define one or more circular privacy zones (`privacy_zon
 | `MOJE_RUTE_API_PORT` | `8089` | API server port |
 | `MOJE_RUTE_PYTHON` | *(venv/sys)* | Path to Python interpreter |
 | `MOJE_RUTE_SYNC_SCRIPT` | `./sync_garmin_map.py` | Path to sync script |
+
+### Session cookie (`POST /api/session`, `POST /api/session/logout`)
+
+Alongside `X-API-Token` / `Authorization: Bearer`, the server supports an `HttpOnly` session cookie `moje_rute_session` (`SameSite=Strict; Path=/api/; Max-Age=<duration>`, `Secure` by default). The UI does not use it yet.
+
+* **`POST /api/session`** — accepts **only** a valid token from `X-API-Token` or `Authorization: Bearer` (a cookie-only request gets `401` so a session cannot renew itself), returns `{"ok": true, "expires_at": <unix>}`, and sets `Set-Cookie`. The cookie holds an HMAC-SHA256 signed value, never the raw token.
+* **`POST /api/session/logout`** — does not require a valid session, enforces `Host` and strict origin checks (`Sec-Fetch-Site: same-origin` / exact `Origin` host and port), clears the cookie (`Max-Age=0`), and returns no data (`204`).
+* **`GET /api/health`** includes `"session"` in `features`.
+* The cookie applies to all ports on the same host (so cookie-authenticated requests strictly check `Sec-Fetch-Site: same-origin` and the exact `Origin` host+port). Changing `MOJE_RUTE_API_TOKEN` immediately invalidates all sessions, while logout clears the cookie only in that browser.
 
 ## 5. Updating an Existing Installation
 
