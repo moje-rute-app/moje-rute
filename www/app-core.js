@@ -123,6 +123,41 @@
       btn.textContent = tr(btn.dataset.hrText, btn.dataset.en);
     }
 
+    // 3D biblioteke su oko 400 KB, pa se učitavaju tek kad korisnik otvori 3D prikaz.
+    // Adrese moraju biti i u CSP-u u index.html; po njemu ih provjerava tools/check_cdn_advisories.py.
+    const VENDOR_3D = {
+      maplibre: [
+        { url: "https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.css", integrity: "sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" },
+        { url: "https://unpkg.com/maplibre-gl@5.24.2/dist/maplibre-gl.js", integrity: "sha384-X6kbdejl82fAIaiA17OIV7LfhWyT6rQvwuUjE6h1+vcrMM+DMjVkzy6lgHDrNksF" }
+      ],
+      three: [
+        { url: "https://unpkg.com/three@0.147.0/build/three.min.js", integrity: "sha384-vV17nr/rMaJqmeZkFUzXLpHdQ+ME5QHKdydaqqN+3Ga39RJlNrTatJxHwGV4ml2C" },
+        { url: "https://unpkg.com/three@0.147.0/examples/js/controls/OrbitControls.js", integrity: "sha384-I0DMsfimAPIqWT8lF+oA997gRgdUi3jhidoTq3fN0zmn35smXZukD01FLnsPRU9i" }
+      ]
+    };
+    const vendorLoads = new Map();
+    function loadVendorFile({ url, integrity }) {
+      return new Promise((resolve, reject) => {
+        const isCss = url.endsWith(".css");
+        const el = document.createElement(isCss ? "link" : "script");
+        el.integrity = integrity;
+        el.crossOrigin = "anonymous";
+        el.onload = () => resolve();
+        el.onerror = () => { el.remove(); reject(new Error(`Vendor load failed: ${url}`)); };
+        if (isCss) { el.rel = "stylesheet"; el.href = url; } else el.src = url;
+        document.head.appendChild(el);
+      });
+    }
+    // Redom, jer OrbitControls traži već učitan THREE. Neuspjeh se ne pamti, pa sljedeće otvaranje pokuša ponovno.
+    function loadVendor3D(name) {
+      if (!vendorLoads.has(name)) {
+        const load = VENDOR_3D[name].reduce((p, f) => p.then(() => loadVendorFile(f)), Promise.resolve());
+        vendorLoads.set(name, load);
+        load.catch(() => vendorLoads.delete(name));
+      }
+      return vendorLoads.get(name);
+    }
+
     const SENT_APP_METRICS = new Set();
     function isAppMetricsOptedOut() {
       try { return localStorage.getItem("moje_rute_metrics_optout") === "1"; } catch (_) { return false; }

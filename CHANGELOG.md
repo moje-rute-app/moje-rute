@@ -11,6 +11,11 @@ All notable changes to **Moje Rute** are documented in this file.
 - **Phone, top bar:** km / mi, HR / EN, theme and **Install** moved to the **☰** menu, and the **Filters** button has a funnel icon and a label.
 - **Phone, basemap:** on a narrow screen the **Maps** button shows only its icon, so it does not cover the filters.
 - **Route planner on a computer:** with the left panel closed, the planner tools sit below the buttons on the map.
+- **Faster first start:** the 3D libraries (MapLibre, Three.js) load only when you open the **3D Cube** or **Flyover**. Opening a 3D view for the first time therefore needs a connection.
+
+### Fixed
+- **Weak signal:** when the network hangs instead of failing, the app opens from its saved version after a few seconds at most. Before, it waited forever.
+- **Route planner and privacy zones:** before saving in the browser the app warns that a start or end inside a zone will be cut off. A straight segment is cut only inside the zone (before, a two-point route was left without a track), and a route entirely inside a zone is not saved.
 
 ---
 

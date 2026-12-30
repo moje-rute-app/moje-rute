@@ -20,9 +20,11 @@ const VENDOR = process.env.VENDOR_DIR || "";
 const site = fs.mkdtempSync(path.join(os.tmpdir(), "mr-offline-"));
 fs.cpSync(path.join(ROOT, "www"), site, { recursive: true });
 fs.writeFileSync(path.join(site, "cloud-config.js"), "/* offline test */\n");
+fs.copyFileSync(path.join(site, "tracks_data.example.js"), path.join(site, "tracks_data.js")); // kao pages.yml
 
 const swSrc = fs.readFileSync(path.join(site, "sw.js"), "utf8");
 let failFile = "";
+let hang = false;
 const MIME = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -35,6 +37,7 @@ const MIME = {
 function startServer(port = 0) {
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, "http://x");
+    if (hang) return; // Veza je uspostavljena, ali odgovor nikad ne stigne.
     if (failFile && u.pathname === failFile) {
       res.writeHead(500);
       res.end("Injected 500");
@@ -152,6 +155,33 @@ if (!swSrc.includes("Promise.allSettled")) {
   await page.waitForFunction(() => typeof APP_VERSION !== "undefined", null, { timeout: 10000 });
   assert.deepEqual(errors, []);
   console.log("ok - offline 3: nova stranica bez app.js ne ostaje u offline cacheu");
+
+  // 4. Loš signal: mreža ne padne nego visi. Aplikacija se mora otvoriti iz cachea.
+  fs.writeFileSync(path.join(site, "index.html"), oldHtml);
+  await context.setOffline(false);
+  server = await startServer(PORT);
+  hang = true;
+  errors.length = 0;
+  const t0 = Date.now();
+  await page.goto(`${ORIGIN}/index.html?demo=1`, { waitUntil: "domcontentloaded", timeout: 15000 });
+  await page.waitForFunction(() => typeof TRACKS !== "undefined" && TRACKS.length > 0, null, { timeout: 5000 });
+  assert.equal(await page.locator("#homeMapCountBadge").innerText(), "11 ruta na karti");
+  assert.deepEqual(errors, []);
+  const ms = Date.now() - t0;
+  assert.ok(ms < 8000, `start na mreži koja visi traje ${ms} ms`);
+  console.log(`ok - offline 4: mreža koja visi ne sprječava pokretanje (${ms} ms)`);
+
+  // 5. Sadržaj koji ne odgovara oznaci ?v= (usred deploya) poslužuje se, ali se ne sprema.
+  hang = false;
+  const stored = await page.evaluate(async () => {
+    await (await fetch("./app-core.js?v=ffffffff")).text();
+    await new Promise((r) => setTimeout(r, 300));
+    return Boolean(await caches.match("./app-core.js?v=ffffffff"));
+  });
+  assert.equal(stored, false);
+  console.log("ok - offline 5: datoteka krive verzije ne ostaje u cacheu");
+  server.closeAllConnections();
+  server.close();
 } else {
   console.log("ok - offline 2: preskočeno do koraka C1 (sw.js još koristi Promise.allSettled)");
 }

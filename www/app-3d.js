@@ -505,6 +505,7 @@
       }
 
       function close3D() {
+        openReq3d++;
         setPlaying(false);
         if (telAbortCtrl) { telAbortCtrl.abort(); telAbortCtrl = null; }
         activeTrack3d = null;
@@ -530,13 +531,24 @@
         m3dErr.style.display = "none";
       }
 
-      function open3D() {
+      let openReq3d = 0;
+      async function open3D() {
         if (!selectedTrack) return;
         if (typeof maplibregl === "undefined") {
+          const req = ++openReq3d;
           modal3d.classList.add("open");
-          m3dErr.textContent = tr("MapLibre GL JS nije učitan. Provjeri internet vezu i osvježi stranicu.", "MapLibre GL JS failed to load. Check your internet connection and refresh the page.");
+          m3dErr.textContent = tr("Učitavam 3D prikaz…", "Loading 3D view…");
+          m3dErr.style.color = "var(--text)";
           m3dErr.style.display = "flex";
-          return;
+          try { await loadVendor3D("maplibre"); } catch (_) {}
+          m3dErr.style.color = "";
+          m3dErr.textContent = "";
+          // Korisnik je u međuvremenu zatvorio prozor.
+          if (req !== openReq3d || !selectedTrack) return;
+          if (typeof maplibregl === "undefined") {
+            m3dErr.textContent = tr("3D prikaz nije učitan. Provjeri internetsku vezu i otvori ga ponovno.", "The 3D view failed to load. Check your internet connection and open it again.");
+            return;
+          }
         }
         m3dErr.style.display = "none";
         m3dTitle.textContent = selectedTrack.n || tr("3D Teren", "3D Terrain");
@@ -1171,10 +1183,19 @@
       async function openCube3D() {
         if (!selectedTrack) return;
         if (typeof THREE === "undefined" || typeof THREE.OrbitControls === "undefined") {
+          closeCube3D();
+          const loadGen = openGen;
+          loadEl.textContent = tr("Učitavam 3D prikaz…", "Loading 3D view…");
+          loadEl.style.display = "flex";
           bgEl.classList.add("open");
-          errEl.textContent = tr("Three.js nije učitan. Osvježi stranicu (Ctrl+F5).", "Three.js failed to load. Refresh the page (Ctrl+F5).");
-          errEl.style.display = "flex";
-          return;
+          try { await loadVendor3D("three"); } catch (_) {}
+          if (loadGen !== openGen || !selectedTrack) return;
+          if (typeof THREE === "undefined" || typeof THREE.OrbitControls === "undefined") {
+            loadEl.style.display = "none";
+            errEl.textContent = tr("3D prikaz nije učitan. Provjeri internetsku vezu i otvori ga ponovno.", "The 3D view failed to load. Check your internet connection and open it again.");
+            errEl.style.display = "flex";
+            return;
+          }
         }
         closeCube3D();
         const myGen = ++openGen;

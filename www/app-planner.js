@@ -493,6 +493,37 @@
     return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Moje Rute Planner" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk>\n    <name>${safeEsc}</name>\n    <trkseg>\n${trkpts}\n    </trkseg>\n  </trk>\n</gpx>\n`;
   }
 
+  // Ravna dionica ima samo dva kraja. Bez međutočaka bi privacy zona oko jednog kraja odrezala cijelu dionicu.
+  function densifyForZones(pts, eles, stepM = 50) {
+    const outPts = [], outEles = [];
+    for (let i = 0; i < pts.length; i++) {
+      if (i > 0) {
+        const n = Math.ceil(computePlannerStats([pts[i - 1], pts[i]], []).km * 1000 / stepM);
+        for (let k = 1; k < n; k++) {
+          outPts.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * k / n, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * k / n]);
+          outEles.push(null);
+        }
+      }
+      outPts.push(pts[i]);
+      outEles.push(eles[i]);
+    }
+    return { pts: outPts, eles: outEles };
+  }
+
+  // Vraća točke za spremanje u pregledniku ili null ako korisnik odustane.
+  function preparePtsForZones(pts, eles) {
+    const zones = getEffectiveBrowserPrivacyZones();
+    if (!zones.length) return { pts, eles };
+    const dense = densifyForZones(pts, eles);
+    const kept = trimPointsWithPrivacyZones(dense.pts, zones).length;
+    if (kept === dense.pts.length) return { pts, eles };
+    if (kept < 2) {
+      showSyncToast(tr("Cijela ruta je unutar privacy zone pa bi se spremila bez trase. Preuzmi je kao GPX.", "The whole route is inside a privacy zone, so it would be saved without a track. Download it as GPX."), "err", 6000);
+      return null;
+    }
+    return confirm(tr("Početak ili kraj rute unutar privacy zone neće biti spremljen. Za cijelu rutu odustani i prvo preuzmi GPX. Spremiti?", "The start or end of the route inside a privacy zone will not be saved. For the full route, cancel and download the GPX first. Save?")) ? dense : null;
+  }
+
   async function saveToPlanned() {
     const { pts, eles } = mergePlannerSegments(currentSegments());
     if (pts.length < 2) return;
@@ -543,10 +574,12 @@
         setPlannerActive(false);
         return;
       }
+      const toSave = preparePtsForZones(pts, eles);
+      if (!toSave) { updateHud(); return; }
       const route = finalizeParsedRoute({
         name: rawName,
-        pts,
-        eles,
+        pts: toSave.pts,
+        eles: toSave.eles,
         hrs: [],
         times: [],
         sportRaw: "planned",

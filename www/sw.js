@@ -1,4 +1,4 @@
-const CACHE_NAME = "moje-rute-v70-ebae3d0a";
+const CACHE_NAME = "moje-rute-v70-dd534e89";
 const DATA_CACHE = "moje-rute-data-v1";
 const TILE_CACHE = "moje-rute-tiles-v1";
 // Datoteke dijeljene iz drugih aplikacija (Web Share Target) čekaju ovdje dok ih app ne preuzme.
@@ -6,7 +6,11 @@ const SHARE_CACHE = "moje-rute-share-v1";
 const SHARE_MAX_FILES = 20;
 const MAX_TILE_CACHE_ENTRIES = 1200;
 const MAX_APP_CACHE_ENTRIES = 80;
-const STATIC_ASSETS = ["./", "./index.html", "./app-core.js?v=2bec55b7", "./app-import.js?v=08de6ce7", "./app-map.js?v=b45c9ec8", "./app-planner.js?v=f4824a74", "./app-routes.js?v=6947cc54", "./app-stats.js?v=55dd3d21", "./app-nav.js?v=b6906ce4", "./app-upload.js?v=73a4df1a", "./app-3d.js?v=5cea8821", "./app-home.js?v=f7b618d0", "./app.js?v=23e8bac2", "./cloud-account.js?v=803db6dd", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
+const STATIC_ASSETS = ["./", "./index.html", "./app-core.js?v=2ddd2b91", "./app-import.js?v=08de6ce7", "./app-map.js?v=b45c9ec8", "./app-planner.js?v=2f0e42a0", "./app-routes.js?v=6947cc54", "./app-stats.js?v=55dd3d21", "./app-nav.js?v=b6906ce4", "./app-upload.js?v=73a4df1a", "./app-3d.js?v=c6e01b08", "./app-home.js?v=f7b618d0", "./app.js?v=23e8bac2", "./cloud-account.js?v=803db6dd", "./tracks_data.demo.js", "./manifest.webmanifest", "./icon.svg", "./icon-192.png", "./icon-512.png", "./icon-maskable-192.png", "./icon-maskable-512.png", "./apple-touch-icon.png"];
+// Na lošem signalu zahtjev često visi umjesto da padne; nakon ovoliko čekanja koristi se cache.
+const NET_WAIT_MS = 3000;
+const NET_WAIT_STALLED_MS = 500;
+let stalledUntil = 0;
 const CDN_HOSTS = ["unpkg.com"];
 const TILE_HOSTS = [
   "mt0.google.com", "mt1.google.com", "mt2.google.com", "mt3.google.com",
@@ -27,6 +31,36 @@ async function matchTileInAnyLang(cache, url) {
   return undefined;
 }
 
+// Mreža ima prednost, ali se ne čeka unedogled: kad zapne, vrijedi spremljena verzija. Bez nje se i dalje čeka mreža.
+function networkFirst(event, req, { store, fallback, staleOnError = true, patient = false }) {
+  const net = fetch(req);
+  event.waitUntil(net.then((res) => {
+    stalledUntil = 0;
+    return res && res.ok && store ? store(res.clone()) : undefined;
+  }).catch(() => {}));
+  const fromNet = net.then(
+    async (res) => (res && !res.ok && staleOnError && (await fallback())) || res,
+    async () => (await fallback()) || Response.error()
+  );
+  if (patient) return fromNet;
+  let timer;
+  const wait = Date.now() < stalledUntil ? NET_WAIT_STALLED_MS : NET_WAIT_MS;
+  const stalled = new Promise((resolve) => { timer = setTimeout(resolve, wait); }).then(async () => {
+    stalledUntil = Date.now() + 30000;
+    return (await fallback()) || fromNet;
+  });
+  return Promise.race([fromNet, stalled]).finally(() => clearTimeout(timer));
+}
+
+// ?v= je početak SHA-256 sadržaja (tools/bump_sw_version.py). Usred deploya nova adresa može kratko vratiti
+// staru datoteku; takva se ne smije trajno spremiti.
+async function matchesVersion(url, res) {
+  const v = new URL(url, self.location.href).searchParams.get("v");
+  if (!v) return true;
+  const sum = new Uint8Array(await crypto.subtle.digest("SHA-256", await res.arrayBuffer()));
+  return Array.from(sum.slice(0, 4), (b) => b.toString(16).padStart(2, "0")).join("") === v;
+}
+
 async function pruneCache(cache, maxEntries) {
   try {
     const keys = await cache.keys();
@@ -43,12 +77,15 @@ self.addEventListener("install", (event) => {
         // Prvo dohvati sve, pa tek onda spremi: neuspjela instalacija ne smije dirati cache stare verzije.
         Promise.all(
           STATIC_ASSETS.map((u) =>
-            fetch(new Request(u, { cache: "reload" })).then((r) => {
+            fetch(new Request(u, { cache: "reload" })).then(async (r) => {
               if (!r || !r.ok) throw new Error(`Asset fetch failed: ${u} (${r ? r.status : 0})`);
+              if (!(await matchesVersion(u, r.clone()))) throw new Error(`Asset version mismatch: ${u}`);
               return r;
             })
           )
         ).then((all) => Promise.all(all.map((r, i) => cache.put(STATIC_ASSETS[i], r))))
+          // Postoji samo na javnoj instalaciji, pa ne smije srušiti instalaciju.
+          .then(() => fetch(new Request("./cloud-config.js", { cache: "reload" })).then((r) => (r && r.ok ? cache.put("./cloud-config.js", r) : undefined)).catch(() => {}))
       ),
       caches
         .open(DATA_CACHE)
@@ -172,15 +209,12 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.endsWith("/tracks_data.js")) {
     event.respondWith(
       caches.open(DATA_CACHE).then((cache) =>
-        fetch(req)
-          .then((res) => {
-            if (res && res.ok) {
-              cache.put("./tracks_data.js", res.clone()).catch(() => {});
-              return res;
-            }
-            return cache.match("./tracks_data.js").then((cached) => cached || res);
-          })
-          .catch(() => cache.match("./tracks_data.js"))
+        networkFirst(event, req, {
+          store: (res) => cache.put("./tracks_data.js", res),
+          fallback: () => cache.match("./tracks_data.js"),
+          // ?t= šalje aplikacija nakon spremanja ili synca: tada stari podaci nisu prihvatljivi.
+          patient: url.searchParams.has("t")
+        })
       )
     );
     return;
@@ -188,15 +222,10 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.endsWith("/tracks_data.demo.js")) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
-        fetch(new Request(req, { cache: "no-cache" }))
-          .then((res) => {
-            if (res && res.ok) {
-              cache.put("./tracks_data.demo.js", res.clone()).catch(() => {});
-              return res;
-            }
-            return cache.match("./tracks_data.demo.js").then((cached) => cached || res);
-          })
-          .catch(() => cache.match("./tracks_data.demo.js"))
+        networkFirst(event, new Request(req, { cache: "no-cache" }), {
+          store: (res) => cache.put("./tracks_data.demo.js", res),
+          fallback: () => cache.match("./tracks_data.demo.js")
+        })
       )
     );
     return;
@@ -205,17 +234,22 @@ self.addEventListener("fetch", (event) => {
   const isAppScript = /(?:^|\/)app(?:-[a-z0-9]+)?\.js$/.test(url.pathname) || url.pathname.endsWith("/cloud-account.js") || url.pathname.endsWith("/cloud-config.js");
   if (isAppScript) {
     event.respondWith(
-      caches.open(CACHE_NAME).then((cache) =>
-        fetch(new Request(req, { cache: "no-cache" }))
-          .then((res) => {
-            if (res && res.ok) {
-              cache.put(req, res.clone()).then(() => pruneCache(cache, MAX_APP_CACHE_ENTRIES)).catch(() => {});
-              return res;
-            }
-            return cache.match(req).then((r) => r || res);
-          })
-          .catch(() => cache.match(req).then((r) => r || Response.error()))
-      )
+      caches.open(CACHE_NAME).then(async (cache) => {
+        const cached = await cache.match(req);
+        // Adresa s ?v= jednoznačno određuje sadržaj, pa mreža nije potrebna.
+        if (cached && url.searchParams.has("v")) return cached;
+        const isConfig = url.pathname.endsWith("/cloud-config.js");
+        return networkFirst(event, new Request(req, { cache: "no-cache" }), {
+          store: async (res) => {
+            if (!(await matchesVersion(req.url, res.clone()))) return;
+            await cache.put(req, res);
+            await pruneCache(cache, MAX_APP_CACHE_ENTRIES);
+          },
+          // Bez cloud-config.js aplikacija radi, samo bez Google prijave; ne smije zaustaviti pokretanje.
+          fallback: async () => cached || (isConfig ? new Response("", { headers: { "Content-Type": "text/javascript" } }) : undefined),
+          staleOnError: !isConfig || Boolean(cached)
+        });
+      })
     );
     return;
   }
@@ -223,15 +257,14 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate" || url.pathname === "/" || url.pathname.endsWith("/") || url.pathname.endsWith(".html") || url.pathname.endsWith("/primjeri.zip")) {
     event.respondWith(
       caches.open(CACHE_NAME).then((cache) =>
-        fetch(new Request(req, { cache: "no-cache" }))
-          .then((res) => {
-            // HTML sprema samo instalacija, zajedno sa svojim dijelovima; inače offline ostane nova stranica bez app.js.
-            if (res && res.ok && url.pathname.endsWith("/primjeri.zip")) {
-              cache.put(req, res.clone()).then(() => pruneCache(cache, MAX_APP_CACHE_ENTRIES)).catch(() => {});
-            }
-            return res;
-          })
-          .catch(() => cache.match(req, { ignoreSearch: true }).then((r) => r || caches.match("./index.html")))
+        networkFirst(event, new Request(req, { cache: "no-cache" }), {
+          // HTML sprema samo instalacija, zajedno sa svojim dijelovima; inače offline ostane nova stranica bez app.js.
+          store: url.pathname.endsWith("/primjeri.zip")
+            ? (res) => cache.put(req, res).then(() => pruneCache(cache, MAX_APP_CACHE_ENTRIES))
+            : undefined,
+          fallback: () => cache.match(req, { ignoreSearch: true }).then((r) => r || (req.mode === "navigate" ? caches.match("./index.html") : undefined)),
+          staleOnError: false
+        })
       )
     );
     return;
