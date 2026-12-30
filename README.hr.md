@@ -113,7 +113,7 @@ Aplikacija se otvara na `http://127.0.0.1:8080/` (ili tvojoj HTTPS domeni iza re
 Konfiguracija ruta (`routes_config`) učitava se iz prve pronađene datoteke: `MOJE_RUTE_ROUTES_CONFIG` → `<base_dir>/routes_config.json` → `config/routes.local.json`.
 
 * `MOJE_RUTE_BASE_DIR` — bazna mapa podataka (zadano `/opt/garmin-map`; sadrži `planned_gpx/`, `courses_gpx/`, `archive_gpx/`, `.garminconnect/`, `www/`).
-* `MOJE_RUTE_API_TOKEN` — **obavezan** token (`>= 32` znaka, `X-API-Token` ili `Authorization: Bearer`) za sve `/api/*` endpointe (`--insecure-no-auth` dopušten samo na `127.0.0.1`/`::1`).
+* `MOJE_RUTE_API_TOKEN` — **obavezan** token (`>= 32` znaka, `X-API-Token` ili `Authorization: Bearer`) za sve `/api/*` endpointe; preglednik ga preko HTTPS-a zamijeni za `HttpOnly` sesijski kolačić (`MOJE_RUTE_SESSION_HOURS`, zadano 30 dana) (`--insecure-no-auth` dopušten samo na `127.0.0.1`/`::1`).
 * `MOJE_RUTE_ALLOWED_HOSTS` — lista dopuštenih `Host`/`Origin` unosa (`host` ili `host:port`, zadano loopback + bind host; `*` nije dopušten bez `--insecure-no-auth`).
 * `MOJE_RUTE_TRUSTED_PROXY` — `1` samo iza pouzdanog lokalnog proxyja koji čisti `X-Forwarded-Host`.
 * `MOJE_RUTE_SYNC_TIMEOUT` — maksimalno trajanje sync skripte u sekundama (zadano `900` za puni/--incremental, `180` za `MOJE_RUTE_SHORT_SYNC_TIMEOUT`).

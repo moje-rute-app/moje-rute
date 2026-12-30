@@ -63,6 +63,7 @@ The project is deliberately built without heavy frontend build tools (*no-bundle
 }
 ```
 * **Fail-closed API, Host/Origin check & CSRF:** `api_server.py` requires `MOJE_RUTE_API_TOKEN` (`≥ 32` characters, rejects default weak strings; `--insecure-no-auth` only on `127.0.0.1`/`::1`), checks `Host` and `Origin` (`host:port`) against `MOJE_RUTE_ALLOWED_HOSTS` (DNS rebinding protection), ignores `X-Forwarded-Host` without `MOJE_RUTE_TRUSTED_PROXY=1` and checks `Sec-Fetch-Site`.
+* **Session cookie:** the UI exchanges the token for a signed `HttpOnly; SameSite=Strict` cookie `moje_rute_session` (`POST /api/session`), which does not contain the token itself. Cookie requests pass a stricter check: `Sec-Fetch-Site: same-origin` and the exact host and port from `Origin`, and they are rejected when both headers are missing. Details are in the [Self-Hosted guide](self-hosted.md).
 * **Docker isolation (`.dockerignore`):** the container runs as unprivileged `10001:10001`, and `.dockerignore` keeps personal data (`tracks_data.js`, `.garminconnect/`, `.env`, `routes.local.json`, `deploy/.htpasswd`) out of the image.
 * **XXE and path traversal protection:** `defusedxml`, blocking XML external entities (`DOCTYPE` / `ENTITY`), safe extraction of `.kmz` / `.zip` archives with size limits and path checks within allowed directories.
 * **Data sanitization:** import into `IndexedDB` and merging through `mergeRouteVaultState()` filter allowed fields and do not use unchecked HTML in popups/tooltips.
