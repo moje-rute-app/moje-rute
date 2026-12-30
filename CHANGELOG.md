@@ -14,6 +14,7 @@ All notable changes to **Moje Rute** are documented in this file.
 - **Map and Planned in one view:** the navigation has three tabs (Overview, Map, Stats). Pick planned routes with the **Completed**, **Planned** and **+ Planned** buttons on the map itself.
 - **Phone, top bar:** km / mi, HR / EN, theme and **Install** moved to the **☰** menu, and the **Filters** button has a funnel icon and a label.
 - **Phone, basemap:** on a narrow screen the **Maps** button shows only its icon, so it does not cover the filters.
+- **App icon:** the installed app, the browser tab, the documentation and the app and home page headers have a new mark: a bicycle below a mountain, because the app is for hiking too. An app that is already installed may get the new icon with a delay or only after reinstalling.
 - **Route planner on a computer:** with the left panel closed, the planner tools sit below the buttons on the map.
 - **Faster first start:** the 3D libraries (MapLibre, Three.js) load only when you open the **3D Cube** or **Flyover**. Opening a 3D view for the first time therefore needs a connection.
 
