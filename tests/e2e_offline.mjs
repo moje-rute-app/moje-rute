@@ -129,6 +129,7 @@ if (!swSrc.includes("Promise.allSettled")) {
   });
   assert.notEqual(swState, "timeout", "novi SW se nije ni pokušao instalirati");
   failFile = "";
+  fs.writeFileSync(path.join(site, "sw.js"), swSrc);
   await new Promise((r) => server.close(r));
   await context.setOffline(true);
 
