@@ -2375,13 +2375,17 @@ def build_planned_tracks(
         cname = (gpx_name or prev_map.get(cid) or f"course_{cid}").strip()
         if any(sk in cname.lower() for sk in SKIP_COURSE_SUBSTRINGS):
             continue
+        pact = _build_course_track_from_gpx(cid, cname, cgpx, custom_descs)
+        if pact is None:
+            continue
+        # Ista trasa već postoji u planned_gpx/ (ručno spremljena kopija): ne prikazuj je dvaput.
+        if any(p["id"].startswith("plan_") and p.get("p") == pact["p"] for p in planned_tracks):
+            continue
         print(
             f"[courses] Upozorenje: mtb_planning ruta course_{cid} više nije na Garminu — zadržana iz lokalne arhive ({cgpx.name}).",
             flush=True,
         )
-        pact = _build_course_track_from_gpx(cid, cname, cgpx, custom_descs)
-        if pact is not None:
-            planned_tracks.append(pact)
+        planned_tracks.append(pact)
 
     planned_tracks.sort(
         key=lambda t: (

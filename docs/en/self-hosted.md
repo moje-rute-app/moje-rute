@@ -142,7 +142,7 @@ In `routes_config.json`, define one or more circular privacy zones (`privacy_zon
 2. `<base_dir>/routes_config.json`
 3. `<repo>/config/routes.local.json`
 
-Quick sync (`--latest`) refreshes planned routes (`courses`) from Garmin Connect alongside new activities. A route listed in `mtb_planning_course_ids` stays visible from the local archive (`courses_gpx/`) even if deleted on Garmin Connect, until you remove its ID from the configuration.
+Quick sync (`--latest`) refreshes planned routes (`courses`) from Garmin Connect alongside new activities. A route listed in `mtb_planning_course_ids` stays visible from the local archive (`courses_gpx/`) even if deleted on Garmin Connect, until you remove its ID from the configuration. If the same track already exists in `planned_gpx/`, it is shown only once.
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
