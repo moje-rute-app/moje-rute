@@ -268,6 +268,44 @@ for (const width of [360, 390, 768, 820, 1440]) {
 }
 console.log("ok - planer 7: traka filtera na karti bez preklapanja");
 
+// 8. Privacy zone: spremanje traži potvrdu, ravna dionica se reže samo unutar zone, a ruta cijela u zoni se ne sprema
+{
+  const { page, errors } = await open("?app=1");
+  await setView(page, 45.8, 15.92, 13);
+  await page.evaluate(() => localStorage.setItem("moje_rute_privacy_zones", JSON.stringify([{ lat: 45.8, lon: 15.9, radius_m: 500 }])));
+  const saved = () => page.evaluate(() => LOCAL_ROUTES.length);
+  const asked = [];
+  let answer = false;
+  page.on("dialog", (d) => { asked.push(d.message()); return answer ? d.accept() : d.dismiss(); });
+  await startPlanner(page);
+  await page.click("#plannerStraightBtn");
+  await clickMap(page, 45.8, 15.9);
+  await clickMap(page, 45.8, 15.903);
+  await page.click("#plannerSaveBtn");
+  await page.waitForTimeout(300);
+  assert.equal(await saved(), 0, "ruta bez trase se ne sprema");
+  assert.equal(await points(page), 2, "nacrtana ruta ostaje na karti");
+  assert.equal(asked.length, 0);
+  await page.click("#plannerUndoBtn");
+  await clickMap(page, 45.8, 15.94);
+  await page.click("#plannerSaveBtn");
+  await until(() => asked.length, 1, "rezanje traži potvrdu");
+  assert.equal(await saved(), 0, "odustajanje ne sprema");
+  assert.equal(await page.isDisabled("#plannerSaveBtn"), false);
+  answer = true;
+  await page.click("#plannerSaveBtn");
+  await until(saved, 1);
+  const r = await page.evaluate(() => {
+    const c = decodePolyline(LOCAL_ROUTES[0].p);
+    return { start: map.distance(c[0], [45.8, 15.9]), end: map.distance(c[c.length - 1], [45.8, 15.94]) };
+  });
+  assert.ok(r.start > 500 && r.start < 560, `trasa počinje na rubu zone (${r.start} m)`);
+  assert.ok(r.end < 20, `kraj izvan zone ostaje (${r.end} m)`);
+  assert.deepEqual(errors, []);
+  console.log("ok - planer 8: privacy zone pri spremanju");
+  await page.context().close();
+}
+
 await browser.close();
 server.close();
 fs.rmSync(site, { recursive: true, force: true });

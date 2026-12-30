@@ -24,7 +24,7 @@ Kada aplikaciju koristiš na **GitHub Pagesu bez poslužitelja** (*Otvori aplika
 ### Privacy zone i mjesta za vožnju na posao
 
 * U kartici **Baza ruta** klikni **Privacy zone & Posao** i definiraj kružne zone oko kuće ili posla (zadani radijus `300 m`, dopušteno `50`–`5000 m`; **Uzmi centar karte** upisuje koordinate središta karte).
-* **Automatsko rezanje:** novim uvozima prije spremanja se režu točke na početku i kraju traga koje su unutar zone. Ruta koja je cijela unutar zone zadržava udaljenost i uspon, ali bez traga na karti (`p: ""`).
+* **Automatsko rezanje:** novim uvozima prije spremanja se režu točke na početku i kraju traga koje su unutar zone. Ruta koja je cijela unutar zone zadržava udaljenost i uspon, ali bez traga na karti (`p: ""`). **Planer ruta** prije spremanja upozori na rezanje, a rutu koja je cijela unutar zone ne sprema.
 * **Naknadno rezanje:** **Primijeni privacy zone** reže već spremljene rute u `IndexedDB`-u i, ako si prijavljen, šalje odrezane verzije na Google Drive.
 * **Mjesta za posao:** lokacija označena kao *Mjesto za posao (+ privacy zona)* automatski je i privacy zona **i** označava vožnje koje tamo počinju ili završavaju kao vožnje na posao.
 * Zone i mjesta spremaju se samo u ovom pregledniku (`localStorage`: `moje_rute_privacy_zones`, `moje_rute_commute_places`) i ne sinkroniziraju se preko Google Drivea; na drugom uređaju ih treba ponovno postaviti.
@@ -68,7 +68,7 @@ Vlasnici službene instalacije: [Održavanje Google prijave](odrzavanje-google-o
 
 ## 3. Koje se vanjske usluge pozivaju iz preglednika
 
-* **CDN biblioteke (`unpkg.com`):** Leaflet, MapLibre GL JS i Three.js učitavaju se s `unpkg.com` uz strogi `sha384` Subresource Integrity (SRI) i suženi CSP.
+* **CDN biblioteke (`unpkg.com`):** Leaflet, MapLibre GL JS i Three.js učitavaju se s `unpkg.com` uz strogi `sha384` Subresource Integrity (SRI) i suženi CSP; MapLibre i Three.js tek pri otvaranju 3D prikaza.
 * **Cloudflare Web Analytics (isključivo landing i dokumentacija na GitHub Pagesu):** agregirani broj posjeta stranicama bez kolačića i bez osobnih ili GPS podataka. Beacon se ne učitava izravno u `/app/` niti na self-hosted instalacijama, ali na `moje-rute-app.github.io` landing (`/`) i `/docs/` dijele origin (i time `IndexedDB` / `localStorage`) s `/app/`.
 * **Agregatni brojači na landingu i javnoj aplikaciji (vlastiti Cloudflare Worker na `mojerute.app/metrics/event` i `moje-rute-analytics.moje-rute.workers.dev`):** klik na glavne poveznice landinga i ključni koraci u `/app/` **isključivo na `https://mojerute.app`** (nikad na *self-hosted* ni lokalnim instalacijama) šalju anonimni događaj: naziv događaja, jezik, putanju, kratku oznaku (`new`/`returning`, format uvoza, `stats`/`cube`) i grubu klasu ekrana (`mobile`/`desktop`), bez ikakvog identifikatora korisnika. Preglednik lokalno pamti samo datum zadnjeg posjeta (`moje_rute_last_visit`) i javlja jedino prvi posjet tog dana, tjedna ili mjeseca (`app_active`, uz `app_heartbeat` svakih 5 min dok je kartica aktivna). Bez kolačića i bez GPS podataka, a Worker ne sprema IP adresu ni User-Agent (`observability.enabled = false`). U `/app/` se može isključiti u *Privacy zone & Posao* (čime se odmah briše i lokalni datum). Self-hosted instance šalju `selfhosted_heartbeat` isključivo uz eksplicitni `MOJE_RUTE_TELEMETRY_PING=1`.
 * **Google (samo ako se prijaviš):** `accounts.google.com` za prijavu i `www.googleapis.com` za tvoju skrivenu Drive mapu.

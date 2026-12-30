@@ -284,9 +284,12 @@ test("sigurnost: SRI hashovi, CSP meta, revokeObjectURL i sanitizeImportedTrack"
   assert.ok(!/script-src[^;]*'unsafe-inline'/.test(cspMatch[1]), "script-src ne smije sadrzavati unsafe-inline");
   assert.ok(!cspMatch[1].includes("cloudflareinsights"), "CSP aplikacije ne smije dopustati cloudflareinsights");
   const cdnTags = html.match(/(?:href|src)="https:\/\/unpkg\.com\/[^"]+"/g) || [];
-  assert.equal(cdnTags.length, 6, "Ocekivano 6 unpkg.com CDN resursa");
+  assert.equal(cdnTags.length, 2, "index.html učitava samo Leaflet (CSS i JS); 3D biblioteke idu na zahtjev");
   const integrityTags = html.match(/integrity="sha384-[A-Za-z0-9+/=]+"/g) || [];
-  assert.equal(integrityTags.length, 6, "Svih 6 CDN resursa moraju imati sha384 integrity");
+  assert.equal(integrityTags.length, 2, "Leaflet CSS i JS moraju imati sha384 integrity");
+  const lazy = [...script.matchAll(/\{ url: "(https:\/\/unpkg\.com\/[^"]+)", integrity: "sha384-[A-Za-z0-9+/=]{64}" \}/g)].map((m) => m[1]);
+  assert.equal(lazy.length, 4, "MapLibre (CSS, JS), Three.js i OrbitControls moraju imati sha384 integrity");
+  for (const url of lazy) assert.ok(cspMatch[1].includes(` ${url}`), `CSP mora dopustiti točnu adresu ${url}`);
   assert.ok(script.includes("URL.revokeObjectURL(blobUrl)"), "GPX izvoz mora pozvati revokeObjectURL");
   assert.ok(!script.includes("bindTooltip(p.name)"), "POI tooltip mora biti escapean");
   assert.ok(script.includes("renderer.forceContextLoss()"), "3D Kocka mora pozvati forceContextLoss");

@@ -24,7 +24,7 @@ When using the app on **GitHub Pages without a server** (*Open app*, `?app=1`):
 ### Privacy Zones & Work Places
 
 * In the **Route database** card click **Privacy zones & Work** and define circular zones around your home or workplace (default radius `300 m`, allowed `50`–`5000 m`; **Use map center** fills in the coordinates of the map center).
-* **Automatic trimming:** for new imports, points at the start and end of the track that fall inside a zone are removed before saving. A route that lies entirely inside a zone keeps its distance and elevation but has no track on the map (`p: ""`).
+* **Automatic trimming:** for new imports, points at the start and end of the track that fall inside a zone are removed before saving. A route that lies entirely inside a zone keeps its distance and elevation but has no track on the map (`p: ""`). The **Route planner** warns about trimming before it saves, and does not save a route that lies entirely inside a zone.
 * **Retroactive trimming:** **Apply privacy zones** trims routes already saved in `IndexedDB` and, if you are signed in, sends the trimmed versions to Google Drive.
 * **Work places:** a location marked as *Work place (+ privacy zone)* automatically acts as a privacy zone **and** tags rides starting or ending there as commutes.
 * Zones and places are stored only in this browser (`localStorage`: `moje_rute_privacy_zones`, `moje_rute_commute_places`) and are not synced via Google Drive; on another device you need to set them up again.
@@ -68,7 +68,7 @@ Owners of the official deployment: see [Google Sign-In Maintenance](google-oauth
 
 ## 3. External Services Called from the Browser
 
-* **CDN libraries (`unpkg.com`):** Leaflet, MapLibre GL JS, and Three.js load from `unpkg.com` with strict `sha384` Subresource Integrity (SRI) and a narrow CSP.
+* **CDN libraries (`unpkg.com`):** Leaflet, MapLibre GL JS, and Three.js load from `unpkg.com` with strict `sha384` Subresource Integrity (SRI) and a narrow CSP; MapLibre and Three.js only when a 3D view is opened.
 * **Cloudflare Web Analytics (landing page and documentation on GitHub Pages only):** aggregated page visit counts without cookies and without personal or GPS data. The beacon is never loaded in `/app/` or on self-hosted instances, though on `moje-rute-app.github.io` the landing (`/`) and `/docs/` share an origin (and therefore `IndexedDB` / `localStorage`) with `/app/`.
 * **Landing & public app aggregate counters (own Cloudflare Worker on `mojerute.app/metrics/event` and `moje-rute-analytics.moje-rute.workers.dev`):** clicking main landing links and key milestones in `/app/` **only on `https://mojerute.app`** (never on self-hosted or local setups) send an anonymous event: event name, language, path, short label (`new`/`returning`, import format, `stats`/`cube`) and coarse screen class (`mobile`/`desktop`), without any user identifier. The browser keeps only the date of the last visit locally (`moje_rute_last_visit`) and reports only the first visit of that day, week or month (`app_active`, plus `app_heartbeat` every 5 min while the tab is active). No cookies and no GPS data; the Worker does not store IP addresses or User-Agent (`observability.enabled = false`). Can be disabled in `/app/` under *Privacy zones & Work* (which immediately deletes the local date). Self-hosted instances send `selfhosted_heartbeat` only when `MOJE_RUTE_TELEMETRY_PING=1` is explicitly enabled.
 * **Google (only when signed in):** `accounts.google.com` for sign-in and `www.googleapis.com` for your hidden Drive folder.

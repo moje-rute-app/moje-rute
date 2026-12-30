@@ -8,7 +8,7 @@ IntersectionObserver Option Path2D ResizeObserver TextDecoder TextEncoder URL UR
 cancelAnimationFrame clearInterval clearTimeout confirm console document fetch history indexedDB localStorage
 location navigator performance prompt requestAnimationFrame sessionStorage setInterval setTimeout window`);
 const vendor = ro("L THREE maplibregl");
-const worker = ro("Request Response URL caches fetch self");
+const worker = ro("Request Response URL caches clearTimeout crypto fetch self setTimeout");
 
 const rules = { "no-undef": "error" };
 
