@@ -378,7 +378,7 @@
         const spdInfo = speedAtProgress(progress, s.gradePct);
         if (spdInfo) {
           spdStatEl.textContent = (spdInfo.exact ? "" : "~") + spdInfo.val.toFixed(1) + " km/h";
-          spdStatEl.title = spdInfo.exact ? "Stvarna brzina iz GPX zapisa" : "Procijenjena brzina iz prosjeka i nagiba";
+          spdStatEl.title = spdInfo.exact ? tr("Stvarna brzina iz GPX zapisa", "Actual speed from the GPX recording") : tr("Procijenjena brzina iz prosjeka i nagiba", "Speed estimated from average and gradient");
         } else {
           spdStatEl.textContent = "– km/h";
           spdStatEl.title = "";
@@ -1209,7 +1209,7 @@
         if (isReversed) segs = segs.reverse().map(s => s.slice().reverse());
         if (!segs.length) {
           bgEl.classList.add("open");
-          errEl.textContent = "Ruta nema dovoljno točaka za 3D kocku.";
+          errEl.textContent = tr("Ruta nema dovoljno točaka za 3D kocku.", "The route does not have enough points for the 3D Cube.");
           errEl.style.display = "flex";
           return;
         }
@@ -1217,8 +1217,8 @@
         titleEl.innerHTML = ic("cube") + " " + esc(selectedTrack.n || tr("3D Teren", "3D Terrain"));
         sendAppMetric("app_3d_cube");
         if (layerSel) layerSel.value = activeTex;
-        subEl.textContent = (selectedTrack.km ? selectedTrack.km + " km" : "") + (selectedTrack.ele ? (" · +" + selectedTrack.ele + " m") : "") + " · CubeTrek 3D blok terena";
-        loadEl.textContent = "Učitavam AWS Terrarium DEM i kartu terena...";
+        subEl.textContent = (selectedTrack.km ? selectedTrack.km + " km" : "") + (selectedTrack.ele ? (" · +" + selectedTrack.ele + " m") : "") + tr(" · CubeTrek 3D blok terena", " · CubeTrek 3D terrain block");
+        loadEl.textContent = tr("Učitavam AWS Terrarium DEM i kartu terena...", "Loading AWS Terrarium DEM and terrain map...");
         loadEl.style.display = "flex";
         errEl.style.display = "none";
         bgEl.classList.add("open");
@@ -1414,7 +1414,7 @@
         } catch (err) {
           if (topTex) { try { topTex.dispose(); } catch (_) {} }
           loadEl.style.display = "none";
-          errEl.textContent = "WebGL 3D Kocka greška: " + err.message;
+          errEl.textContent = tr("WebGL 3D Kocka greška: ", "WebGL 3D Cube error: ") + err.message;
           sendAppMetric("app_error_cat", "webgl_cube");
           errEl.style.display = "flex";
         }
@@ -1435,7 +1435,7 @@
       layerSel.addEventListener("change", async () => {
         activeTex = layerSel.value;
         if (!state) return;
-        loadEl.textContent = "Mijenjam podlogu karte...";
+        loadEl.textContent = tr("Mijenjam podlogu karte...", "Changing the basemap...");
         loadEl.style.display = "flex";
         const myGen = openGen;
         const c = await fetchTextureCanvas(activeTex, fetchAbortCtrl?.signal);

@@ -36,7 +36,7 @@
           s.src = "https://accounts.google.com/gsi/client";
           s.async = true;
           s.onload = () => resolve();
-          s.onerror = () => { gsiPromise = null; reject(new Error("Ne mogu se spojiti na Google. Provjeri internetsku vezu.")); };
+          s.onerror = () => { gsiPromise = null; reject(new Error(tr("Ne mogu se spojiti na Google. Provjeri internetsku vezu.", "Cannot connect to Google. Check your internet connection."))); };
           document.head.appendChild(s);
         });
         return gsiPromise;
@@ -135,7 +135,7 @@
       async function findVaultFileId() {
         const q = encodeURIComponent(`name='${VAULT_NAME}' and trashed=false`);
         const r = await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&pageSize=1`);
-        if (!r.ok) throw new Error(`Drive pretraga HTTP ${r.status}`);
+        if (!r.ok) throw new Error(tr(`Drive pretraga HTTP ${r.status}`, `Drive search HTTP ${r.status}`));
         const j = await r.json();
         return (j.files && j.files[0]) ? j.files[0].id : null;
       }
@@ -144,7 +144,7 @@
         if (!fileId) return [];
         const r = await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`);
         // Neuspjelo čitanje NIJE prazan vault: inače bi push prepisao Drive.
-        if (!r.ok) throw new Error(`Drive čitanje HTTP ${r.status}`);
+        if (!r.ok) throw new Error(tr(`Drive čitanje HTTP ${r.status}`, `Drive read HTTP ${r.status}`));
         return Cloud.parseVaultPayload(await r.text());
       }
       // Garmin most: vlastiti poslužitelj ostavlja nove aktivnosti u moje_rute_inbox_*.json.
@@ -268,7 +268,7 @@
       async function pushRoutes(vaultItems, remoteItems = []) {
         if (!session) return;
         if (!canPushRouteVault(vaultItems, remoteItems)) {
-          throw new Error("Drive sigurnosna blokada: sprječeno prepisivanje većeg Drive vaulta praznom ili manjom listom.");
+          throw new Error(tr("Drive sigurnosna blokada: sprječeno prepisivanje većeg Drive vaulta praznom ili manjom listom.", "Drive safety block: a larger Drive vault was not overwritten with an empty or smaller list."));
         }
         if (!fileId) fileId = await findVaultFileId();
         const boundary = "mr_drive_" + Math.random().toString(36).slice(2);
@@ -294,7 +294,7 @@
           });
           if (!initResp.ok) throw new Error(`Drive upload init HTTP ${initResp.status}`);
           const uploadUri = initResp.headers.get("Location");
-          if (!uploadUri) throw new Error("Drive resumable upload bez Location zaglavlja.");
+          if (!uploadUri) throw new Error(tr("Drive resumable upload bez Location zaglavlja.", "Drive resumable upload is missing the Location header."));
           const putResp = await gfetch(uploadUri, {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
@@ -335,11 +335,11 @@
           do {
             const pt = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "";
             const r = await gfetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&fields=nextPageToken,files(id)&pageSize=100${pt}`);
-            if (!r.ok) throw new Error(`Drive popis HTTP ${r.status}`);
+            if (!r.ok) throw new Error(tr(`Drive popis HTTP ${r.status}`, `Drive list HTTP ${r.status}`));
             const j = await r.json();
             for (const f of (j.files || [])) {
               const d = await gfetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(f.id)}`, { method: "DELETE" });
-              if (!d.ok && d.status !== 404) throw new Error(`Drive brisanje HTTP ${d.status}`);
+              if (!d.ok && d.status !== 404) throw new Error(tr(`Drive brisanje HTTP ${d.status}`, `Drive delete HTTP ${d.status}`));
               n++;
             }
             pageToken = j.nextPageToken || "";
@@ -502,11 +502,11 @@
       const inp = document.getElementById("gdriveClientIdInp");
       const p = document.getElementById("gdriveCfgPanel");
       if (!GoogleDriveSync.saveClientId(inp ? inp.value : "")) {
-        showSyncToast("Neispravan Client ID (očekuje se ...apps.googleusercontent.com).", "err");
+        showSyncToast(tr("Neispravan Client ID (očekuje se ...apps.googleusercontent.com).", "Invalid Client ID (expected ...apps.googleusercontent.com)."), "err");
         return;
       }
       if (p) p.style.display = "none";
-      showSyncToast("Google Client ID spremljen u preglednik.", "ok");
+      showSyncToast(tr("Google Client ID spremljen u preglednik.", "Google Client ID saved in the browser."), "ok");
     };
 
     const readZoneLs = (key) => {

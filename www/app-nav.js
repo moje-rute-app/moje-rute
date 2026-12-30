@@ -625,8 +625,8 @@
         (err) => {
           if (!liveNav.active) return;
           document.getElementById("liveArrowBox").innerHTML = getTurnArrowSvg("offroute");
-          document.getElementById("liveTurnDist").textContent = "GPS greška";
-          document.getElementById("liveTurnLbl").textContent = err.code === 1 ? "Lokacija uskraćena" : "Čekam bolji signal…";
+          document.getElementById("liveTurnDist").textContent = tr("GPS greška", "GPS error");
+          document.getElementById("liveTurnLbl").textContent = err.code === 1 ? tr("Lokacija uskraćena", "Location denied") : tr("Čekam bolji signal…", "Waiting for a better signal…");
         },
         { enableHighAccuracy: true, maximumAge: 1500, timeout: 15000 }
       );
@@ -959,7 +959,7 @@
       if (!selectedTrack) return;
       const btn = document.getElementById("offlineCacheBtn");
       if (!("caches" in window)) {
-        btn.textContent = "Nedostupno (HTTP)";
+        btn.textContent = tr("Nedostupno (HTTP)", "Unavailable (HTTP)");
         return;
       }
       const coords = getFlatCoords(selectedTrack);
@@ -1037,7 +1037,7 @@
           }
           resolve();
         };
-        s.onerror = () => reject(new Error("Neuspješno ponovno učitavanje podataka"));
+        s.onerror = () => reject(new Error(typeof tr === "function" ? tr("Neuspješno ponovno učitavanje podataka", "Reloading the data failed") : "Neuspješno ponovno učitavanje podataka"));
         document.body.appendChild(s);
       });
     }

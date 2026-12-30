@@ -407,7 +407,7 @@
         eleScrubState = null;
         if (t && (!t.ele || t.ele === 0) && t.mine == null && t.maxe == null) {
           box.style.display = "block";
-          document.getElementById("eleRange").textContent = "Datoteka nema podatke o visini";
+          document.getElementById("eleRange").textContent = tr("Datoteka nema podatke o visini", "The file has no elevation data");
         } else {
           box.style.display = "none";
         }
@@ -807,7 +807,7 @@
       const trksegs = segs.map(coords =>
         `    <trkseg>\n${coords.map(([la, lo]) => `      <trkpt lat="${la.toFixed(6)}" lon="${lo.toFixed(6)}"/>`).join("\n")}\n    </trkseg>`
       ).join("\n");
-      const titleSuffix = (t.d ? ` (${t.d})` : "") + (isReversed ? " [Obrnuto]" : "");
+      const titleSuffix = (t.d ? ` (${t.d})` : "") + (isReversed ? tr(" [Obrnuto]", " [Reversed]") : "");
       const gpx = `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Moje Rute" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk>\n    <name>${esc(t.n)}${titleSuffix}</name>\n${trksegs}\n  </trk>\n</gpx>\n`;
       const safeName = (t.n || t.id).replace(/[^a-zA-Z0-9čćžšđČĆŽŠĐ_-]+/g, "_").replace(/^_+|_+$/g, "");
       const revTag = isReversed ? "_obrnuto" : "";
@@ -934,10 +934,10 @@
         const tags = el.tags || {};
         let lbl = tags.name || tags["name:hr"] || "";
         if (!lbl) {
-          if (tags.military === "bunker" || tags.historic === "bunker" || tags.man_made === "bunker") lbl = "Vojni bunker";
-          else if (tags.tourism === "viewpoint") lbl = "Vidikovac";
-          else if (tags.natural === "cave_entrance") lbl = "Špilja";
-          else if (tags.historic === "ruins") lbl = "Ruševine";
+          if (tags.military === "bunker" || tags.historic === "bunker" || tags.man_made === "bunker") lbl = tr("Vojni bunker", "Military bunker");
+          else if (tags.tourism === "viewpoint") lbl = tr("Vidikovac", "Viewpoint");
+          else if (tags.natural === "cave_entrance") lbl = tr("Špilja", "Cave");
+          else if (tags.historic === "ruins") lbl = tr("Ruševine", "Ruins");
         }
         if (!lbl) continue;
         const lat = el.lat ?? el.center?.lat;
@@ -1189,8 +1189,8 @@
         return;
       }
       btn.disabled = true;
-      btn.textContent = "Učitavam...";
-      box.innerHTML = `<div class="surf-head"><span>Čitam HR uzorke iz GPX zapisa...</span></div>`;
+      btn.textContent = tr("Učitavam...", "Loading...");
+      box.innerHTML = `<div class="surf-head"><span>${tr("Čitam HR uzorke iz GPX zapisa...", "Reading HR samples from the GPX recording...")}</span></div>`;
       box.classList.add("show");
       try {
         const ctrl = new AbortController();
@@ -1208,7 +1208,7 @@
       } finally {
         if (selectedTrack && selectedTrack.id === t.id) {
           btn.disabled = false;
-          btn.textContent = "Zone pulsa";
+          btn.textContent = tr("Zone pulsa", "HR Zones");
         }
       }
     };

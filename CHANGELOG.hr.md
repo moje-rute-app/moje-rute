@@ -19,6 +19,7 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 
 ### Popravci
 - **Loš signal:** kad mreža visi umjesto da padne, aplikacija se nakon najviše nekoliko sekundi otvori iz spremljene verzije. Prije je čekala bez kraja.
+- **Engleski prijevod:** poruke koje su i na engleskom sučelju ostajale na hrvatskom sada su prevedene: učitavanje i promjena podloge u 3D Kocki, sinkronizacija s Garminom, GPS greške u navigaciji, zone pulsa te greške prijave i Google Drivea.
 - **Planer ruta i privacy zone:** prije spremanja u pregledniku aplikacija upozori da će početak ili kraj u zoni biti odrezan. Ravna dionica reže se samo unutar zone (prije je ruta od dvije točke ostala bez trase), a ruta koja je cijela u zoni ne sprema se.
 
 ---

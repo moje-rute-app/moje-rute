@@ -19,6 +19,7 @@ All notable changes to **Moje Rute** are documented in this file.
 
 ### Fixed
 - **Weak signal:** when the network hangs instead of failing, the app opens from its saved version after a few seconds at most. Before, it waited forever.
+- **English translation:** messages that stayed in Croatian in the English interface are now translated: loading and changing the basemap in the 3D Cube, the Garmin sync, GPS errors during navigation, heart rate zones, and sign-in and Google Drive errors.
 - **Route planner and privacy zones:** before saving in the browser the app warns that a start or end inside a zone will be cut off. A straight segment is cut only inside the zone (before, a two-point route was left without a track), and a route entirely inside a zone is not saved.
 
 ---
