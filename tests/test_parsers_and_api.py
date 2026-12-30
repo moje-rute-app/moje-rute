@@ -2249,6 +2249,158 @@ class CoursesSyncSafetyTests(unittest.TestCase):
             self.assertIn("course_333", after_ids)
             self.assertNotIn("course_222", after_ids)
 
+    def _make_base_with_js(self, td: str, planned_js: list[dict], index_list: list[dict]) -> tuple[Path, Path, Path, Path]:
+        base = Path(td)
+        cdir = base / "courses_gpx"
+        wdir = base / "www"
+        cdir.mkdir(parents=True, exist_ok=True)
+        wdir.mkdir(parents=True, exist_ok=True)
+        (cdir / "courses_index.json").write_text(json.dumps(index_list), encoding="utf-8")
+        out_js = wdir / "tracks_data.js"
+        out_js.write_text(
+            "window.GARMIN_MAP_DATA = " + json.dumps({
+                "summary": {"total": 0, "planned_count": len(planned_js)},
+                "gear": [],
+                "sea_tiles": [],
+                "tracks": [],
+                "planned": planned_js,
+            }) + ";\n",
+            encoding="utf-8",
+        )
+        return base, cdir, wdir, out_js
+
+    def _gpx_bytes(self, name: str) -> bytes:
+        return (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            f'<gpx version="1.1"><trk><name>{name}</name><trkseg>'
+            '<trkpt lat="45.3000" lon="14.4000"><ele>10</ele></trkpt>'
+            '<trkpt lat="45.3100" lon="14.4100"><ele>50</ele></trkpt>'
+            '</trkseg></trk></gpx>'
+        ).encode("utf-8")
+
+    def test_round2_1_new_course_retries_after_download_failure(self) -> None:
+        class FlakyDownloadClient:
+            def __init__(self, gpx_bytes: bytes) -> None:
+                self.fail = True
+                self.gpx_bytes = gpx_bytes
+
+            def get_courses(self) -> dict:
+                return {"coursesForUser": [{"courseId": 444, "courseName": "Nova ruta"}]}
+
+            def download_course(self, _cid: str, fmt: str = "gpx") -> bytes:
+                if self.fail:
+                    raise RuntimeError("mrežna greška")
+                return self.gpx_bytes
+
+            def get_activities_by_date(self, _s: str, _e: str) -> list[dict]:
+                return []
+
+            def get_gear(self, _p: str) -> list[dict]:
+                return []
+
+        with tempfile.TemporaryDirectory() as td:
+            base, _cdir, wdir, out_js = self._make_base_with_js(td, [], [])
+            client = FlakyDownloadClient(self._gpx_bytes("Nova ruta"))
+            sync_garmin_map.load_routes_config(base)
+            # Prvi pokušaj: index dobije 444, ali download padne
+            sync_garmin_map.sync_latest_activities(
+                base, base / "archive_catalog", base / "archive_gpx", wdir, base / ".garminconnect", {}, client=client
+            )
+            # Drugi pokušaj: download uspije -> 444 se mora pojaviti u tracks_data.js
+            client.fail = False
+            sync_garmin_map.sync_latest_activities(
+                base, base / "archive_catalog", base / "archive_gpx", wdir, base / ".garminconnect", {}, client=client
+            )
+            raw = out_js.read_text(encoding="utf-8")
+            payload = json.loads(raw[raw.index("{"):raw.rindex("}") + 1])
+            self.assertIn("course_444", {p["id"] for p in payload["planned"]})
+
+    def test_round2_2_deleted_course_pruned_even_when_index_already_updated(self) -> None:
+        class DeletedClient:
+            def get_courses(self) -> dict:
+                return {"coursesForUser": [{"courseId": 333, "courseName": "Živa ruta"}]}
+
+            def get_activities_by_date(self, _s: str, _e: str) -> list[dict]:
+                return []
+
+            def get_gear(self, _p: str) -> list[dict]:
+                return []
+
+        with tempfile.TemporaryDirectory() as td:
+            base, cdir, wdir, out_js = self._make_base_with_js(
+                td,
+                [
+                    {"id": "course_222", "n": "Obrisana", "c": "planned", "km": 1.0},
+                    {"id": "course_333", "n": "Živa ruta", "c": "planned", "km": 1.0},
+                ],
+                # Index već sadrži samo 333 (kao da je prethodni sync pao nakon zapisa indexa)
+                [{"courseId": 333, "courseName": "Živa ruta"}],
+            )
+            (cdir / "course_333.gpx").write_bytes(self._gpx_bytes("Živa ruta"))
+            sync_garmin_map.load_routes_config(base)
+            sync_garmin_map.sync_latest_activities(
+                base, base / "archive_catalog", base / "archive_gpx", wdir, base / ".garminconnect", {}, client=DeletedClient()
+            )
+            raw = out_js.read_text(encoding="utf-8")
+            payload = json.loads(raw[raw.index("{"):raw.rindex("}") + 1])
+            after_ids = {p["id"] for p in payload["planned"]}
+            self.assertEqual(after_ids, {"course_333"})
+
+    def test_round2_3_unexpected_get_courses_payload_does_not_break_sync_latest(self) -> None:
+        class BadCoursesClient:
+            def get_courses(self) -> dict:
+                return {"error": "boom"}
+
+            def get_activities_by_date(self, _s: str, _e: str) -> list[dict]:
+                return []
+
+            def get_gear(self, _p: str) -> list[dict]:
+                return []
+
+        with tempfile.TemporaryDirectory() as td:
+            base, cdir, wdir, out_js = self._make_base_with_js(
+                td,
+                [{"id": "course_333", "n": "Živa ruta", "c": "planned", "km": 1.0}],
+                [{"courseId": 333, "courseName": "Živa ruta"}],
+            )
+            (cdir / "course_333.gpx").write_bytes(self._gpx_bytes("Živa ruta"))
+            sync_garmin_map.load_routes_config(base)
+            summary = sync_garmin_map.sync_latest_activities(
+                base, base / "archive_catalog", base / "archive_gpx", wdir, base / ".garminconnect", {}, client=BadCoursesClient()
+            )
+            self.assertIsNotNone(summary)
+            # Index se ne smije prepisati
+            idx_after = json.loads((cdir / "courses_index.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(idx_after), 1)
+            raw = out_js.read_text(encoding="utf-8")
+            payload = json.loads(raw[raw.index("{"):raw.rindex("}") + 1])
+            self.assertEqual({p["id"] for p in payload["planned"]}, {"course_333"})
+
+    def test_round2_empty_courses_list_keeps_previous_index_and_planned(self) -> None:
+        class EmptyCoursesClient:
+            def get_courses(self) -> dict:
+                return {"coursesForUser": []}
+
+            def get_activities_by_date(self, _s: str, _e: str) -> list[dict]:
+                return []
+
+            def get_gear(self, _p: str) -> list[dict]:
+                return []
+
+        with tempfile.TemporaryDirectory() as td:
+            base, cdir, _wdir, _out_js = self._make_base_with_js(
+                td,
+                [{"id": "course_333", "n": "Živa ruta", "c": "planned", "km": 1.0}],
+                [{"courseId": 333, "courseName": "Živa ruta"}],
+            )
+            (cdir / "course_333.gpx").write_bytes(self._gpx_bytes("Živa ruta"))
+            sync_garmin_map.load_routes_config(base)
+            planned, changed = sync_garmin_map.build_planned_tracks(base, EmptyCoursesClient(), {}, skip_download=True)
+            self.assertFalse(changed)
+            self.assertEqual({p["id"] for p in planned}, {"course_333"})
+            idx_after = json.loads((cdir / "courses_index.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(idx_after), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2299,25 +2299,40 @@ def build_planned_tracks(
     if client is not None and hasattr(client, "get_courses"):
         try:
             raw_courses = client.get_courses()
-            course_list = (raw_courses.get("coursesForUser", raw_courses) if isinstance(raw_courses, dict) else raw_courses) or []
-            new_map = _load_courses_map(course_list)
-            if prev_map or new_map:
-                added_ids = sorted(set(new_map) - set(prev_map))
-                removed_ids = sorted(set(prev_map) - set(new_map))
-                if added_ids:
-                    print(
-                        f"[courses] Dodano {len(added_ids)}: "
-                        + ", ".join(f"{cid} ({new_map[cid]})" for cid in added_ids),
-                        flush=True,
-                    )
-                if removed_ids:
-                    print(
-                        f"[courses] Uklonjeno s Garmina {len(removed_ids)}: "
-                        + ", ".join(f"{cid} ({prev_map[cid]})" for cid in removed_ids),
-                        flush=True,
-                    )
-                courses_changed = bool(added_ids or removed_ids)
-            _atomic_write_text(courses_idx_file, json.dumps(course_list, ensure_ascii=False, indent=2))
+            if isinstance(raw_courses, dict):
+                cand = raw_courses.get("coursesForUser")
+                valid_courses = cand if isinstance(cand, list) else None
+            elif isinstance(raw_courses, list):
+                valid_courses = raw_courses
+            else:
+                valid_courses = None
+            if valid_courses is None or not all(isinstance(cr, dict) for cr in valid_courses):
+                print("Upozorenje: get_courses je vratio neočekivan oblik — zadržavam prethodni courses_index.json", flush=True)
+            else:
+                new_map = _load_courses_map(valid_courses)
+                # Prazan odgovor dok su prije postojale rute tretiramo kao grešku/prazan cache;
+                # posljedica: brisanje baš zadnje rute na Garminu ne prođe automatski.
+                if prev_map and not new_map:
+                    print("Upozorenje: get_courses je vratio prazan popis dok je prethodni bio pun — zadržavam prethodni courses_index.json", flush=True)
+                else:
+                    course_list = valid_courses
+                    if prev_map or new_map:
+                        added_ids = sorted(set(new_map) - set(prev_map))
+                        removed_ids = sorted(set(prev_map) - set(new_map))
+                        if added_ids:
+                            print(
+                                f"[courses] Dodano {len(added_ids)}: "
+                                + ", ".join(f"{cid} ({new_map[cid]})" for cid in added_ids),
+                                flush=True,
+                            )
+                        if removed_ids:
+                            print(
+                                f"[courses] Uklonjeno s Garmina {len(removed_ids)}: "
+                                + ", ".join(f"{cid} ({prev_map[cid]})" for cid in removed_ids),
+                                flush=True,
+                            )
+                        courses_changed = bool(added_ids or removed_ids)
+                    _atomic_write_text(courses_idx_file, json.dumps(course_list, ensure_ascii=False, indent=2))
         except Exception as exc:
             print(f"Upozorenje: get_courses nije uspio ({exc})", flush=True)
     if not course_list and prev_courses:
@@ -2438,9 +2453,25 @@ def sync_latest_activities(
 
     courses_changed = False
     if hasattr(client, "get_courses"):
-        fresh_planned, courses_changed = build_planned_tracks(base, client, custom_descs, skip_download=False)
-        if courses_changed:
-            planned_tracks = fresh_planned
+        try:
+            fresh_planned, _ = build_planned_tracks(base, client, custom_descs, skip_download=False)
+            prev_pub_courses = {
+                str(p.get("id")): str(p.get("n") or "")
+                for p in planned_tracks
+                if isinstance(p, dict) and str(p.get("id") or "").startswith("course_")
+            }
+            cand_planned = [dict(p) for p in fresh_planned]
+            apply_activity_overrides([], cand_planned, base / "activity_overrides.json", {})
+            new_pub_courses = {
+                str(p.get("id")): str(p.get("n") or "")
+                for p in cand_planned
+                if isinstance(p, dict) and str(p.get("id") or "").startswith("course_")
+            }
+            if new_pub_courses != prev_pub_courses:
+                courses_changed = True
+                planned_tracks = fresh_planned
+        except Exception as exc:
+            print(f"Upozorenje: osvježavanje planiranih ruta nije uspjelo ({exc})", flush=True)
 
     latest_brief = _brief_track(tracks[0]) if tracks else None
     if not new_ids and not courses_changed:
@@ -2449,29 +2480,30 @@ def sync_latest_activities(
         summary["latest"] = latest_brief
         return summary
 
-    gpx_dir.mkdir(parents=True, exist_ok=True)
-    for aid in new_ids:
-        gpx_file = gpx_dir / f"activity_{aid}.gpx"
-        nogps_file = gpx_dir / f"activity_{aid}.nogps"
-        if not gpx_file.exists():
-            download_one_gpx(client, aid, gpx_file, nogps_file)
+    if new_ids:
+        gpx_dir.mkdir(parents=True, exist_ok=True)
+        for aid in new_ids:
+            gpx_file = gpx_dir / f"activity_{aid}.gpx"
+            nogps_file = gpx_dir / f"activity_{aid}.nogps"
+            if not gpx_file.exists():
+                download_one_gpx(client, aid, gpx_file, nogps_file)
 
-    try:
-        api_gear = fetch_api_gear(client)
-        if api_gear:
-            (archive_catalog_dir / "api_gear.json").write_text(
-                json.dumps(
-                    {
-                        "fetched_at": dt.datetime.now(dt.timezone.utc).isoformat(),
-                        "gear": api_gear,
-                    },
-                    ensure_ascii=False,
-                    indent=2,
-                ),
-                encoding="utf-8",
-            )
-    except Exception as exc:
-        print(f"Upozorenje: fetch_api_gear nije uspio ({exc})", flush=True)
+        try:
+            api_gear = fetch_api_gear(client)
+            if api_gear:
+                (archive_catalog_dir / "api_gear.json").write_text(
+                    json.dumps(
+                        {
+                            "fetched_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+                            "gear": api_gear,
+                        },
+                        ensure_ascii=False,
+                        indent=2,
+                    ),
+                    encoding="utf-8",
+                )
+        except Exception as exc:
+            print(f"Upozorenje: fetch_api_gear nije uspio ({exc})", flush=True)
 
     gear_items, act_to_gear = load_gear_data(archive_catalog_dir)
 

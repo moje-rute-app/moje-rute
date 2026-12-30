@@ -142,6 +142,8 @@ U `routes_config.json` možeš definirati jednu ili više kružnih zona privatno
 2. `<base_dir>/routes_config.json`
 3. `<repo>/config/routes.local.json`
 
+Brzi sync (`--latest`) osim novih aktivnosti osvježava i planirane rute (`courses`) s Garmin Connecta. Ruta navedena u `mtb_planning_course_ids` ostaje prikazana iz lokalne arhive (`courses_gpx/`) i ako je obrišeš na Garmin Connectu, sve dok njezin ID ne ukloniš iz konfiguracije.
+
 | Varijabla | Zadana vrijednost | Opis |
 | :--- | :--- | :--- |
 | `MOJE_RUTE_BASE_DIR` | `/opt/garmin-map` | Bazna mapa podataka (`archive_gpx/`, `planned_gpx/`, `courses_gpx/`, `.garminconnect/`, `www/`). U systemd jedinicama postavljena je na `/var/lib/garmin-map`. |

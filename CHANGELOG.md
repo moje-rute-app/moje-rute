@@ -18,6 +18,7 @@ All notable changes to **Moje Rute** are documented in this file.
 - **Faster first start:** the 3D libraries (MapLibre, Three.js) load only when you open the **3D Cube** or **Flyover**. Opening a 3D view for the first time therefore needs a connection.
 
 ### Fixed
+- **Garmin planned routes (`courses`) sync:** quick sync (`--latest`) now also refreshes planned routes from Garmin Connect (added, deleted, and renamed, compared against the published `tracks_data.js`), tolerates unexpected or empty responses from Garmin, and keeps routes listed in `mtb_planning_course_ids` from the local archive even if deleted on Garmin Connect (until their ID is removed from the config).
 - **Weak signal:** when the network hangs instead of failing, the app opens from its saved version after a few seconds at most. Before, it waited forever.
 - **English translation:** messages that stayed in Croatian in the English interface are now translated: loading and changing the basemap in the 3D Cube, the Garmin sync, GPS errors during navigation, heart rate zones, and sign-in and Google Drive errors.
 - **Route planner and privacy zones:** before saving in the browser the app warns that a start or end inside a zone will be cut off. A straight segment is cut only inside the zone (before, a two-point route was left without a track), and a route entirely inside a zone is not saved.
