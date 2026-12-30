@@ -287,20 +287,24 @@
       }
       return false;
     }
+    const SESSION_EXCHANGE_TIMEOUT_MS = 5000;
     let _sessionExchangePromise = null;
     let _sessionExchangeFailed = false;
-    function establishSession(tok) {
+    function establishSession(tok, externalSignal) {
       const val = String(tok || "").trim();
       if (!val || !canUseSessionCookie() || _sessionExchangeFailed) return Promise.resolve(false);
       if (_sessionExchangePromise) return _sessionExchangePromise;
+      const ac = externalSignal ? null : new AbortController();
+      const timer = ac ? setTimeout(() => ac.abort(), SESSION_EXCHANGE_TIMEOUT_MS) : null;
+      const sig = externalSignal || ac.signal;
       _sessionExchangePromise = (async () => {
         try {
-          const rSess = await fetch("/api/session", { method: "POST", headers: { "X-API-Token": val } });
+          const rSess = await fetch("/api/session", { method: "POST", headers: { "X-API-Token": val }, signal: sig });
           if (rSess.status !== 200) {
             _sessionExchangeFailed = true;
             return false;
           }
-          const rCheck = await fetch("/api/health", { method: "GET" });
+          const rCheck = await fetch("/api/health", { method: "GET", signal: sig });
           if (rCheck.status !== 200) {
             _sessionExchangeFailed = true;
             return false;
@@ -316,6 +320,7 @@
           _sessionExchangeFailed = true;
           return false;
         } finally {
+          if (timer) clearTimeout(timer);
           _sessionExchangePromise = null;
         }
       })();
@@ -363,16 +368,24 @@
           tok = entered.trim();
           resp = await fetch(url, { ...fetchOpts, headers: makeHeaders(tok) });
           if (resp.ok) {
-            if ((typeof serverHealth === "undefined" || !serverHealth) && canUseSessionCookie()) {
-              try {
-                const rh = await fetch("/api/health", { method: "GET", headers: { "X-API-Token": tok } });
-                if (rh.ok) serverHealth = await rh.json().catch(() => null);
-              } catch (_) {}
-            }
-            const hasSess = typeof serverHealth !== "undefined" && serverHealth && Array.isArray(serverHealth.features) && serverHealth.features.includes("session");
             let sessOk = false;
-            if (hasSess) {
-              try { sessOk = await establishSession(tok); } catch (_) { sessOk = false; }
+            if (canUseSessionCookie()) {
+              const ac = new AbortController();
+              const timer = setTimeout(() => ac.abort(), SESSION_EXCHANGE_TIMEOUT_MS);
+              try {
+                if (typeof serverHealth === "undefined" || !serverHealth) {
+                  const rh = await fetch("/api/health", { method: "GET", headers: { "X-API-Token": tok }, signal: ac.signal });
+                  if (rh.ok) serverHealth = await rh.json().catch(() => null);
+                }
+                const hasSess = typeof serverHealth !== "undefined" && serverHealth && Array.isArray(serverHealth.features) && serverHealth.features.includes("session");
+                if (hasSess) {
+                  sessOk = await establishSession(tok, ac.signal);
+                }
+              } catch (_) {
+                sessOk = false;
+              } finally {
+                clearTimeout(timer);
+              }
             }
             if (!sessOk) setStoredApiToken(tok);
             serverAuthRequired = false;

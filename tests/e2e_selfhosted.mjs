@@ -211,11 +211,12 @@ assert.equal(sessCheck.docCookie.includes("moje_rute_session"), false);
 console.log("ok - selfhosted 3b: /api/health bez tokena 200, kolačić nije u document.cookie");
 
 // 3c. ?demo=1 uz valjan kolačić: nijedan /api/ zahtjev ne nosi kolačić
-const demoApiCookies = [];
+const demoApiHeaderPromises = [];
 const demoPage = await context.newPage();
 demoPage.on("request", (req) => {
   if (req.url().includes("/api/")) {
-    demoApiCookies.push({ url: req.url(), cookie: req.headers()["cookie"] || "" });
+    const url = req.url();
+    demoApiHeaderPromises.push(req.allHeaders().then((hdrs) => ({ url, cookie: hdrs["cookie"] || "" })));
   }
 });
 await demoPage.goto(`${PROXY_ORIGIN}/index.html?demo=1`);
@@ -225,6 +226,7 @@ const demoCredCheck = await demoPage.evaluate(async () => {
   return r.status;
 });
 assert.equal(demoCredCheck, 401, "demo apiFetch mora slati credentials: omit (očekivano 401 bez kolačića)");
+const demoApiCookies = await Promise.all(demoApiHeaderPromises);
 for (const c of demoApiCookies) {
   assert.equal(c.cookie.includes("moje_rute_session"), false, `demo zahtjev ne smije nositi kolačić: ${c.url}`);
 }
@@ -354,6 +356,66 @@ await withFreshPage(async (p) => {
   assert.equal(await p.evaluate(() => localStorage.getItem("moje_rute_api_token") || ""), "");
 });
 console.log("ok - selfhosted 9: prompt tijekom uploada šalje točno jedan uspješan upload");
+
+// 10. Krug 2: /api/session visi -> prompt upload i gumb potvrđuju unutar 7 s i spremaju token
+for (const hangTarget of ["session", "health_no_tok"]) {
+  await withFreshPage(async (p) => {
+    let uploadCount = 0;
+    const heldRoutes = [];
+    p.on("request", (req) => {
+      if (req.url().includes("/api/upload-planned") && req.method() === "POST") uploadCount++;
+    });
+    if (hangTarget === "session") {
+      await p.route("**/api/session", (route) => { heldRoutes.push(route); });
+    } else {
+      await p.route("**/api/health", async (route) => {
+        if (!route.request().headers()["x-api-token"]) {
+          heldRoutes.push(route);
+          return;
+        }
+        return route.continue();
+      });
+    }
+    p.on("dialog", (d) => d.accept(TOKEN_2));
+    await p.goto(`${PROXY_ORIGIN}/index.html`);
+    if (hangTarget === "session") {
+      await p.waitForFunction(() => serverAuthRequired === true);
+    } else {
+      await p.waitForFunction(() => typeof serverApiAvailable !== "undefined");
+    }
+    const t0 = Date.now();
+    const upSt = await p.evaluate(async (gpx) => {
+      const r = await apiFetch("/api/upload-planned", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filename: `hang_${Date.now()}.gpx`, data_b64: btoa(gpx), sync_garmin: false })
+      });
+      return r.status;
+    }, GPX);
+    const elapsed = Date.now() - t0;
+    assert.equal(upSt, 200);
+    assert.ok(elapsed < 7000, `apiFetch prompt uz viseći ${hangTarget} trajao ${elapsed} ms`);
+    assert.equal(uploadCount, 2, "očekivano 1×401 + točno 1×200 upload");
+    assert.equal(await p.evaluate(() => localStorage.getItem("moje_rute_api_token")), TOKEN_2);
+    for (const r of heldRoutes) await r.abort().catch(() => {});
+  });
+}
+
+await withFreshPage(async (p) => {
+  const heldRoutes = [];
+  await p.route("**/api/session", (route) => { heldRoutes.push(route); });
+  p.on("dialog", (d) => d.accept(TOKEN_2));
+  await p.goto(`${PROXY_ORIGIN}/index.html`);
+  await p.waitForFunction(() => serverAuthRequired === true);
+  const t0 = Date.now();
+  await p.click("#homeApiTokenBtn");
+  await p.waitForFunction(() => serverTokenValid === true, null, { timeout: 7000 });
+  const elapsed = Date.now() - t0;
+  assert.ok(elapsed < 7000, `homeApiTokenBtn uz viseći /api/session trajao ${elapsed} ms`);
+  assert.equal(await p.evaluate(() => localStorage.getItem("moje_rute_api_token")), TOKEN_2);
+  for (const r of heldRoutes) await r.abort().catch(() => {});
+});
+console.log("ok - selfhosted 10: viseći /api/session i /api/health istječu za <=5 s i spremaju token");
 
 assert.deepEqual(errors, [], `JS greške u self-hosted testu: ${errors.join("; ")}`);
 
