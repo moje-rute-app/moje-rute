@@ -199,6 +199,7 @@
     .nav-start { display: flex; align-items: center; gap: 10px; margin-right: auto; }
     .btn.nav-menu-btn { display: none; width: 40px; height: 40px; padding: 0; border-radius: 10px; flex-shrink: 0; }
     .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 800; font-size: 16px; letter-spacing: -0.01em; }
+    .brand-badge .ico { width: 26px; height: 26px; }
     .brand-badge {
       width: 34px; height: 34px; border-radius: 10px;
       background: linear-gradient(135deg, var(--brand), var(--accent));
@@ -316,10 +317,7 @@
 </head>
 <body>
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none;">
-    <symbol id="i-bike" viewBox="0 0 24 24">
-      <circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/>
-      <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2"/>
-    </symbol>
+    <symbol id="i-brand" viewBox="0 0 24 24"><path d="M1.8 12.2 9 3.2l4 5 2.6-3 6.6 7" stroke-width="1.7"/><circle cx="7.3" cy="18.2" r="2.9" stroke-width="1.5"/><circle cx="16.7" cy="18.2" r="2.9" stroke-width="1.5"/><path d="M7.3 18.2 10.2 13h4.6l1.9 5.2M10.2 13l2 5.2H7.3" stroke-width="1.5"/></symbol>
     <symbol id="i-map" viewBox="0 0 24 24">
       <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/>
       <line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>
@@ -355,7 +353,7 @@
           <svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg>
         </button>
         <a class="brand" href="./">
-          <span class="brand-badge"><svg class="ico" aria-hidden="true"><use href="#i-bike"/></svg></span>
+          <span class="brand-badge"><svg class="ico" aria-hidden="true"><use href="#i-brand"/></svg></span>
           <span>Moje Rute</span>
         </a>
       </div>
