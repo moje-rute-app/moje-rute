@@ -1309,6 +1309,115 @@ class ApiIntegrationTests(unittest.TestCase):
         self.assertFalse(res.get("ok"))
         self.assertTrue(res.get("error") or res.get("warning"))
 
+    def test_delete_garmin_course_validation_and_backup(self) -> None:
+        api_server.COURSES_DIR.mkdir(parents=True, exist_ok=True)
+        idx_file = api_server.COURSES_DIR / "courses_index.json"
+        gpx_123 = api_server.COURSES_DIR / "course_12345.gpx"
+        gpx_123.write_bytes(b'<gpx><trk><trkseg><trkpt lat="45.0" lon="15.0"/></trkseg></trk></gpx>')
+        idx_file.write_text(
+            json.dumps([{"courseId": 12345, "courseName": "Test Course"}, {"courseId": 99999, "courseName": "Protected"}]),
+            encoding="utf-8",
+        )
+        cfg_file = self.base / "routes_config.json"
+        cfg_file.write_text(json.dumps({"mtb_planning_course_ids": ["99999"]}), encoding="utf-8")
+
+        # Bez delete_garmin: true -> 400
+        c_no_confirm, _ = self._req("POST", "/api/delete-planned", {"id": "course_12345"})
+        self.assertEqual(c_no_confirm, 400)
+        self.assertTrue(gpx_123.exists())
+
+        # Neispravan course ID -> 400
+        c_bad, _ = self._req("POST", "/api/delete-planned", {"id": "course_abc", "delete_garmin": True})
+        self.assertEqual(c_bad, 400)
+
+        # Zaštićena ruta (mtb_planning_course_ids) -> 403
+        c_prot, r_prot = self._req("POST", "/api/delete-planned", {"id": "course_99999", "delete_garmin": True})
+        self.assertEqual(c_prot, 403)
+        self.assertFalse(r_prot["ok"])
+
+        # Greška Garmina -> 502, lokalni GPX i courses_index.json ostaju netaknuti
+        with (
+            mock.patch.object(api_server, "has_garmin_tokenstore", return_value=True),
+            mock.patch.object(api_server, "Garmin", object()),
+            mock.patch.object(api_server, "delete_garmin_course", side_effect=RuntimeError("garmin down")),
+        ):
+            c_err, r_err = self._req("POST", "/api/delete-planned", {"id": "course_12345", "delete_garmin": True})
+        self.assertEqual(c_err, 502)
+        self.assertFalse(r_err["ok"])
+        self.assertTrue(gpx_123.exists())
+        self.assertEqual(len(json.loads(idx_file.read_text(encoding="utf-8"))), 2)
+
+        # Uspjeh -> 200, backup u courses_gpx/trash/, uklonjeno iz courses_index.json
+        with (
+            mock.patch.object(api_server, "has_garmin_tokenstore", return_value=True),
+            mock.patch.object(api_server, "Garmin", object()),
+            mock.patch.object(api_server, "delete_garmin_course") as m_del,
+            mock.patch.object(api_server, "run_sync_script", return_value={"planned_count": 1}),
+        ):
+            c_ok, r_ok = self._req("POST", "/api/delete-planned", {"id": "course_12345", "delete_garmin": True})
+        self.assertEqual(c_ok, 200)
+        self.assertTrue(r_ok["garmin_deleted"])
+        m_del.assert_called_once_with("12345")
+        self.assertFalse(gpx_123.exists())
+        self.assertTrue((api_server.COURSES_DIR / "trash" / "course_12345.gpx").is_file())
+        self.assertEqual(
+            [c["courseId"] for c in json.loads(idx_file.read_text(encoding="utf-8"))],
+            [99999],
+        )
+        self.assertEqual(r_ok["backup"], "courses_gpx/trash/course_12345.gpx")
+
+    def _delete_course_req(self, cid: str, client: mock.Mock) -> tuple[int, dict]:
+        with (
+            mock.patch.object(api_server, "has_garmin_tokenstore", return_value=True),
+            mock.patch.object(api_server, "Garmin", return_value=client),
+            mock.patch.object(api_server, "run_sync_script", return_value={}),
+        ):
+            return self._req("POST", "/api/delete-planned", {"id": f"course_{cid}", "delete_garmin": True})
+
+    def test_delete_garmin_course_fail_closed_on_bad_config(self) -> None:
+        api_server.COURSES_DIR.mkdir(parents=True, exist_ok=True)
+        gpx = api_server.COURSES_DIR / "course_99999.gpx"
+        gpx.write_bytes(b"<gpx><trkpt/></gpx>")
+        for bad in ('{"mtb_planning_course_ids": ["99999"],}', '[]', '{"mtb_planning_course_ids": "99999"}'):
+            (self.base / "routes_config.json").write_text(bad, encoding="utf-8")
+            client = mock.Mock()
+            code, res = self._delete_course_req("99999", client)
+            self.assertEqual(code, 500, bad)
+            self.assertFalse(res["ok"])
+            client.delete_course.assert_not_called()
+            self.assertTrue(gpx.exists())
+
+    def test_delete_garmin_course_requires_usable_backup(self) -> None:
+        good = b"<gpx><trkpt/></gpx>"
+        trash = api_server.COURSES_DIR / "trash"
+        # Nema lokalnog GPX-a i preuzimanje ne uspije ili je prazno -> ništa se ne briše
+        for dl in ({"side_effect": RuntimeError("down")}, {"return_value": b"<gpx/>"}):
+            client = mock.Mock()
+            client.download_course = mock.Mock(**dl)
+            code, _ = self._delete_course_req("555", client)
+            self.assertEqual(code, 500)
+            client.delete_course.assert_not_called()
+        # Lokalni GPX nedostaje, ali ga Garmin da -> kopija pa brisanje
+        client = mock.Mock()
+        client.download_course = mock.Mock(return_value=good)
+        code, _ = self._delete_course_req("555", client)
+        self.assertEqual(code, 200)
+        client.delete_course.assert_called_once_with(555)
+        self.assertEqual((trash / "course_555.gpx").read_bytes(), good)
+
+    def test_delete_garmin_course_already_gone_on_garmin(self) -> None:
+        api_server.COURSES_DIR.mkdir(parents=True, exist_ok=True)
+        gpx = api_server.COURSES_DIR / "course_777.gpx"
+        for status, expected, left in ((500, 502, True), (404, 200, False)):
+            gpx.write_bytes(b"<gpx><trkpt/></gpx>")
+            exc = RuntimeError("garmin")
+            exc.response = mock.Mock(status_code=status, text="x")  # type: ignore[attr-defined]
+            client = mock.Mock()
+            client.delete_course.side_effect = exc
+            code, _ = self._delete_course_req("777", client)
+            self.assertEqual(code, expected)
+            self.assertEqual(gpx.exists(), left)
+
     def test_upload_uses_internal_name_from_gpx_tcx_kml_when_custom_name_empty(self) -> None:
         gpx = """<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1">

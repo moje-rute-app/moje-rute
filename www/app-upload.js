@@ -893,16 +893,30 @@
         await syncCloudIfSignedIn();
         return;
       }
-      if (!selectedTrack.id.startsWith("plan_")) return;
-      if (!confirm(tr(`Obrisati lokalnu planiranu rutu "${selectedTrack.n}"?`, `Delete local planned route "${selectedTrack.n}"?`))) return;
+      const isGarminCourse = selectedTrack.id.startsWith("course_");
+      if (!selectedTrack.id.startsWith("plan_") && !isGarminCourse) return;
+      const confirmMsg = isGarminCourse
+        ? tr(`Trajno obrisati rutu "${selectedTrack.n}" s Mojih Ruta i s Garmin Connecta?`, `Permanently delete route "${selectedTrack.n}" from Moje Rute and Garmin Connect?`)
+        : tr(`Obrisati lokalnu planiranu rutu "${selectedTrack.n}"?`, `Delete local planned route "${selectedTrack.n}"?`);
+      if (!confirm(confirmMsg)) return;
       try {
+        const payload = isGarminCourse
+          ? { id: selectedTrack.id, delete_garmin: true }
+          : { id: selectedTrack.id };
         const resp = await apiFetch("/api/delete-planned", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: selectedTrack.id })
+          body: JSON.stringify(payload)
         });
         const res = await readJsonSafe(resp);
-        if (!resp.ok || !res.ok) throw new Error(res.error || `HTTP ${resp.status}`);
+        if (!resp.ok || !res.ok) {
+          if (res && res.garmin_deleted) {
+            closeDetailCard();
+            await reloadDataScript(null).catch(() => {});
+            throw new Error(res.error || tr("Ruta je obrisana na Garminu, ali osvježavanje karte nije uspjelo", "Route was deleted on Garmin, but map refresh failed"));
+          }
+          throw new Error(res.error || `HTTP ${resp.status}`);
+        }
         closeDetailCard();
         await reloadDataScript(null);
       } catch (err) {

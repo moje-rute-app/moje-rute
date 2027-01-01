@@ -1044,6 +1044,61 @@ def _rollback_planned_write(
             meta_file.unlink(missing_ok=True)
 
 
+def _load_protected_course_ids() -> set[str]:
+    """Vrati zaštićene Garmin course ID-ove (mtb_planning_course_ids); nečitljiva konfiguracija je greška, nikad prazan skup."""
+    candidates: list[Path] = []
+    env_cfg = os.environ.get("MOJE_RUTE_ROUTES_CONFIG", "").strip()
+    if env_cfg:
+        candidates.append(Path(env_cfg))
+    candidates.append(BASE_DIR / "routes_config.json")
+    candidates.append(Path(__file__).resolve().parent / "config" / "routes.local.json")
+    cfg_path = next((p for p in candidates if p.is_file()), None)
+    if cfg_path is None:
+        return set()
+    data = json.loads(cfg_path.read_text(encoding="utf-8"))
+    if not isinstance(data, dict):
+        raise ValueError("očekivan je JSON objekt")
+    ids = data.get("mtb_planning_course_ids")
+    if ids is None:
+        return set()
+    if not isinstance(ids, list):
+        raise ValueError("mtb_planning_course_ids mora biti popis")
+    return {str(x).strip() for x in ids}
+
+
+def _gpx_has_points(raw: bytes) -> bool:
+    return b"<trkpt" in raw or b"<rtept" in raw
+
+
+def _garmin_course_client() -> Any:
+    if Garmin is None:
+        raise GarminPushError("network_error", "Garmin Connect biblioteka nije instalirana na poslužitelju")
+    client = Garmin()
+    try:
+        client.login(tokenstore=str(TOKENSTORE))
+    except Exception as exc:
+        raise GarminPushError("auth_failed", f"Prijava na Garmin Connect nije uspjela: {exc}") from exc
+    if not hasattr(client, "delete_course"):
+        raise GarminPushError("network_error", "Instalirana verzija garminconnect ne podržava brisanje ruta")
+    return client
+
+
+def download_garmin_course(course_id: str) -> bytes:
+    return _garmin_course_client().download_course(int(course_id), fmt="gpx")
+
+
+def delete_garmin_course(course_id: str) -> None:
+    """Obriši rutu na Garminu; ako je tamo više nema (404), cilj je već postignut."""
+    client = _garmin_course_client()
+    try:
+        client.delete_course(int(course_id))
+    except Exception as exc:
+        status, _ = _extract_http_error_summary(exc)
+        if status != 404:
+            raise
+        print(f"[api] course_{course_id} više ne postoji na Garminu (404), brišem samo lokalno", file=sys.stderr, flush=True)
+
+
 def _rollback_planned_delete(
     gpx_path: Path,
     trashed_gpx: Path | None,
@@ -1824,8 +1879,11 @@ class ApiHandler(BaseHTTPRequestHandler):
 
     def _handle_delete(self, body: dict[str, Any]) -> None:
         rid = str(body.get("id") or "")
+        if rid.startswith("course_"):
+            self._handle_delete_course(body, rid)
+            return
         if not rid.startswith("plan_"):
-            self._send_json(400, {"ok": False, "error": "Moguće je brisati samo lokalno uploadane planirane rute"})
+            self._send_json(400, {"ok": False, "error": "Moguće je brisati samo lokalno uploadane planirane rute ili Garmin Connect rute"})
             return
         stem = rid[5:]
         if not re.match(r"^[a-zA-Z0-9čćžšđČĆŽŠĐ_-]+$", stem):
@@ -1859,6 +1917,77 @@ class ApiHandler(BaseHTTPRequestHandler):
             if trashed_gpx is not None:
                 trashed_gpx.unlink(missing_ok=True)
         self._send_json(200, {"ok": True, "summary": summary})
+
+    def _handle_delete_course(self, body: dict[str, Any], rid: str) -> None:
+        cid = rid[7:]
+        if not re.fullmatch(r"[1-9][0-9]{0,19}", cid):
+            self._send_json(400, {"ok": False, "error": "Neispravan ID Garmin rute"})
+            return
+        if body.get("delete_garmin") is not True:
+            self._send_json(400, {"ok": False, "error": "Za brisanje Garmin Connect rute potrebna je izričita potvrda (delete_garmin)"})
+            return
+        try:
+            protected_ids = _load_protected_course_ids()
+        except Exception as exc:
+            print(f"[api] Zaštićene rute nisu pročitane iz konfiguracije: {exc}", file=sys.stderr, flush=True)
+            self._send_json(500, {"ok": False, "error": "Konfiguracija ruta nije čitljiva pa se ne zna koje su rute zaštićene; ništa nije obrisano"})
+            return
+        if cid in protected_ids:
+            self._send_json(403, {"ok": False, "error": "Ova je ruta zaštićena (mtb_planning_course_ids) i ne može se obrisati iz aplikacije"})
+            return
+        if Garmin is None or not has_garmin_tokenstore():
+            self._send_json(503, {"ok": False, "garmin": "not_connected", "error": "Garmin Connect nije povezan"})
+            return
+        with acquire_sync_lock(timeout_s=2.0):
+            gpx_path = COURSES_DIR / f"course_{cid}.gpx"
+            trash_dir = COURSES_DIR / "trash"
+            # Brisanje na Garminu je nepovratno: bez upotrebljive kopije ne briši ništa.
+            try:
+                raw_gpx = gpx_path.read_bytes() if gpx_path.is_file() else b""
+                if not _gpx_has_points(raw_gpx):
+                    raw_gpx = download_garmin_course(cid)
+                if not _gpx_has_points(raw_gpx):
+                    raise ValueError("GPX nema točaka")
+                trash_dir.mkdir(parents=True, exist_ok=True)
+                _atomic_write_bytes(trash_dir / f"course_{cid}.gpx", raw_gpx)
+            except Exception as exc:
+                print(f"[api] Backup course_{cid}.gpx nije uspio: {exc}", file=sys.stderr, flush=True)
+                self._send_json(500, {"ok": False, "error": "Sigurnosna kopija rute nije uspjela; ništa nije obrisano"})
+                return
+            try:
+                delete_garmin_course(cid)
+            except Exception as exc:
+                print(f"[api] Brisanje course_{cid} na Garminu nije uspjelo: {exc}", file=sys.stderr, flush=True)
+                self._send_json(502, {"ok": False, "error": "Brisanje na Garmin Connectu nije uspjelo; lokalna ruta je sačuvana"})
+                return
+            idx_file = COURSES_DIR / "courses_index.json"
+            if idx_file.is_file():
+                try:
+                    items = json.loads(idx_file.read_bytes().decode("utf-8"))
+                    if isinstance(items, list):
+                        filtered = [c for c in items if not (isinstance(c, dict) and str(c.get("courseId")) == cid)]
+                        _atomic_write_text(idx_file, json.dumps(filtered, ensure_ascii=False, indent=2) + "\n")
+                except Exception as exc:
+                    print(f"[api] Ažuriranje courses_index.json za {cid} greška: {exc}", file=sys.stderr, flush=True)
+            if gpx_path.is_file():
+                gpx_path.unlink(missing_ok=True)
+            try:
+                summary = run_sync_script(planned_only=True)
+            except Exception as exc:
+                print(f"[api] Sync nakon brisanja course_{cid} greška: {exc}", file=sys.stderr, flush=True)
+                self._send_json(500, {
+                    "ok": False,
+                    "garmin_deleted": True,
+                    "error": "Ruta je obrisana na Garmin Connectu, ali lokalno osvježavanje karte nije uspjelo",
+                })
+                return
+        self._send_json(200, {
+            "ok": True,
+            "garmin_deleted": True,
+            "course_id": cid,
+            "backup": f"courses_gpx/trash/course_{cid}.gpx",
+            "summary": summary,
+        })
 
     def _handle_update_activity(self, body: dict[str, Any]) -> None:
         rid = str(body.get("id") or "").strip()
