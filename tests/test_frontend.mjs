@@ -3754,3 +3754,24 @@ test("parseGpxText / parseAnyRouteFile: višetragovni GPX bez vremena u pregledn
   assert.equal(rMixed[0].n, "Trag");
   assert.equal(rMixed[0].pts, 2);
 });
+
+test("Duplikati pri uvozu: planirana ruta prepoznaje se po trasi, ne po trenutku uvoza", () => {
+  const { script } = extractInlineAppScript();
+  const i0 = script.indexOf("function buildRouteImportDedupKey(");
+  const i1 = script.indexOf("function cleanGarminFileRouteName(", i0);
+  assert.ok(i0 >= 0 && i1 > i0);
+  const ctx = vm.createContext({});
+  vm.runInContext(`${script.slice(i0, i1)}\nthis.f = filterDuplicateImportedRoutes;`, ctx);
+  const plan = { c: "planned", n: "A", d: "2026-06-01", t: "10:00", dur: 0, km: 1.36, pts: 3, p: "abc" };
+
+  const later = ctx.f([{ ...plan, d: "2026-06-02", t: "18:30" }], [plan]);
+  assert.equal(later.duplicates, 1, "ista trasa uvezena kasnije je duplikat");
+  const other = ctx.f([plan, { ...plan, n: "B", p: "xyz" }], []);
+  assert.equal(other.unique.length, 2, "različite trase jednake duljine nisu duplikat");
+  const segs = ctx.f([{ ...plan, p: ["a", "b"], t: "11:00" }], [{ ...plan, p: ["a", "b"] }]);
+  assert.equal(segs.duplicates, 1);
+
+  // Odrađene vožnje i dalje razlikuje datum i vrijeme: ista trasa dva dana zaredom su dvije vožnje.
+  const ride = { ...plan, c: "bike_mtb", dur: 600 };
+  assert.equal(ctx.f([{ ...ride, d: "2026-06-02" }], [ride]).unique.length, 1);
+});

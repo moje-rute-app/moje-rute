@@ -1059,6 +1059,9 @@
     function buildRouteImportDedupKey(r) {
       if (!r || typeof r !== "object") return "";
       const kind = r.c === "planned" ? "p" : "c";
+      // Planirana ruta nema vrijeme vožnje (d/t je trenutak uvoza), pa je ista samo ako je ista trasa.
+      const trace = Array.isArray(r.p) ? r.p.join("|") : String(r.p || "");
+      if (kind === "p" && trace) return `p|${trace}`;
       const d = String(r.d || "");
       const tm = String(r.t || "");
       const dur = Math.round(Number(r.dur || 0));
