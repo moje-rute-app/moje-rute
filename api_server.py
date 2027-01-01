@@ -1684,6 +1684,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                             "name": tname or f"Ruta #{idx + 1}",
                             "pts": len(tpts),
                             "km": tkm,
+                            "start": [tpts[0][0], tpts[0][1]],
+                            "end": [tpts[-1][0], tpts[-1][1]],
                         })
                     self._send_json(
                         400,

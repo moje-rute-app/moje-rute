@@ -345,7 +345,7 @@
       const baseFallback = String(fileFallbackName || "GPX").trim();
       const { groups } = collectUntimedMultiGpxGroups(doc, baseFallback);
       if (!groups || groups.length <= 1) return null;
-      return groups.map(g => ({ index: g.index, name: g.name, pts: g.pts.length, km: g.km }));
+      return groups.map(g => ({ index: g.index, name: g.name, pts: g.pts.length, km: g.km, start: g.pts[0], end: g.pts[g.pts.length - 1] }));
     }
 
     function parseGpxText(xmlText, fallbackName, sportOverride, targetMode, fileFallbackName = fallbackName, gpxSelection = null) {

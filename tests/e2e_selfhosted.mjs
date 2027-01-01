@@ -604,6 +604,8 @@ console.log("ok - selfhosted 12: brisanje Garmin rute traži potvrdu, ostavlja k
   const gpx = `<?xml version="1.0"?><gpx version="1.1" creator="t">${trk("Daleka A", 45.1)}${trk("Daleka B", 45.5)}</gpx>`;
   for (const [merge, kmMin, kmMax, parts] of [[true, 5.3, 5.6, 2], [false, 2.6, 2.8, 1]]) {
     await withFreshPage(async (p) => {
+      const asked = [];
+      p.on("dialog", (d) => { asked.push(d.message()); return (asked.length === 1 ? d.dismiss() : d.accept()).catch(() => {}); });
       await p.goto(`${PROXY_ORIGIN}/index.html`);
       await p.click("#homeUploadBtn");
       await p.waitForSelector("#uploadModal.open");
@@ -620,7 +622,16 @@ console.log("ok - selfhosted 12: brisanje Garmin rute traži potvrdu, ostavlja k
       }
       await p.fill("#uploadNameInput", "Moj naziv");
       await p.click("#uploadSubmitBtn");
+      if (merge) {
+        // Prvo odustajanje: ništa nije uvezeno, popis i odabir ostaju
+        await p.waitForFunction(() => /Ništa nije uvezeno/.test(document.getElementById("uploadStatus").innerText));
+        assert.match(asked[0], /razmak je 4\d[,.]\d km/);
+        assert.equal(await p.evaluate(() => LOCAL_ROUTES.length), 0);
+        assert.equal(await p.locator('#gpxTrackPicker input[type="checkbox"]:checked').count(), 2);
+        await p.click("#uploadSubmitBtn");
+      }
       await p.waitForFunction(() => LOCAL_ROUTES.length > 0);
+      assert.equal(asked.length, merge ? 2 : 0);
       const rows = await p.evaluate(() => LOCAL_ROUTES.map((r) => ({ n: r.n, km: r.km, parts: Array.isArray(r.p) ? r.p.length : 1 })));
       assert.equal(rows.length, 1);
       assert.equal(rows[0].n, "Moj naziv");
@@ -629,6 +640,35 @@ console.log("ok - selfhosted 12: brisanje Garmin rute traži potvrdu, ostavlja k
     });
   }
 }
+// 13b. Isto na poslužitelj uz Garmin: upozorenje spominje Garmin, odustajanje ne šalje zahtjev za spajanje
+await withFreshPage(async (p) => {
+  const trk = (la) => `<trk><name>S${la}</name><trkseg><trkpt lat="${la}" lon="15.9"></trkpt><trkpt lat="${la + 0.01}" lon="15.9"></trkpt></trkseg></trk>`;
+  let asked = "";
+  let merges = 0;
+  p.on("dialog", (d) => {
+    if (d.type() === "prompt") return d.accept(TOKEN_2).catch(() => {});
+    asked = d.message();
+    return d.dismiss().catch(() => {});
+  });
+  p.on("request", (r) => { if (r.url().includes("/api/upload-planned") && /"merge":true/.test(r.postData() || "")) merges++; });
+  await p.goto(`${PROXY_ORIGIN}/index.html`);
+  await p.waitForFunction(() => serverAuthRequired === true);
+  await p.click("#homeApiTokenBtn");
+  await p.waitForFunction(() => serverTokenValid === true);
+  await p.click("#homeUploadBtn");
+  await p.waitForSelector("#uploadModal.open");
+  await p.setInputFiles("#uploadFileInput", { name: "s.gpx", mimeType: "application/gpx+xml", buffer: Buffer.from(`<?xml version="1.0"?><gpx version="1.1" creator="t">${trk(45.1)}${trk(45.5)}</gpx>`, "utf8") });
+  await p.selectOption("#uploadTargetSel", "server_planned");
+  await p.evaluate(() => { document.getElementById("uploadGarminChk").checked = true; });
+  await p.click("#uploadSubmitBtn");
+  await p.waitForSelector("#gpxTrackPicker");
+  await p.locator('#gpxTrackPicker input[type="checkbox"]').nth(1).check();
+  await p.check('input[name="gpxMergeMode"][value="merge"]');
+  await p.click("#uploadSubmitBtn");
+  await p.waitForFunction(() => /Ništa nije uvezeno/.test(document.getElementById("uploadStatus").innerText));
+  assert.match(asked, /Garmin/);
+  assert.equal(merges, 0);
+});
 console.log("ok - selfhosted 13: spajanje ruta iz GPX-a u pregledniku ne broji razmak i poštuje upisani naziv");
 
 assert.deepEqual(errors, [], `JS greške u self-hosted testu: ${errors.join("; ")}`);

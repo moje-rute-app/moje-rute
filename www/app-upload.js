@@ -81,11 +81,38 @@
       const merge = Boolean(indices.length >= 2 && mergeRadio && mergeRadio.value === "merge");
       return { indices, merge };
     }
+    // Spajanje udaljenih ruta: upozori prije uvoza i dopusti odustajanje (isti prag od 3 km kao kod uvoza).
+    function confirmMergeGaps(indices, toGarmin) {
+      const picker = document.getElementById("gpxTrackPicker");
+      const byIndex = new Map(((picker && picker._tracks) || []).map((t) => [t.index, t]));
+      let maxKm = 0;
+      for (let i = 1; i < indices.length; i++) {
+        const a = byIndex.get(indices[i - 1]), b = byIndex.get(indices[i]);
+        if (a && b && Array.isArray(a.end) && Array.isArray(b.start)) maxKm = Math.max(maxKm, computePointsKm([a.end, b.start]));
+      }
+      if (maxKm <= 3) return true;
+      const gap = fmtDist(maxKm, 1);
+      const ok = confirm(toGarmin
+        ? tr(
+          `Odabrane rute nisu povezane, najveći razmak je ${gap}. U aplikaciji će ostati odvojeni dijelovi, ali će ih Garmin spojiti ravnom crtom i uračunati razmak u duljinu.\n\nSvejedno spojiti?`,
+          `The selected routes are not connected, the largest gap is ${gap}. The app will keep the parts separate, but Garmin will join them with a straight line and count the gap as distance.\n\nMerge anyway?`
+        )
+        : tr(
+          `Odabrane rute nisu povezane, najveći razmak je ${gap}. Na karti će ostati odvojeni dijelovi.\n\nSvejedno spojiti?`,
+          `The selected routes are not connected, the largest gap is ${gap}. They will stay separate parts on the map.\n\nMerge anyway?`
+        ));
+      if (!ok) {
+        uploadStatus.style.color = "var(--amber)";
+        uploadStatus.textContent = tr("Ništa nije uvezeno. Odaberi druge rute ili zasebni uvoz.", "Nothing was imported. Select other routes or import them separately.");
+      }
+      return ok;
+    }
     function renderGpxTrackPicker(tracks) {
       clearGpxTrackPicker();
       if (!uploadStatus || !uploadStatus.parentNode) return;
       const box = document.createElement("div");
       box.id = "gpxTrackPicker";
+      box._tracks = tracks;
       box.style.cssText = "margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;background:var(--card-bg,transparent);";
       const _fd = typeof fmtDist === "function" ? fmtDist : (k, d = 2) => `${Number(k || 0).toFixed(d)} km`;
       const note = document.createElement("div");
@@ -550,6 +577,7 @@
             shouldClose = false;
             return;
           }
+          if (mergePicked && !confirmMergeGaps(pickedIndices, wantedGarmin)) return;
           const indicesToSend = mergePicked ? [null] : (pickedIndices.length ? pickedIndices : [null]);
           const savedResults = [];
           const savedIndices = [];
@@ -695,6 +723,7 @@
                     shouldClose = false;
                     return;
                   }
+                  if (pickerSel.merge && !confirmMergeGaps(pickerSel.indices, false)) return;
                   gpxSelection = pickerSel;
                 } else {
                   const xmlTxt = new TextDecoder().decode(new Uint8Array(buf));
