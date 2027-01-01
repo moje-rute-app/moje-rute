@@ -1637,10 +1637,37 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._send_json(413, {"ok": False, "error": "Datoteka prelazi limit od 15 MB"})
                 return
             ext = Path(filename).suffix.lower()
+            part_starts: set[int] = set()
             if ext == ".gpx":
                 track_index = body.get("track_index")
+                track_indices = body.get("track_indices")
+                merge_tracks = body.get("merge") is True
                 gpx_tracks = parse_gpx_tracks(raw)
-                if track_index is not None:
+                if track_index is not None and track_indices is not None:
+                    self._send_json(400, {"ok": False, "error": "Navedi ili track_index ili track_indices, ne oboje"})
+                    return
+                if track_indices is not None:
+                    if (
+                        not isinstance(track_indices, list)
+                        or not track_indices
+                        or any(not isinstance(i, int) or isinstance(i, bool) or not (0 <= i < len(gpx_tracks)) for i in track_indices)
+                        or len(set(track_indices)) != len(track_indices)
+                    ):
+                        self._send_json(400, {"ok": False, "error": "Neispravan odabir ruta (track_indices)"})
+                        return
+                    if len(track_indices) == 1:
+                        pts, parsed_name = gpx_tracks[track_indices[0]]
+                    elif not merge_tracks:
+                        self._send_json(400, {"ok": False, "error": "Za spajanje više ruta u jedan zapis postavi merge: true"})
+                        return
+                    else:
+                        pts = []
+                        for i in track_indices:
+                            if pts:
+                                part_starts.add(len(pts))
+                            pts.extend(gpx_tracks[i][0])
+                        parsed_name = gpx_tracks[track_indices[0]][1]
+                elif track_index is not None:
                     if not isinstance(track_index, int) or isinstance(track_index, bool) or not (0 <= track_index < len(gpx_tracks)):
                         self._send_json(400, {"ok": False, "error": "Neispravan odabir rute (track_index)"})
                         return
@@ -1657,6 +1684,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                             "name": tname or f"Ruta #{idx + 1}",
                             "pts": len(tpts),
                             "km": tkm,
+                            "start": [tpts[0][0], tpts[0][1]],
+                            "end": [tpts[-1][0], tpts[-1][1]],
                         })
                     self._send_json(
                         400,
@@ -1698,7 +1727,9 @@ class ApiHandler(BaseHTTPRequestHandler):
             return
 
         route_name = custom_name or parsed_name or Path(filename).stem
-        km = round(sum(hav((pts[i][0], pts[i][1]), (pts[i + 1][0], pts[i + 1][1])) for i in range(len(pts) - 1)) / 1000.0, 2)
+        steps = [hav((pts[i - 1][0], pts[i - 1][1]), (pts[i][0], pts[i][1])) for i in range(1, len(pts))]
+        # Razmak između spojenih ruta veći od 3 km nije dio rute (sync ih na karti ostavlja odvojene).
+        km = round(sum(d for i, d in enumerate(steps, 1) if not (i in part_starts and d > 3000.0)) / 1000.0, 2)
         gpx_bytes = to_gpx_bytes(route_name, pts)
         target_digest = hashlib.sha256(gpx_bytes).digest()
 
