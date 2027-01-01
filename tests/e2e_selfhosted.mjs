@@ -5,7 +5,7 @@
 // Pokretanje:
 //   VENDOR_DIR=/put/do/node_modules node tests/e2e_selfhosted.mjs
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
@@ -531,6 +531,72 @@ for (const [mode, rx] of [["warning", /^Obrađeno 2 rute · Identična/], ["abor
   });
 }
 console.log("ok - selfhosted 11c: upozorenje i prekid mreže kod više ruta imaju točnu poruku");
+
+// 12. Brisanje Garmin rute iz sučelja: pravi server i sync, lažna garminconnect biblioteka (nikad pravi Garmin)
+{
+  const fakeDir = path.join(baseDir, "fake_py");
+  const delLog = path.join(baseDir, "garmin_deleted.log");
+  const coursesDir = path.join(baseDir, "courses_gpx");
+  fs.mkdirSync(fakeDir, { recursive: true });
+  fs.writeFileSync(path.join(fakeDir, "garminconnect.py"), `class GarminConnectConnectionError(Exception): pass
+class Garmin:
+    def __init__(self, *a, **k): pass
+    def login(self, *a, **k): pass
+    def delete_course(self, cid):
+        with open(${JSON.stringify(delLog)}, "a") as f: f.write(f"{cid}\\n")
+`);
+  fs.mkdirSync(path.join(baseDir, ".garminconnect"), { recursive: true });
+  fs.writeFileSync(path.join(baseDir, ".garminconnect", "garmin_tokens.json"), "{}");
+  fs.mkdirSync(coursesDir, { recursive: true });
+  const ids = [7001, 7002];
+  for (const id of ids) {
+    // Različite trase, da ih sync ne spoji kao duplikate
+    fs.writeFileSync(path.join(coursesDir, `course_${id}.gpx`), GPX.replaceAll('lon="15.', `lon="1${id - 6995}.`));
+  }
+  fs.writeFileSync(path.join(coursesDir, "courses_index.json"), JSON.stringify(ids.map((id) => ({ courseId: id, courseName: `Course ${id}` }))));
+  fs.writeFileSync(path.join(baseDir, "routes_config.json"), JSON.stringify({ mtb_planning_course_ids: ["7002"] }));
+  process.env.PYTHONPATH = fakeDir;
+  apiProc.kill();
+  apiPort = await getFreePort();
+  apiProc = await startApi(apiPort, TOKEN_2);
+  const sync = spawnSync(PY, [path.join(baseDir, "sync_garmin_map.py"), "--base-dir", baseDir, "--planned-only"], { encoding: "utf8" });
+  assert.equal(sync.status, 0, sync.stderr);
+
+  await withFreshPage(async (p) => {
+    let accept = false;
+    let asked = "";
+    p.on("dialog", (d) => {
+      if (d.type() === "prompt") return d.accept(TOKEN_2).catch(() => {});
+      asked = d.message();
+      return (accept ? d.accept() : d.dismiss()).catch(() => {});
+    });
+    let posts = 0;
+    p.on("request", (r) => { if (r.url().includes("/api/delete-planned")) posts++; });
+    await p.goto(`${PROXY_ORIGIN}/index.html`);
+    await p.waitForFunction(() => serverAuthRequired === true);
+    await p.click("#homeApiTokenBtn");
+    await p.waitForFunction(() => serverTokenValid === true && serverHealth && serverHealth.garmin_connected === true);
+    const open = (id) => p.evaluate((rid) => selectTrack(window.GARMIN_MAP_DATA.planned.find((t) => t.id === rid), false), id);
+
+    await open("course_7002");
+    assert.equal(await p.locator("#delPlanBtn").isVisible(), false, "zaštićena ruta ne smije imati gumb za brisanje");
+
+    await open("course_7001");
+    await p.click("#delPlanBtn");
+    assert.match(asked, /Garmin Connecta/);
+    assert.equal(posts, 0, "odustajanje ne smije poslati zahtjev");
+
+    accept = true;
+    const [resp] = await Promise.all([p.waitForResponse((r) => r.url().includes("/api/delete-planned")), p.click("#delPlanBtn")]);
+    assert.equal(resp.status(), 200);
+    await p.waitForFunction(() => !window.GARMIN_MAP_DATA.planned.some((t) => t.id === "course_7001"));
+    assert.ok(await p.evaluate(() => window.GARMIN_MAP_DATA.planned.some((t) => t.id === "course_7002")));
+  });
+  assert.equal(fs.readFileSync(delLog, "utf8"), "7001\n");
+  assert.ok(fs.existsSync(path.join(coursesDir, "trash", "course_7001.gpx")));
+  assert.ok(!fs.existsSync(path.join(coursesDir, "course_7001.gpx")));
+}
+console.log("ok - selfhosted 12: brisanje Garmin rute traži potvrdu, ostavlja kopiju i čuva zaštićenu rutu");
 
 assert.deepEqual(errors, [], `JS greške u self-hosted testu: ${errors.join("; ")}`);
 

@@ -3775,3 +3775,13 @@ test("Duplikati pri uvozu: planirana ruta prepoznaje se po trasi, ne po trenutku
   const ride = { ...plan, c: "bike_mtb", dur: 600 };
   assert.equal(ctx.f([{ ...ride, d: "2026-06-02" }], [ride]).unique.length, 1);
 });
+
+test("delPlanBtn: Garmin Connect ruta zahtijeva self-hosted + garmin_connected i poštuje zaštićene rute", () => {
+  const routesSrc = fs.readFileSync(path.join(ROOT, "www", "app-routes.js"), "utf8");
+  const uploadSrc = fs.readFileSync(path.join(ROOT, "www", "app-upload.js"), "utf8");
+  assert.ok(routesSrc.includes('t.id.startsWith("course_")'), "Nedostaje provjera course_ za delPlanBtn");
+  assert.ok(routesSrc.includes("serverHealth.garmin_connected === true"), "Brisanje Garmin rute mora provjeriti garmin_connected");
+  assert.ok(routesSrc.includes('t.src !== "Garmin Explore / MTB Planning"'), "Zaštićene mtb_planning rute ne smiju prikazati gumb za brisanje");
+  assert.ok(uploadSrc.includes("delete_garmin: true"), "Upload handler mora poslati izričiti delete_garmin: true");
+  assert.ok(uploadSrc.includes("res.garmin_deleted"), "Handler mora razlikovati slučaj kad je Garmin već obrisao rutu");
+});
