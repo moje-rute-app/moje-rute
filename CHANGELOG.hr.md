@@ -20,6 +20,7 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 - **Brži prvi start:** 3D biblioteke (MapLibre, Three.js) učitavaju se tek kad otvoriš **3D Kocku** ili **Flyover**. Za prvo otvaranje 3D prikaza zato treba mreža.
 
 ### Popravci
+- **Uvoz višetragovnog GPX-a u preglednik:** GPX datoteka s više `<trk>` ili `<rte>` zapisa bez vremenskih oznaka sada se uvozi kao zasebne rute (s vlastitim `<name>` ili nazivom datoteke i rednim brojem) umjesto spajanja u jednu rutu s ravnim skokom između tragova. Datoteke s vremenskim oznakama i više `<trkseg>` unutar istog `<trk>` zadržavaju postojeće ponašanje.
 - **Sinkronizacija Garmin planiranih ruta (`courses`):** brzi sync (`--latest`) sada osvježava i planirane rute s Garmin Connecta (dodane, obrisane i preimenovane, usporedbom s objavljenim `tracks_data.js`), ne ruši se na neočekivanom ili praznom odgovoru Garmina, a rute navedene u `mtb_planning_course_ids` ostaju u Planirano iz lokalne arhive i ako ih obrišeš na Garmin Connectu (dok ne ukloniš ID iz konfiguracije).
 - **Loš signal:** kad mreža visi umjesto da padne, aplikacija se nakon najviše nekoliko sekundi otvori iz spremljene verzije. Prije je čekala bez kraja.
 - **Engleski prijevod:** poruke koje su i na engleskom sučelju ostajale na hrvatskom sada su prevedene: učitavanje i promjena podloge u 3D Kocki, sinkronizacija s Garminom, GPS greške u navigaciji, zone pulsa te greške prijave i Google Drivea.

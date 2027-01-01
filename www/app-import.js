@@ -256,19 +256,7 @@
       return Boolean(cr && low === cr);
     }
 
-    function parseGpxText(xmlText, fallbackName, sportOverride, targetMode) {
-      const doc = new DOMParser().parseFromString(xmlText, "application/xml");
-      const creator = doc.documentElement ? (doc.documentElement.getAttribute("creator") || "") : "";
-      const trkNode = doc.querySelector("trk > name, rte > name");
-      const metaNode = doc.querySelector("metadata > name");
-      const trkName = trkNode ? trkNode.textContent.trim() : "";
-      const metaName = metaNode ? metaNode.textContent.trim() : "";
-      const rawName = trkName || (!isGenericRouteName(metaName, creator) ? metaName : "") || fallbackName;
-      const typeNode = doc.querySelector("trk > type");
-      const sport = sportOverride || (typeNode && typeNode.textContent.trim()) || "";
-      let nodes = Array.from(doc.querySelectorAll("trkpt"));
-      if (!nodes.length) nodes = Array.from(doc.querySelectorAll("rtept"));
-      if (!nodes.length) nodes = Array.from(doc.querySelectorAll("wpt"));
+    function extractGpxPointData(nodes) {
       const pts = [], eles = [], hrs = [], times = [];
       nodes.forEach(pt => {
         const lat = parseFloat(pt.getAttribute("lat")), lon = parseFloat(pt.getAttribute("lon"));
@@ -281,8 +269,83 @@
         const hrEl = pt.getElementsByTagNameNS("*", "hr")[0] || pt.querySelector("hr");
         hrs.push(hrEl ? parseInt(hrEl.textContent, 10) : 0);
       });
+      return { pts, eles, hrs, times };
+    }
+
+    function parseGpxText(xmlText, fallbackName, sportOverride, targetMode, fileFallbackName = fallbackName) {
+      const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+      const creator = doc.documentElement ? (doc.documentElement.getAttribute("creator") || "") : "";
       const metaTimeEl = doc.querySelector("metadata > time");
       const fallbackDateMs = metaTimeEl ? Date.parse(metaTimeEl.textContent) : null;
+      const directTagText = (el, tag) => {
+        if (el && el.children && el.children.length) {
+          for (let i = 0; i < el.children.length; i++) {
+            const ch = el.children[i];
+            const ln = String(ch.localName || ch.tagName || "").toLowerCase();
+            if (ln === tag) return ch.textContent ? ch.textContent.trim() : "";
+          }
+          return "";
+        }
+        const n = el && typeof el.querySelector === "function" ? el.querySelector(tag) : null;
+        return n && n.textContent ? n.textContent.trim() : "";
+      };
+      const splitMultiIfUntimed = (groupTag, ptTag, allPtNodes) => {
+        const groups = Array.from(doc.querySelectorAll(groupTag));
+        if (groups.length <= 1) return null;
+        const hasAnyTime = allPtNodes.some(pt => {
+          const tEl = pt.querySelector("time");
+          return Boolean(tEl && Number.isFinite(Date.parse(tEl.textContent)));
+        });
+        if (hasAnyTime) return null;
+        const valid = [];
+        for (const el of groups) {
+          const data = extractGpxPointData(Array.from(el.querySelectorAll(ptTag)));
+          if (data.pts.length >= 2) valid.push({ el, data });
+        }
+        if (valid.length <= 1) return null;
+        const baseFallback = String(fileFallbackName || fallbackName || "GPX").trim();
+        return valid.map((item, idx) => {
+          const ownName = directTagText(item.el, "name");
+          const ownType = directTagText(item.el, "type");
+          const gName = ownName || `${baseFallback} ${idx + 1}`;
+          const gSport = sportOverride || ownType || "";
+          return finalizeParsedRoute({
+            name: gName,
+            pts: item.data.pts,
+            eles: item.data.eles,
+            hrs: item.data.hrs,
+            times: item.data.times,
+            sportRaw: gSport,
+            srcName: "GPX",
+            targetMode,
+            fallbackDateMs
+          });
+        });
+      };
+
+      const trkPtNodes = Array.from(doc.querySelectorAll("trkpt"));
+      if (trkPtNodes.length) {
+        const multiTrk = splitMultiIfUntimed("trk", "trkpt", trkPtNodes);
+        if (multiTrk) return multiTrk;
+      } else {
+        const rtePtNodes = Array.from(doc.querySelectorAll("rtept"));
+        if (rtePtNodes.length) {
+          const multiRte = splitMultiIfUntimed("rte", "rtept", rtePtNodes);
+          if (multiRte) return multiRte;
+        }
+      }
+
+      const trkNode = doc.querySelector("trk > name, rte > name");
+      const metaNode = doc.querySelector("metadata > name");
+      const trkName = trkNode ? trkNode.textContent.trim() : "";
+      const metaName = metaNode ? metaNode.textContent.trim() : "";
+      const rawName = trkName || (!isGenericRouteName(metaName, creator) ? metaName : "") || fallbackName;
+      const typeNode = doc.querySelector("trk > type");
+      const sport = sportOverride || (typeNode && typeNode.textContent.trim()) || "";
+      let nodes = trkPtNodes;
+      if (!nodes.length) nodes = Array.from(doc.querySelectorAll("rtept"));
+      if (!nodes.length) nodes = Array.from(doc.querySelectorAll("wpt"));
+      const { pts, eles, hrs, times } = extractGpxPointData(nodes);
       return [finalizeParsedRoute({ name: rawName, pts, eles, hrs, times, sportRaw: sport, srcName: "GPX", targetMode, fallbackDateMs })];
     }
 
@@ -1038,7 +1101,8 @@
 
     async function parseAnyRouteFile(fileName, arrayBuffer, customName, sportOverride, targetMode, opts = {}) {
       const lower = fileName.toLowerCase();
-      const baseName = customName || fileName.replace(/\.(gpx|kml|kmz|tcx|fit|zip|json)(\.gz)?$/i, "");
+      const fileBaseName = fileName.replace(/\.(gpx|kml|kmz|tcx|fit|zip|json)(\.gz)?$/i, "");
+      const baseName = customName || fileBaseName;
       const forceOverride = Boolean(opts && opts.forceSportOverride);
       const stats = (opts && opts.stats && typeof opts.stats === "object") ? opts.stats : null;
       const zipDepth = Number((opts && opts.zipDepth) || 0);
@@ -1106,7 +1170,7 @@
             const parsed = await parseAnyRouteFile(itemName, itemBuf, singleCustom, itemSport, targetMode, itemOpts);
             for (const r of parsed) {
               if (stravaMeta) {
-                if (stravaMeta.name && !singleCustom) r.n = stravaMeta.name;
+                if (stravaMeta.name && !singleCustom && parsed.length === 1) r.n = stravaMeta.name;
                 if (stravaMeta.commute && r.c !== "planned") {
                   r.cm = 1;
                   r.cm_src = "manual";
@@ -1151,7 +1215,7 @@
       }
       if (lower.endsWith(".tcx")) return parseTcxText(txt, baseName, sportOverride, targetMode);
       if (lower.endsWith(".kml")) return parseKmlText(txt, baseName, sportOverride, targetMode);
-      return parseGpxText(txt, baseName, sportOverride, targetMode);
+      return parseGpxText(txt, baseName, sportOverride, targetMode, fileBaseName);
     }
 
     function applyMergedTracks() {

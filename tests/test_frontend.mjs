@@ -3523,3 +3523,234 @@ test("Nazivi koraka sinkronizacije s poslužitelja imaju engleski prijevod", () 
   assert.ok(stages.size >= 4);
   for (const s of stages) assert.ok(src.includes(`"${s}": "`), `Nema prijevoda za korak: ${s}`);
 });
+
+test("parseGpxText / parseAnyRouteFile: višetragovni GPX bez vremena u pregledniku", async () => {
+  const { script } = extractInlineAppScript();
+  const extractBlock = (startMarker, endMarker) => {
+    const i0 = script.indexOf(startMarker);
+    const i1 = script.indexOf(endMarker, i0);
+    assert.ok(i0 >= 0 && i1 > i0, `Nedostaje blok ${startMarker}..${endMarker}`);
+    return script.slice(i0, i1);
+  };
+
+  const finalizeSlice = extractBlock("function finalizeParsedRoute(", "function parseTcxText(");
+  const dedupSlice = extractBlock("function buildRouteImportDedupKey(", "function cleanGarminFileRouteName(");
+  const parseAnySlice = extractBlock("async function parseAnyRouteFile(", "function applyMergedTracks(");
+
+  const parsePoints = (xml, tag) => {
+    const re = new RegExp(`<${tag}\\s+lat="([^"]+)"\\s+lon="([^"]+)"[^>]*>([\\s\\S]*?)<\\/${tag}>`, "gi");
+    return [...xml.matchAll(re)].map((m) => ({
+      getAttribute: (k) => (k === "lat" ? m[1] : k === "lon" ? m[2] : null),
+      getElementsByTagNameNS: () => [],
+      querySelector: (sel) => {
+        if (sel === "ele") { const e = m[3].match(/<ele>([^<]+)<\/ele>/i); return e ? { textContent: e[1] } : null; }
+        if (sel === "time") { const t = m[3].match(/<time>([^<]+)<\/time>/i); return t ? { textContent: t[1] } : null; }
+        return null;
+      }
+    }));
+  };
+  const directChildTag = (xml, tag) => {
+    // Ukloni ugniježđene segmente/točke da dohvatimo samo <name>/<type> iz samog <trk>/<rte>
+    const shallow = xml.replace(/<(trkseg|trkpt|rtept|wpt)\b[\s\S]*?<\/\1>/gi, "");
+    const m = shallow.match(new RegExp(`<${tag}>([\\s\\S]*?)<\\/${tag}>`, "i"));
+    return m ? m[1].trim() : "";
+  };
+  const makeGroupEl = (inner, ptTag) => {
+    const pts = parsePoints(inner, ptTag);
+    const name = directChildTag(inner, "name");
+    const type = directChildTag(inner, "type");
+    const children = [];
+    if (name) children.push({ localName: "name", tagName: "name", textContent: name });
+    if (type) children.push({ localName: "type", tagName: "type", textContent: type });
+    return {
+      children,
+      querySelector: (sel) => {
+        if (sel === "name") return name ? { textContent: name } : null;
+        if (sel === "type") return type ? { textContent: type } : null;
+        return null;
+      },
+      querySelectorAll: (sel) => (sel === ptTag ? pts : [])
+    };
+  };
+
+  class MockXmlParser {
+    parseFromString(txt) {
+      const trks = [...txt.matchAll(/<trk\b[^>]*>([\s\S]*?)<\/trk>/gi)].map((m) => makeGroupEl(m[1], "trkpt"));
+      const rtes = [...txt.matchAll(/<rte\b[^>]*>([\s\S]*?)<\/rte>/gi)].map((m) => makeGroupEl(m[1], "rtept"));
+      const trkpts = parsePoints(txt, "trkpt");
+      const rtepts = parsePoints(txt, "rtept");
+      const wpts = parsePoints(txt, "wpt");
+      return {
+        documentElement: { getAttribute: () => "" },
+        querySelector: (sel) => {
+          if (sel === "metadata > time") return null;
+          if (sel === "metadata > name") {
+            const mm = txt.match(/<metadata\b[^>]*>[\s\S]*?<name>([^<]+)<\/name>[\s\S]*?<\/metadata>/i);
+            return mm ? { textContent: mm[1].trim() } : null;
+          }
+          if (sel === "trk > name, rte > name") {
+            const first = trks[0] || rtes[0];
+            return first ? first.querySelector("name") : null;
+          }
+          if (sel === "trk > type") return trks[0] ? trks[0].querySelector("type") : null;
+          return null;
+        },
+        querySelectorAll: (sel) => {
+          if (sel === "trk") return trks;
+          if (sel === "rte") return rtes;
+          if (sel === "trkpt") return trkpts;
+          if (sel === "rtept") return rtepts;
+          if (sel === "wpt") return wpts;
+          return [];
+        }
+      };
+    }
+  }
+
+  const ctx = vm.createContext({
+    Math, Number, String, Array, Object, Date, Map, Set, RegExp, Error, JSON, Promise,
+    TextDecoder, Uint8Array, ArrayBuffer,
+    DOMParser: MockXmlParser,
+    tr: (hr) => hr,
+    APP_LANG: "hr",
+    mapSportToCat: (_raw, _km, _spd, mode) => mode === "planned" ? { c: "planned", ty: "mountain_biking" } : { c: "bike_mtb", ty: "mountain_biking" },
+    computeCommuteFlag: () => 0,
+    trimPointsWithPrivacyZones: (pts) => pts,
+    encodePolyline: () => "poly",
+    getEffectiveBrowserPrivacyZones: () => [],
+    trimPolylineWithZones: (p) => p,
+    cleanGarminFileRouteName: (n) => n,
+    sanitizeImportedTrack: (x) => x,
+    detectUploadTypeFromXml: () => null,
+    parseTcxText: () => [],
+    parseKmlText: () => [],
+    parseFitBuffer: () => [],
+    gunzipBuffer: async (b) => b,
+    iterateZipEntries: async () => 0
+  });
+  vm.runInContext(
+    `${finalizeSlice}\n${dedupSlice}\n${parseAnySlice}\n` +
+      `this.parseGpxText = parseGpxText;\n` +
+      `this.parseAnyRouteFile = parseAnyRouteFile;\n` +
+      `this.filterDuplicateImportedRoutes = filterDuplicateImportedRoutes;`,
+    ctx
+  );
+
+  // 1) Dva <trk> bez vremena -> 2 zasebne rute s točnim nazivima, duljinama i različitim ID-evima
+  const gpxTwoTrksNoTime = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1">
+  <trk><name>Ruta A</name><trkseg>
+    <trkpt lat="45.8000" lon="15.9000"></trkpt>
+    <trkpt lat="45.8100" lon="15.9000"></trkpt>
+  </trkseg></trk>
+  <trk><name>Ruta B</name><trkseg>
+    <trkpt lat="45.9000" lon="15.9000"></trkpt>
+    <trkpt lat="45.9100" lon="15.9000"></trkpt>
+  </trkseg></trk>
+</gpx>`;
+  const bufTwo = new TextEncoder().encode(gpxTwoTrksNoTime).buffer;
+  const rTwo = await ctx.parseAnyRouteFile("dvije.gpx", bufTwo, "", "", "planned");
+  assert.equal(rTwo.length, 2, "Dva <trk> bez vremena moraju vratiti 2 rute");
+  assert.equal(rTwo[0].n, "Ruta A");
+  assert.equal(rTwo[1].n, "Ruta B");
+  assert.ok(Math.abs(rTwo[0].km - 1.11) < 0.05, `Očekivano ~1.11 km za Rutu A, dobiveno ${rTwo[0].km}`);
+  assert.ok(Math.abs(rTwo[1].km - 1.11) < 0.05, `Očekivano ~1.11 km za Rutu B, dobiveno ${rTwo[1].km}`);
+  assert.notEqual(rTwo[0].id, rTwo[1].id, "Svaka ruta mora imati svoj jedinstveni ID");
+
+  // 2) Ponovni uvoz iste datoteke -> 0 novih ruta
+  const dedup = ctx.filterDuplicateImportedRoutes(
+    await ctx.parseAnyRouteFile("dvije.gpx", bufTwo, "", "", "planned"),
+    rTwo
+  );
+  assert.equal(dedup.unique.length, 0, "Ponovni uvoz ne smije dodati duplikate");
+  assert.equal(dedup.duplicates, 2);
+
+  // 3) Dva <trk> bez <name> i s upisanim customName -> koristi naziv datoteke + redni broj
+  const gpxUnnamed = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1">
+  <trk><trkseg>
+    <trkpt lat="45.8000" lon="15.9000"></trkpt>
+    <trkpt lat="45.8100" lon="15.9000"></trkpt>
+  </trkseg></trk>
+  <trk><trkseg>
+    <trkpt lat="45.8200" lon="15.9000"></trkpt>
+    <trkpt lat="45.8350" lon="15.9000"></trkpt>
+  </trkseg></trk>
+</gpx>`;
+  const rUnnamed = await ctx.parseAnyRouteFile("tura.gpx", new TextEncoder().encode(gpxUnnamed).buffer, "Korisnički naziv", "", "planned");
+  assert.equal(rUnnamed.length, 2);
+  assert.equal(rUnnamed[0].n, "tura 1");
+  assert.equal(rUnnamed[1].n, "tura 2");
+
+  // 4) Dva <trk> s vremenom -> ostaje 1 spojena ruta
+  const gpxWithTime = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1">
+  <trk><name>Vožnja</name><trkseg>
+    <trkpt lat="45.8000" lon="15.9000"><time>2026-06-01T08:00:00Z</time></trkpt>
+    <trkpt lat="45.8100" lon="15.9000"><time>2026-06-01T08:05:00Z</time></trkpt>
+  </trkseg></trk>
+  <trk><name>Vožnja 2</name><trkseg>
+    <trkpt lat="45.8200" lon="15.9000"><time>2026-06-01T08:10:00Z</time></trkpt>
+    <trkpt lat="45.8300" lon="15.9000"><time>2026-06-01T08:15:00Z</time></trkpt>
+  </trkseg></trk>
+</gpx>`;
+  const rTimed = ctx.parseGpxText(gpxWithTime, "voznja", "", "completed");
+  assert.equal(rTimed.length, 1, "Dva <trk> s vremenskim oznakama moraju ostati 1 ruta");
+  assert.equal(rTimed[0].pts, 4);
+
+  // 5) Jedan <trk> s dva <trkseg> -> ostaje 1 ruta
+  const gpxTwoSegs = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1">
+  <trk><name>Dva segmenta</name>
+    <trkseg>
+      <trkpt lat="45.8000" lon="15.9000"></trkpt>
+      <trkpt lat="45.8100" lon="15.9000"></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="45.8150" lon="15.9000"></trkpt>
+      <trkpt lat="45.8200" lon="15.9000"></trkpt>
+    </trkseg>
+  </trk>
+</gpx>`;
+  const rSegs = ctx.parseGpxText(gpxTwoSegs, "seg", "", "planned");
+  assert.equal(rSegs.length, 1, "Jedan <trk> s dva <trkseg> mora ostati 1 ruta");
+  assert.equal(rSegs[0].pts, 4);
+
+  // 6) Dva <rte> bez trkpt i bez vremena -> 2 rute
+  const gpxTwoRtes = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1">
+  <rte><name>Plan 1</name>
+    <rtept lat="45.8000" lon="15.9000"></rtept>
+    <rtept lat="45.8100" lon="15.9000"></rtept>
+  </rte>
+  <rte><name>Plan 2</name>
+    <rtept lat="45.8500" lon="15.9000"></rtept>
+    <rtept lat="45.8600" lon="15.9000"></rtept>
+  </rte>
+</gpx>`;
+  const rRtes = ctx.parseGpxText(gpxTwoRtes, "plan", "", "planned");
+  assert.equal(rRtes.length, 2, "Dva <rte> bez trkpt i bez vremena moraju vratiti 2 rute");
+  assert.equal(rRtes[0].n, "Plan 1");
+  assert.equal(rRtes[1].n, "Plan 2");
+
+  // 7) GPX s i trkpt i rtept -> vrijedi samo trkpt
+  const gpxMixed = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1">
+  <trk><name>Trag</name><trkseg>
+    <trkpt lat="45.8000" lon="15.9000"></trkpt>
+    <trkpt lat="45.8100" lon="15.9000"></trkpt>
+  </trkseg></trk>
+  <rte><name>R1</name>
+    <rtept lat="45.8200" lon="15.9000"></rtept>
+    <rtept lat="45.8300" lon="15.9000"></rtept>
+  </rte>
+  <rte><name>R2</name>
+    <rtept lat="45.8400" lon="15.9000"></rtept>
+    <rtept lat="45.8500" lon="15.9000"></rtept>
+  </rte>
+</gpx>`;
+  const rMixed = ctx.parseGpxText(gpxMixed, "mixed", "", "planned");
+  assert.equal(rMixed.length, 1, "Ako postoje trkpt i rtept, vrijedi samo trkpt");
+  assert.equal(rMixed[0].n, "Trag");
+  assert.equal(rMixed[0].pts, 2);
+});
