@@ -598,6 +598,39 @@ class Garmin:
 }
 console.log("ok - selfhosted 12: brisanje Garmin rute traži potvrdu, ostavlja kopiju i čuva zaštićenu rutu");
 
+// 13. Spajanje ruta iz GPX-a u pregledniku: razmak ne ulazi u duljinu, naziv vrijedi za jednu i za spojenu rutu
+{
+  const trk = (n, la) => `<trk><name>${n}</name><trkseg>${[0, 1, 2].map((i) => `<trkpt lat="${la + i * 0.01}" lon="${15.9 + i * 0.01}"></trkpt>`).join("")}</trkseg></trk>`;
+  const gpx = `<?xml version="1.0"?><gpx version="1.1" creator="t">${trk("Daleka A", 45.1)}${trk("Daleka B", 45.5)}</gpx>`;
+  for (const [merge, kmMin, kmMax, parts] of [[true, 5.3, 5.6, 2], [false, 2.6, 2.8, 1]]) {
+    await withFreshPage(async (p) => {
+      await p.goto(`${PROXY_ORIGIN}/index.html`);
+      await p.click("#homeUploadBtn");
+      await p.waitForSelector("#uploadModal.open");
+      await p.setInputFiles("#uploadFileInput", { name: "daleke.gpx", mimeType: "application/gpx+xml", buffer: Buffer.from(gpx, "utf8") });
+      await p.selectOption("#uploadTargetSel", "idb_planned");
+      await p.click("#uploadSubmitBtn");
+      await p.waitForSelector("#gpxTrackPicker");
+      const boxes = p.locator('#gpxTrackPicker input[type="checkbox"]');
+      if (merge) {
+        await boxes.nth(1).check();
+        await p.check('input[name="gpxMergeMode"][value="merge"]');
+      } else {
+        assert.equal(await p.locator("#gpxMergeModeWrap").isVisible(), false);
+      }
+      await p.fill("#uploadNameInput", "Moj naziv");
+      await p.click("#uploadSubmitBtn");
+      await p.waitForFunction(() => LOCAL_ROUTES.length > 0);
+      const rows = await p.evaluate(() => LOCAL_ROUTES.map((r) => ({ n: r.n, km: r.km, parts: Array.isArray(r.p) ? r.p.length : 1 })));
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].n, "Moj naziv");
+      assert.equal(rows[0].parts, parts);
+      assert.ok(rows[0].km > kmMin && rows[0].km < kmMax, `duljina ${rows[0].km}`);
+    });
+  }
+}
+console.log("ok - selfhosted 13: spajanje ruta iz GPX-a u pregledniku ne broji razmak i poštuje upisani naziv");
+
 assert.deepEqual(errors, [], `JS greške u self-hosted testu: ${errors.join("; ")}`);
 
 await browser.close();

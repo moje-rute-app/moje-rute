@@ -1637,6 +1637,7 @@ class ApiHandler(BaseHTTPRequestHandler):
                 self._send_json(413, {"ok": False, "error": "Datoteka prelazi limit od 15 MB"})
                 return
             ext = Path(filename).suffix.lower()
+            part_starts: set[int] = set()
             if ext == ".gpx":
                 track_index = body.get("track_index")
                 track_indices = body.get("track_indices")
@@ -1662,6 +1663,8 @@ class ApiHandler(BaseHTTPRequestHandler):
                     else:
                         pts = []
                         for i in track_indices:
+                            if pts:
+                                part_starts.add(len(pts))
                             pts.extend(gpx_tracks[i][0])
                         parsed_name = gpx_tracks[track_indices[0]][1]
                 elif track_index is not None:
@@ -1722,7 +1725,9 @@ class ApiHandler(BaseHTTPRequestHandler):
             return
 
         route_name = custom_name or parsed_name or Path(filename).stem
-        km = round(sum(hav((pts[i][0], pts[i][1]), (pts[i + 1][0], pts[i + 1][1])) for i in range(len(pts) - 1)) / 1000.0, 2)
+        steps = [hav((pts[i - 1][0], pts[i - 1][1]), (pts[i][0], pts[i][1])) for i in range(1, len(pts))]
+        # Razmak između spojenih ruta veći od 3 km nije dio rute (sync ih na karti ostavlja odvojene).
+        km = round(sum(d for i, d in enumerate(steps, 1) if not (i in part_starts and d > 3000.0)) / 1000.0, 2)
         gpx_bytes = to_gpx_bytes(route_name, pts)
         target_digest = hashlib.sha256(gpx_bytes).digest()
 

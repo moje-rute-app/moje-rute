@@ -2649,6 +2649,16 @@ class MultiTrackGpxUploadTests(unittest.TestCase):
         merged_pts, _ = api_server.parse_gpx_bytes((self.base / "planned_gpx" / "Spojena_Marča.gpx").read_bytes())
         self.assertEqual(len(merged_pts), 4)
 
+    def test_upload_merge_far_apart_excludes_gap_from_distance(self) -> None:
+        def trk(lat: float) -> str:
+            return f'<trk><trkseg><trkpt lat="{lat}" lon="15.9"/><trkpt lat="{lat + 0.01}" lon="15.9"/></trkseg></trk>'
+
+        b64 = encode_b64(f'<gpx version="1.1">{trk(45.1)}{trk(45.5)}</gpx>'.encode())
+        with mock.patch.object(api_server, "run_sync_script", return_value={}):
+            code, res = self._post({"filename": "d.gpx", "data_b64": b64, "sync_garmin": False, "track_indices": [0, 1], "merge": True})
+        self.assertEqual(code, 200)
+        self.assertAlmostEqual(res["km"], 2.22, delta=0.05)
+
 
 if __name__ == "__main__":
     unittest.main()

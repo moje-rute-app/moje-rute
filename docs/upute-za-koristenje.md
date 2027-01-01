@@ -75,7 +75,7 @@ Iz Strava arhive čuvaju se nazivi aktivnosti, sport (cesta, gravel, MTB, planin
 ### Što znače polja u prozoru Učitaj
 
 * **Način pohrane:** *Odrađena aktivnost* za nešto što si već prošao, *Planirana ruta* za trasu koju tek planiraš proći (npr. iz Komoota). Kad odabereš jednu `.gpx` ili `.kml` datoteku bez vremenskih oznaka (tipično isplanirana trasa), aplikacija sama predloži *Planirana ruta*. Ako si način pohrane već sam odabrao, prijedlog ga ne mijenja. Želiš je ipak kao odrađenu? Odaberi *Odrađena aktivnost* i upiši datum.
-* **Naziv rute:** upisuješ ga samo kad uvoziš jednu datoteku s jednom rutom. Ako ostane prazno, uzima se naziv iz datoteke. GPX datoteka s više ruta bez vremenskih oznaka u preglednik se uvozi uz popis ruta za odabir; kad označiš dvije ili više, biraš želiš li svaku zasebno ili spojiti u jednu rutu.
+* **Naziv rute:** upisuješ ga samo kad uvoziš jednu datoteku s jednom rutom. Ako ostane prazno, uzima se naziv iz datoteke. GPX datoteka s više ruta bez vremenskih oznaka u preglednik se uvozi uz popis ruta za odabir; kad označiš dvije ili više, biraš želiš li svaku zasebno ili spojiti u jednu rutu. Spajaju se redom iz datoteke; dijelovi udaljeni više od 3 km ostaju odvojeni na karti, a razmak između njih ne ulazi u duljinu.
 * **Tip aktivnosti:** aplikacija sama prepozna sport iz datoteke. Ako ga ručno promijeniš, odabrani sport vrijedi za sve datoteke u tom uvozu, zato za cijelu arhivu ostavi ponuđeni.
 * **Nemaš datoteku pri ruci?** Klikni **Učitaj 3 ogledne rute** da isprobaš aplikaciju. Ogledne rute se ne spremaju na Google Drive, a ukloniš ih gumbom **Ukloni ogledne rute** u kartici **Baza ruta**.
 

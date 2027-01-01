@@ -109,15 +109,19 @@
       return { c: "bike_ride", ty: "cycling" };
     }
 
-    function finalizeParsedRoute({ name, pts, eles, hrs, times, sportRaw, srcName, targetMode, fallbackDateMs = null }) {
+    function finalizeParsedRoute({ name, pts, eles, hrs, times, sportRaw, srcName, targetMode, fallbackDateMs = null, partStarts = [] }) {
       if (!pts || pts.length < 2) throw new Error(typeof tr === "function" ? tr("Datoteka nema dovoljno GPS koordinata", "File does not have enough GPS coordinates") : "Datoteka nema dovoljno GPS koordinata");
       let totalM = 0;
       const toRad = Math.PI / 180;
+      // Spojene rute udaljene više od 3 km ostaju odvojeni dijelovi (isti prag kao sync na poslužitelju).
+      const breaks = [];
       for (let i = 1; i < pts.length; i++) {
         const a = pts[i - 1], b = pts[i];
         const dLat = (b[0] - a[0]) * toRad, dLon = (b[1] - a[1]) * toRad;
         const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toRad) * Math.cos(b[0] * toRad) * Math.sin(dLon / 2) ** 2;
-        totalM += 2 * 6371000 * Math.asin(Math.sqrt(Math.min(1, h)));
+        const stepM = 2 * 6371000 * Math.asin(Math.sqrt(Math.min(1, h)));
+        if (stepM > 3000 && partStarts.includes(i)) { breaks.push(i); continue; }
+        totalM += stepM;
       }
       const km = +(totalM / 1000).toFixed(2);
       let eleGain = 0, mine = null, maxe = null, ep = [];
@@ -210,8 +214,12 @@
       }
       const { c, ty } = mapSportToCat(sportRaw, km, spd, targetMode);
       const cm = c.startsWith("bike_") ? computeCommuteFlag(pts, null, null) : 0;
-      const pubPts = trimPointsWithPrivacyZones(pts);
-      const poly = pubPts.length >= 2 ? encodePolyline(pubPts) : "";
+      const bounds = [0, ...breaks, pts.length];
+      const polys = bounds.slice(1)
+        .map((end, i) => trimPointsWithPrivacyZones(pts.slice(bounds[i], end)))
+        .filter(part => part.length >= 2)
+        .map(part => encodePolyline(part));
+      const poly = polys.length > 1 ? polys : (polys[0] || "");
       const id = (c === "planned" ? "plan_idb_" : "idb_") + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
       const outRoute = {
         id,
@@ -360,15 +368,16 @@
           }
           if (wanted.length) chosen = wanted;
         }
+        const customRaw = (gpxSelection && fallbackName && fallbackName !== fileFallbackName) ? String(fallbackName).trim() : "";
         if (gpxSelection && gpxSelection.merge === true && chosen.length >= 2) {
-          const pts = [], eles = [], hrs = [], times = [];
+          const pts = [], eles = [], hrs = [], times = [], partStarts = [];
           for (const g of chosen) {
+            if (pts.length) partStarts.push(pts.length);
             pts.push(...g.pts);
             eles.push(...g.eles);
             hrs.push(...g.hrs);
             times.push(...g.times);
           }
-          const customRaw = (fallbackName && fallbackName !== fileFallbackName) ? String(fallbackName).trim() : "";
           const mergedName = customRaw || chosen[0].name || baseFallback;
           const mergedSport = sportOverride || chosen[0].type || "";
           return [finalizeParsedRoute({
@@ -380,11 +389,12 @@
             sportRaw: mergedSport,
             srcName: "GPX",
             targetMode,
-            fallbackDateMs
+            fallbackDateMs,
+            partStarts
           })];
         }
         return chosen.map((g) => finalizeParsedRoute({
-          name: g.name,
+          name: (chosen.length === 1 && customRaw) || g.name,
           pts: g.pts,
           eles: g.eles,
           hrs: g.hrs,
