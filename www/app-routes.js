@@ -772,7 +772,22 @@
         editBtn.style.display = demoLocked ? "none" : "";
         editBtn.title = demoLocked ? tr("Demo rute se ne mogu uređivati", "Demo routes cannot be edited") : tr("Preimenuj ili promijeni kategoriju", "Rename or change category");
       }
-      document.getElementById("delPlanBtn").style.display = (t.local || (isPlan && t.id.startsWith("plan_"))) ? "" : "none";
+      const delBtn = document.getElementById("delPlanBtn");
+      const canDelGarminCourse = Boolean(
+        isPlan &&
+        typeof t.id === "string" &&
+        t.id.startsWith("course_") &&
+        typeof isSelfHostedRuntime === "function" && isSelfHostedRuntime() &&
+        typeof serverHealth !== "undefined" && serverHealth && serverHealth.garmin_connected === true &&
+        t.src !== "Garmin Explore / MTB Planning"
+      );
+      const canDel = Boolean(t.local || (isPlan && t.id.startsWith("plan_")) || canDelGarminCourse);
+      delBtn.style.display = canDel ? "" : "none";
+      if (canDelGarminCourse) {
+        delBtn.title = tr("Obriši s Mojih Ruta i s Garmin Connecta", "Delete from Moje Rute and Garmin Connect");
+      } else {
+        delBtn.title = tr("Obriši lokalnu rutu", "Delete local route");
+      }
       document.getElementById("webSearchBtn").href = `https://www.google.com/search?q=${encodeURIComponent(t.n + " gpx ruta")}`;
       document.getElementById("zoomRouteBtn").onclick = () => selectTrack(t, true);
 
