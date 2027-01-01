@@ -7,6 +7,7 @@ All notable changes to **Moje Rute** are documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Multi-track GPX selection (self-hosted):** when uploading a GPX file with multiple `<trk>`/`<rte>` entries to the server, the app displays a picker to import one or more routes, properly reporting Garmin errors and partial success.
 - **Self-hosted session cookie (UI, D2):** the app automatically exchanges `MOJE_RUTE_API_TOKEN` for the `HttpOnly` cookie `moje_rute_session` (30 days by default, not renewed by use) and removes the token from `localStorage` only after confirming `/api/health` without the header; demo mode (`?demo=1`) sends `credentials: "omit"` on `/api/`. On a non-local `http://` address the token stays in `localStorage`; local Docker on `http://127.0.0.1:8080` requires `MOJE_RUTE_SESSION_COOKIE_INSECURE=1`.
 - **Self-hosted session cookie (server, D1):** added `POST /api/session`, `POST /api/session/logout`, the `"session"` feature in `/api/health`, and environment variables `MOJE_RUTE_SESSION_HOURS` (default `720`, range `1`–`720`) and `MOJE_RUTE_SESSION_COOKIE_INSECURE` (default `0`). The `moje_rute_session` cookie (`HttpOnly; SameSite=Strict; Path=/api/`, `Secure` by default) carries an HMAC-SHA256 signed value without the token and requires strict origin checks (`Sec-Fetch-Site: same-origin` / exact `Origin` host and port).
 

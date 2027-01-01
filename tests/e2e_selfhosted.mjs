@@ -417,6 +417,91 @@ await withFreshPage(async (p) => {
 });
 console.log("ok - selfhosted 10: viseći /api/session i /api/health istječu za <=5 s i spremaju token");
 
+// 11. Višetragovni GPX: popis, odabir 2 rute, Garmin greška ne zatvara modal, djelomičan uspjeh na 409
+const MULTI_GPX = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.0" creator="test">
+  <trk><name>Ruta A</name><trkseg>
+    <trkpt lat="45.8000" lon="15.9000"><ele>120</ele></trkpt>
+    <trkpt lat="45.8100" lon="15.9100"><ele>140</ele></trkpt>
+  </trkseg></trk>
+  <trk><name>Ruta B</name><trkseg>
+    <trkpt lat="45.8200" lon="15.9200"><ele>110</ele></trkpt>
+    <trkpt lat="45.8300" lon="15.9300"><ele>130</ele></trkpt>
+  </trkseg></trk>
+</gpx>`;
+
+// 11a. Dvjema rutama uz uključen Garmin (koji nije povezan): žuta poruka s razlogom, modal ostaje otvoren
+await withFreshPage(async (p) => {
+  p.on("dialog", (d) => d.accept(TOKEN_2));
+  await p.goto(`${PROXY_ORIGIN}/index.html`);
+  await p.waitForFunction(() => serverAuthRequired === true);
+  await p.click("#homeApiTokenBtn");
+  await p.waitForFunction(() => serverTokenValid === true);
+  await p.click("#homeUploadBtn");
+  await p.waitForSelector("#uploadModal.open");
+  await p.selectOption("#uploadTargetSel", "server_planned");
+  await p.setInputFiles("#uploadFileInput", {
+    name: "multi.gpx",
+    mimeType: "application/gpx+xml",
+    buffer: Buffer.from(MULTI_GPX, "utf8")
+  });
+  await p.check("#uploadGarminChk", { force: true }).catch(() => {});
+  await p.click("#uploadSubmitBtn");
+  await p.waitForSelector("#gpxTrackPicker");
+  const cbs = p.locator('#gpxTrackPicker input[type="checkbox"]');
+  assert.equal(await cbs.count(), 2);
+  await cbs.nth(1).check();
+  await p.click("#uploadSubmitBtn");
+  await p.waitForFunction(() => !document.getElementById("uploadSubmitBtn").disabled, null, { timeout: 10000 });
+  assert.equal(await p.locator("#uploadModal.open").count(), 1, "modal mora ostati otvoren kod Garmin greške");
+  const statusTxt = await p.locator("#uploadStatus").innerText();
+  assert.match(statusTxt, /Garmin|poslužitelj|server/i, `očekivano upozorenje za Garmin, dobiveno: ${statusTxt}`);
+  // Promjena odredišta uklanja popis
+  await p.selectOption("#uploadTargetSel", "idb_planned");
+  assert.equal(await p.locator("#gpxTrackPicker").count(), 0, "promjena odredišta mora ukloniti #gpxTrackPicker");
+});
+console.log("ok - selfhosted 11a: višetragovni GPX prikazuje Garmin grešku i čisti popis na promjeni odredišta");
+
+// 11b. Djelomičan uspjeh: druga ruta vraća 409 -> prva spremljena i odznačena, prikazano '1 od 2'
+await withFreshPage(async (p) => {
+  p.on("dialog", (d) => d.accept(TOKEN_2));
+  let trackedUploads = 0;
+  await p.route("**/api/upload-planned", async (route) => {
+    const body = JSON.parse(route.request().postData() || "{}");
+    if (body.track_index !== undefined && body.track_index !== null) {
+      trackedUploads++;
+      if (trackedUploads === 2) {
+        return route.fulfill({ status: 409, json: { ok: false, error: "Sinkronizacija zauzeta" } });
+      }
+    }
+    return route.continue();
+  });
+  await p.goto(`${PROXY_ORIGIN}/index.html`);
+  await p.waitForFunction(() => serverAuthRequired === true);
+  await p.click("#homeApiTokenBtn");
+  await p.waitForFunction(() => serverTokenValid === true);
+  await p.click("#homeUploadBtn");
+  await p.waitForSelector("#uploadModal.open");
+  await p.selectOption("#uploadTargetSel", "server_planned");
+  await p.setInputFiles("#uploadFileInput", {
+    name: "multi_partial.gpx",
+    mimeType: "application/gpx+xml",
+    buffer: Buffer.from(MULTI_GPX, "utf8")
+  });
+  await p.uncheck("#uploadGarminChk", { force: true }).catch(() => {});
+  await p.click("#uploadSubmitBtn");
+  await p.waitForSelector("#gpxTrackPicker");
+  const cbs = p.locator('#gpxTrackPicker input[type="checkbox"]');
+  await cbs.nth(1).check();
+  await p.click("#uploadSubmitBtn");
+  await p.waitForFunction(() => !document.getElementById("uploadSubmitBtn").disabled, null, { timeout: 10000 });
+  const statusTxt = await p.locator("#uploadStatus").innerText();
+  assert.match(statusTxt, /1 od 2|1 of 2/i, `očekivano 'Spremljeno 1 od 2', dobiveno: ${statusTxt}`);
+  assert.equal(await cbs.nth(0).isChecked(), false, "spremljena prva ruta mora biti odznačena");
+  assert.equal(await cbs.nth(1).isChecked(), true, "neuspjela druga ruta mora ostati označena");
+});
+console.log("ok - selfhosted 11b: djelomičan uspjeh (409) prikazuje 1 od 2 i odznačuje spremljenu rutu");
+
 assert.deepEqual(errors, [], `JS greške u self-hosted testu: ${errors.join("; ")}`);
 
 await browser.close();

@@ -32,6 +32,7 @@
     uploadTargetSel.addEventListener("change", () => {
       uploadTargetUserChanged = true;
       uploadTargetAuto = false;
+      clearGpxTrackPicker();
       syncUploadTargetUi();
       syncUploadDateRow();
     });
@@ -77,6 +78,13 @@
       box.id = "gpxTrackPicker";
       box.style.cssText = "margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto;background:var(--card-bg,transparent);";
       const _fd = typeof fmtDist === "function" ? fmtDist : (k, d = 2) => `${Number(k || 0).toFixed(d)} km`;
+      const note = document.createElement("div");
+      note.style.cssText = "font-size:11.5px;color:var(--muted,#888);";
+      note.textContent = tr(
+        "Kad je odabrano više ruta, koriste se nazivi iz datoteke.",
+        "When multiple routes are selected, names from the file are used."
+      );
+      box.appendChild(note);
       tracks.forEach((t, pos) => {
         const lbl = document.createElement("label");
         lbl.style.cssText = "display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;";
@@ -498,7 +506,9 @@
             return;
           }
           const indicesToSend = pickedIndices.length ? pickedIndices : [null];
-          let lastRes = null;
+          const savedResults = [];
+          const savedIndices = [];
+          const garminIssues = [];
           for (let k = 0; k < indicesToSend.length; k++) {
             const tIdx = indicesToSend[k];
             if (indicesToSend.length > 1) {
@@ -523,9 +533,31 @@
               let errJson = null;
               try { errJson = await readJsonSafe(resp); if (errJson.error) errTxt = errJson.error; } catch (e) { if (e && e.message) errTxt = e.message; }
               if (resp.status === 400 && errJson && errJson.code === "multiple_tracks" && Array.isArray(errJson.tracks)) {
+                const cnt = errJson.tracks.length;
                 renderGpxTrackPicker(errJson.tracks);
                 uploadStatus.style.color = "var(--amber)";
-                uploadStatus.textContent = errTxt;
+                uploadStatus.textContent = tr(
+                  `GPX datoteka sadrži ${cnt} ${fmtRuteWord(cnt)}. Odaberi jednu ili više ruta za uvoz.`,
+                  `This GPX file contains ${cnt} routes. Select one or more routes to import.`
+                );
+                shouldClose = false;
+                return;
+              }
+              if (savedResults.length > 0) {
+                if (picker) {
+                  for (const sIdx of savedIndices) {
+                    const cb = picker.querySelector(`input[type="checkbox"][data-track-index="${sIdx}"]`);
+                    if (cb) cb.checked = false;
+                  }
+                }
+                await reloadDataScript(savedResults[savedResults.length - 1].id);
+                const partialMsg = tr(
+                  `Spremljeno ${savedResults.length} od ${indicesToSend.length} (${errTxt}).`,
+                  `Saved ${savedResults.length} of ${indicesToSend.length} (${errTxt}).`
+                );
+                uploadStatus.style.color = "var(--amber)";
+                uploadStatus.textContent = partialMsg;
+                showSyncToast(partialMsg, "err", 6500);
                 shouldClose = false;
                 return;
               }
@@ -538,14 +570,35 @@
               }
               throw new Error(errTxt);
             }
-            lastRes = await readJsonSafe(resp);
+            const resItem = await readJsonSafe(resp);
+            savedResults.push(resItem);
+            if (tIdx !== null) savedIndices.push(tIdx);
+            if (resItem && resItem.warning) garminIssues.push(String(resItem.warning));
+            else if (wantedGarmin && resItem && resItem.garmin_error) garminIssues.push(String(resItem.garmin_error));
           }
           clearGpxTrackPicker();
+          const lastRes = savedResults[savedResults.length - 1];
           await reloadDataScript(lastRes.id);
           if (indicesToSend.length > 1) {
-            uploadStatus.style.color = "var(--m-dist)";
-            uploadStatus.textContent = tr(`Dodano ${indicesToSend.length} ruta na poslužitelj.`, `Added ${indicesToSend.length} routes to server.`);
-            shouldClose = true;
+            const n = savedResults.length;
+            if (garminIssues.length > 0) {
+              const reason = Array.from(new Set(garminIssues)).join("; ");
+              const warnMsg = tr(
+                `Spremljeno samo na poslužitelj (${garminIssues.length} od ${n} ${fmtRuteWord(n)}) · ${reason}`,
+                `Saved to server only (${garminIssues.length} of ${n} routes) · ${reason}`
+              );
+              uploadStatus.style.color = "var(--amber)";
+              uploadStatus.textContent = warnMsg;
+              showSyncToast(warnMsg, "err", 6500);
+              shouldClose = false;
+            } else {
+              uploadStatus.style.color = "var(--m-dist)";
+              uploadStatus.textContent = tr(
+                `Dodano ${n} ${fmtRuteWord(n)} na poslužitelj.`,
+                `Added ${n} routes to server.`
+              );
+              shouldClose = true;
+            }
           } else {
             shouldClose = presentServerUploadOutcome(lastRes, wantedGarmin, uploadStatus).shouldAutoClose;
           }
