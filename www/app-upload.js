@@ -508,7 +508,8 @@
           const indicesToSend = pickedIndices.length ? pickedIndices : [null];
           const savedResults = [];
           const savedIndices = [];
-          const garminIssues = [];
+          const garminErrors = [];
+          const serverWarnings = [];
           for (let k = 0; k < indicesToSend.length; k++) {
             const tIdx = indicesToSend[k];
             if (indicesToSend.length > 1) {
@@ -527,11 +528,16 @@
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify(reqPayload)
+            }).catch((e) => {
+              // Prekid mreže nakon što je barem jedna ruta spremljena: prikaži djelomičan uspjeh.
+              if (!savedResults.length) throw e;
+              return { ok: false, status: 0, networkError: (e && e.message) || String(e) };
             });
             if (!resp.ok) {
               let errTxt = `HTTP ${resp.status}`;
               let errJson = null;
-              try { errJson = await readJsonSafe(resp); if (errJson.error) errTxt = errJson.error; } catch (e) { if (e && e.message) errTxt = e.message; }
+              if (resp.networkError) errTxt = resp.networkError;
+              else try { errJson = await readJsonSafe(resp); if (errJson.error) errTxt = errJson.error; } catch (e) { if (e && e.message) errTxt = e.message; }
               if (resp.status === 400 && errJson && errJson.code === "multiple_tracks" && Array.isArray(errJson.tracks)) {
                 const cnt = errJson.tracks.length;
                 renderGpxTrackPicker(errJson.tracks);
@@ -573,20 +579,23 @@
             const resItem = await readJsonSafe(resp);
             savedResults.push(resItem);
             if (tIdx !== null) savedIndices.push(tIdx);
-            if (resItem && resItem.warning) garminIssues.push(String(resItem.warning));
-            else if (wantedGarmin && resItem && resItem.garmin_error) garminIssues.push(String(resItem.garmin_error));
+            if (resItem && resItem.warning) serverWarnings.push(String(resItem.warning));
+            else if (wantedGarmin && resItem && resItem.garmin_error) garminErrors.push(String(resItem.garmin_error));
           }
           clearGpxTrackPicker();
           const lastRes = savedResults[savedResults.length - 1];
           await reloadDataScript(lastRes.id);
           if (indicesToSend.length > 1) {
             const n = savedResults.length;
-            if (garminIssues.length > 0) {
-              const reason = Array.from(new Set(garminIssues)).join("; ");
-              const warnMsg = tr(
-                `Spremljeno samo na poslužitelj (${garminIssues.length} od ${n} ${fmtRuteWord(n)}) · ${reason}`,
-                `Saved to server only (${garminIssues.length} of ${n} routes) · ${reason}`
-              );
+            if (garminErrors.length || serverWarnings.length) {
+              // Upozorenje (npr. ruta već postoji na Garminu) ne znači da je ruta samo na poslužitelju.
+              const reason = Array.from(new Set([...garminErrors, ...serverWarnings])).join("; ");
+              const warnMsg = garminErrors.length
+                ? tr(
+                  `Spremljeno samo na poslužitelj (${garminErrors.length} od ${n} ${fmtRuteWord(n)}) · ${reason}`,
+                  `Saved to server only (${garminErrors.length} of ${n} routes) · ${reason}`
+                )
+                : tr(`Obrađeno ${n} ${fmtRuteWord(n)} · ${reason}`, `Processed ${n} routes · ${reason}`);
               uploadStatus.style.color = "var(--amber)";
               uploadStatus.textContent = warnMsg;
               showSyncToast(warnMsg, "err", 6500);

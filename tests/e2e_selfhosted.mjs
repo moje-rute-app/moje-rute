@@ -455,7 +455,7 @@ await withFreshPage(async (p) => {
   await p.waitForFunction(() => !document.getElementById("uploadSubmitBtn").disabled, null, { timeout: 10000 });
   assert.equal(await p.locator("#uploadModal.open").count(), 1, "modal mora ostati otvoren kod Garmin greške");
   const statusTxt = await p.locator("#uploadStatus").innerText();
-  assert.match(statusTxt, /Garmin|poslužitelj|server/i, `očekivano upozorenje za Garmin, dobiveno: ${statusTxt}`);
+  assert.match(statusTxt, /^Spremljeno samo na poslužitelj \(2 od 2 rute\) · Garmin/, `očekivano upozorenje za Garmin, dobiveno: ${statusTxt}`);
   // Promjena odredišta uklanja popis
   await p.selectOption("#uploadTargetSel", "idb_planned");
   assert.equal(await p.locator("#gpxTrackPicker").count(), 0, "promjena odredišta mora ukloniti #gpxTrackPicker");
@@ -501,6 +501,36 @@ await withFreshPage(async (p) => {
   assert.equal(await cbs.nth(1).isChecked(), true, "neuspjela druga ruta mora ostati označena");
 });
 console.log("ok - selfhosted 11b: djelomičan uspjeh (409) prikazuje 1 od 2 i odznačuje spremljenu rutu");
+
+// 11c. Upozorenje (ruta već na Garminu) nije "samo na poslužitelj"; prekid mreže nakon prve rute = djelomičan uspjeh
+for (const [mode, rx] of [["warning", /^Obrađeno 2 rute · Identična/], ["abort", /^Spremljeno 1 od 2/]]) {
+  await withFreshPage(async (p) => {
+    p.on("dialog", (d) => d.accept(TOKEN_2));
+    let sent = 0;
+    await p.route("**/api/upload-planned", async (route) => {
+      const body = JSON.parse(route.request().postData() || "{}");
+      if (!Number.isInteger(body.track_index)) return route.continue();
+      sent++;
+      if (mode === "abort" && sent === 2) return route.abort();
+      return route.fulfill({ json: { ok: true, id: `course_${sent}`, km: 1, garmin_synced: true, ...(mode === "warning" ? { warning: "Identična ruta već postoji na Garmin Connectu." } : {}) } });
+    });
+    await p.goto(`${PROXY_ORIGIN}/index.html`);
+    await p.waitForFunction(() => serverAuthRequired === true);
+    await p.click("#homeApiTokenBtn");
+    await p.waitForFunction(() => serverTokenValid === true);
+    await p.click("#homeUploadBtn");
+    await p.waitForSelector("#uploadModal.open");
+    await p.selectOption("#uploadTargetSel", "server_planned");
+    await p.setInputFiles("#uploadFileInput", { name: "multi.gpx", mimeType: "application/gpx+xml", buffer: Buffer.from(MULTI_GPX, "utf8") });
+    await p.click("#uploadSubmitBtn");
+    await p.waitForSelector("#gpxTrackPicker");
+    await p.locator('#gpxTrackPicker input[type="checkbox"]').nth(1).check();
+    await p.click("#uploadSubmitBtn");
+    await p.waitForFunction(() => !document.getElementById("uploadSubmitBtn").disabled, null, { timeout: 10000 });
+    assert.match(await p.locator("#uploadStatus").innerText(), rx);
+  });
+}
+console.log("ok - selfhosted 11c: upozorenje i prekid mreže kod više ruta imaju točnu poruku");
 
 assert.deepEqual(errors, [], `JS greške u self-hosted testu: ${errors.join("; ")}`);
 
