@@ -7,6 +7,7 @@ Sve bitne izmjene projekta **Moje Rute** dokumentirane su u ovoj datoteci.
 ## [Neobjavljeno]
 
 ### Dodano
+- **Odabir spajanja za višetragovni GPX:** pri uvozu GPX datoteke s više ruta (i u pregledniku i na self-hosted poslužitelju) aplikacija nudi popis ruta za odabir, a kad označiš 2 ili više pita želiš li svaku uvesti zasebno (zadano) ili spojiti u jednu rutu.
 - **Brisanje planiranih ruta s Garmin Connecta (self-hosted):** kad je Garmin povezan, planirane rute (`course_<id>`) mogu se trajno obrisati i iz Mojih Ruta i s Garmin Connecta uz izričitu potvrdu. Lokalni GPX sprema se kao kopija u `courses_gpx/trash/`, ako Garmin vrati grešku, kopija ne uspije ili se konfiguracija ne može pročitati, ništa se ne briše, a rute iz `mtb_planning_course_ids` ostaju zaštićene.
 - **Odabir ruta za višetragovni GPX (self-hosted):** pri uvozu GPX datoteke s više `<trk>`/`<rte>` zapisa na poslužitelj aplikacija prikazuje popis ruta za odabir jedne ili više njih, uz ispravno praćenje Garmin grešaka i djelomičnog uspjeha.
 - **Self-hosted sesijski kolačić (sučelje, D2):** aplikacija automatski zamjenjuje `MOJE_RUTE_API_TOKEN` za `HttpOnly` kolačić `moje_rute_session` (zadano 30 dana, ne produžuje se) i uklanja token iz `localStorage` tek nakon potvrde `/api/health` bez zaglavlja; demo način (`?demo=1`) šalje `credentials: "omit"` na `/api/`. Na `http://` adresi koja nije lokalna token ostaje u `localStorage`; za lokalni Docker na `http://127.0.0.1:8080` treba `MOJE_RUTE_SESSION_COOKIE_INSECURE=1`.

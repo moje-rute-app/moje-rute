@@ -1639,8 +1639,32 @@ class ApiHandler(BaseHTTPRequestHandler):
             ext = Path(filename).suffix.lower()
             if ext == ".gpx":
                 track_index = body.get("track_index")
+                track_indices = body.get("track_indices")
+                merge_tracks = body.get("merge") is True
                 gpx_tracks = parse_gpx_tracks(raw)
-                if track_index is not None:
+                if track_index is not None and track_indices is not None:
+                    self._send_json(400, {"ok": False, "error": "Navedi ili track_index ili track_indices, ne oboje"})
+                    return
+                if track_indices is not None:
+                    if (
+                        not isinstance(track_indices, list)
+                        or not track_indices
+                        or any(not isinstance(i, int) or isinstance(i, bool) or not (0 <= i < len(gpx_tracks)) for i in track_indices)
+                        or len(set(track_indices)) != len(track_indices)
+                    ):
+                        self._send_json(400, {"ok": False, "error": "Neispravan odabir ruta (track_indices)"})
+                        return
+                    if len(track_indices) == 1:
+                        pts, parsed_name = gpx_tracks[track_indices[0]]
+                    elif not merge_tracks:
+                        self._send_json(400, {"ok": False, "error": "Za spajanje više ruta u jedan zapis postavi merge: true"})
+                        return
+                    else:
+                        pts = []
+                        for i in track_indices:
+                            pts.extend(gpx_tracks[i][0])
+                        parsed_name = gpx_tracks[track_indices[0]][1]
+                elif track_index is not None:
                     if not isinstance(track_index, int) or isinstance(track_index, bool) or not (0 <= track_index < len(gpx_tracks)):
                         self._send_json(400, {"ok": False, "error": "Neispravan odabir rute (track_index)"})
                         return

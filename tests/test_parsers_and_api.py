@@ -2621,6 +2621,34 @@ class MultiTrackGpxUploadTests(unittest.TestCase):
         self.assertTrue((self.base / "planned_gpx" / "Marča_Route.gpx").is_file())
         self.assertTrue((self.base / "planned_gpx" / "Shortcut_1.gpx").is_file())
 
+    def test_upload_multi_track_merge_and_validation(self) -> None:
+        b64 = encode_b64(self._MULTI_GPX)
+        # Loši track_indices / nedostaje merge / kombinacija s track_index
+        for bad_payload in (
+            {"filename": "marca.gpx", "data_b64": b64, "sync_garmin": False, "track_indices": [], "merge": True},
+            {"filename": "marca.gpx", "data_b64": b64, "sync_garmin": False, "track_indices": [0, 0], "merge": True},
+            {"filename": "marca.gpx", "data_b64": b64, "sync_garmin": False, "track_indices": [0, True], "merge": True},
+            {"filename": "marca.gpx", "data_b64": b64, "sync_garmin": False, "track_indices": [0, 5], "merge": True},
+            {"filename": "marca.gpx", "data_b64": b64, "sync_garmin": False, "track_indices": [0, 1]},
+            {"filename": "marca.gpx", "data_b64": b64, "sync_garmin": False, "track_index": 0, "track_indices": [0]},
+        ):
+            code, _ = self._post(bad_payload)
+            self.assertEqual(code, 400, f"Očekivano 400 za {bad_payload!r}")
+
+        with mock.patch.object(api_server, "run_sync_script", return_value={"planned_count": 1}):
+            c_m, r_m = self._post({
+                "filename": "marca.gpx",
+                "data_b64": b64,
+                "name": "Spojena Marča",
+                "sync_garmin": False,
+                "track_indices": [0, 1],
+                "merge": True,
+            })
+        self.assertEqual(c_m, 200)
+        self.assertEqual(r_m["name"], "Spojena Marča")
+        merged_pts, _ = api_server.parse_gpx_bytes((self.base / "planned_gpx" / "Spojena_Marča.gpx").read_bytes())
+        self.assertEqual(len(merged_pts), 4)
+
 
 if __name__ == "__main__":
     unittest.main()

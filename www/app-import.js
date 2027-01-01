@@ -272,24 +272,33 @@
       return { pts, eles, hrs, times };
     }
 
-    function parseGpxText(xmlText, fallbackName, sportOverride, targetMode, fileFallbackName = fallbackName) {
-      const doc = new DOMParser().parseFromString(xmlText, "application/xml");
-      const creator = doc.documentElement ? (doc.documentElement.getAttribute("creator") || "") : "";
-      const metaTimeEl = doc.querySelector("metadata > time");
-      const fallbackDateMs = metaTimeEl ? Date.parse(metaTimeEl.textContent) : null;
-      const directTagText = (el, tag) => {
-        if (el && el.children && el.children.length) {
-          for (let i = 0; i < el.children.length; i++) {
-            const ch = el.children[i];
-            const ln = String(ch.localName || ch.tagName || "").toLowerCase();
-            if (ln === tag) return ch.textContent ? ch.textContent.trim() : "";
-          }
-          return "";
+    function computePointsKm(pts) {
+      const toRad = Math.PI / 180;
+      let totalM = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const dLat = (b[0] - a[0]) * toRad, dLon = (b[1] - a[1]) * toRad;
+        const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[0] * toRad) * Math.cos(b[0] * toRad) * Math.sin(dLon / 2) ** 2;
+        totalM += 2 * 6371000 * Math.asin(Math.sqrt(Math.min(1, h)));
+      }
+      return +(totalM / 1000).toFixed(2);
+    }
+
+    function gpxDirectTagText(el, tag) {
+      if (el && el.children && el.children.length) {
+        for (let i = 0; i < el.children.length; i++) {
+          const ch = el.children[i];
+          const ln = String(ch.localName || ch.tagName || "").toLowerCase();
+          if (ln === tag) return ch.textContent ? ch.textContent.trim() : "";
         }
-        const n = el && typeof el.querySelector === "function" ? el.querySelector(tag) : null;
-        return n && n.textContent ? n.textContent.trim() : "";
-      };
-      const splitMultiIfUntimed = (groupTag, ptTag, allPtNodes) => {
+        return "";
+      }
+      const n = el && typeof el.querySelector === "function" ? el.querySelector(tag) : null;
+      return n && n.textContent ? n.textContent.trim() : "";
+    }
+
+    function collectUntimedMultiGpxGroups(doc, baseFallback) {
+      const check = (groupTag, ptTag, allPtNodes) => {
         const groups = Array.from(doc.querySelectorAll(groupTag));
         if (groups.length <= 1) return null;
         const hasAnyTime = allPtNodes.some(pt => {
@@ -303,36 +312,88 @@
           if (data.pts.length >= 2) valid.push({ el, data });
         }
         if (valid.length <= 1) return null;
-        const baseFallback = String(fileFallbackName || fallbackName || "GPX").trim();
-        return valid.map((item, idx) => {
-          const ownName = directTagText(item.el, "name");
-          const ownType = directTagText(item.el, "type");
-          const gName = ownName || `${baseFallback} ${idx + 1}`;
-          const gSport = sportOverride || ownType || "";
-          return finalizeParsedRoute({
-            name: gName,
-            pts: item.data.pts,
-            eles: item.data.eles,
-            hrs: item.data.hrs,
-            times: item.data.times,
-            sportRaw: gSport,
+        return valid.map((item, idx) => ({
+          index: idx,
+          name: gpxDirectTagText(item.el, "name") || `${baseFallback} ${idx + 1}`,
+          type: gpxDirectTagText(item.el, "type") || "",
+          pts: item.data.pts,
+          eles: item.data.eles,
+          hrs: item.data.hrs,
+          times: item.data.times,
+          km: computePointsKm(item.data.pts),
+        }));
+      };
+      const trkPtNodes = Array.from(doc.querySelectorAll("trkpt"));
+      if (trkPtNodes.length) {
+        return { trkPtNodes, groups: check("trk", "trkpt", trkPtNodes) };
+      }
+      const rtePtNodes = Array.from(doc.querySelectorAll("rtept"));
+      return { trkPtNodes, groups: rtePtNodes.length ? check("rte", "rtept", rtePtNodes) : null };
+    }
+
+    function inspectGpxMultiTracks(xmlText, fileFallbackName = "GPX") {
+      if (typeof DOMParser === "undefined") return null;
+      const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+      const baseFallback = String(fileFallbackName || "GPX").trim();
+      const { groups } = collectUntimedMultiGpxGroups(doc, baseFallback);
+      if (!groups || groups.length <= 1) return null;
+      return groups.map(g => ({ index: g.index, name: g.name, pts: g.pts.length, km: g.km }));
+    }
+
+    function parseGpxText(xmlText, fallbackName, sportOverride, targetMode, fileFallbackName = fallbackName, gpxSelection = null) {
+      const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+      const creator = doc.documentElement ? (doc.documentElement.getAttribute("creator") || "") : "";
+      const metaTimeEl = doc.querySelector("metadata > time");
+      const fallbackDateMs = metaTimeEl ? Date.parse(metaTimeEl.textContent) : null;
+      const baseFallback = String(fileFallbackName || fallbackName || "GPX").trim();
+      const { trkPtNodes, groups } = collectUntimedMultiGpxGroups(doc, baseFallback);
+      if (groups && groups.length > 1) {
+        let chosen = groups;
+        if (gpxSelection && Array.isArray(gpxSelection.indices) && gpxSelection.indices.length) {
+          const wanted = [];
+          const seen = new Set();
+          for (const rawIdx of gpxSelection.indices) {
+            if (Number.isInteger(rawIdx) && rawIdx >= 0 && rawIdx < groups.length && !seen.has(rawIdx)) {
+              seen.add(rawIdx);
+              wanted.push(groups[rawIdx]);
+            }
+          }
+          if (wanted.length) chosen = wanted;
+        }
+        if (gpxSelection && gpxSelection.merge === true && chosen.length >= 2) {
+          const pts = [], eles = [], hrs = [], times = [];
+          for (const g of chosen) {
+            pts.push(...g.pts);
+            eles.push(...g.eles);
+            hrs.push(...g.hrs);
+            times.push(...g.times);
+          }
+          const customRaw = (fallbackName && fallbackName !== fileFallbackName) ? String(fallbackName).trim() : "";
+          const mergedName = customRaw || chosen[0].name || baseFallback;
+          const mergedSport = sportOverride || chosen[0].type || "";
+          return [finalizeParsedRoute({
+            name: mergedName,
+            pts,
+            eles,
+            hrs,
+            times,
+            sportRaw: mergedSport,
             srcName: "GPX",
             targetMode,
             fallbackDateMs
-          });
-        });
-      };
-
-      const trkPtNodes = Array.from(doc.querySelectorAll("trkpt"));
-      if (trkPtNodes.length) {
-        const multiTrk = splitMultiIfUntimed("trk", "trkpt", trkPtNodes);
-        if (multiTrk) return multiTrk;
-      } else {
-        const rtePtNodes = Array.from(doc.querySelectorAll("rtept"));
-        if (rtePtNodes.length) {
-          const multiRte = splitMultiIfUntimed("rte", "rtept", rtePtNodes);
-          if (multiRte) return multiRte;
+          })];
         }
+        return chosen.map((g) => finalizeParsedRoute({
+          name: g.name,
+          pts: g.pts,
+          eles: g.eles,
+          hrs: g.hrs,
+          times: g.times,
+          sportRaw: sportOverride || g.type || "",
+          srcName: "GPX",
+          targetMode,
+          fallbackDateMs
+        }));
       }
 
       const trkNode = doc.querySelector("trk > name, rte > name");
@@ -1218,7 +1279,7 @@
       }
       if (lower.endsWith(".tcx")) return parseTcxText(txt, baseName, sportOverride, targetMode);
       if (lower.endsWith(".kml")) return parseKmlText(txt, baseName, sportOverride, targetMode);
-      return parseGpxText(txt, baseName, sportOverride, targetMode, fileBaseName);
+      return parseGpxText(txt, baseName, sportOverride, targetMode, fileBaseName, (opts && opts.gpxSelection) || null);
     }
 
     function applyMergedTracks() {

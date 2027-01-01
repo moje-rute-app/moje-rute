@@ -71,20 +71,62 @@
       const el = document.getElementById("gpxTrackPicker");
       if (el) el.remove();
     }
+    function getGpxPickerSelection() {
+      const picker = document.getElementById("gpxTrackPicker");
+      if (!picker) return null;
+      const indices = Array.from(picker.querySelectorAll('input[type="checkbox"]:checked'))
+        .map((el) => parseInt(el.dataset.trackIndex, 10))
+        .filter((n) => Number.isInteger(n));
+      const mergeRadio = picker.querySelector('input[name="gpxMergeMode"]:checked');
+      const merge = Boolean(indices.length >= 2 && mergeRadio && mergeRadio.value === "merge");
+      return { indices, merge };
+    }
     function renderGpxTrackPicker(tracks) {
       clearGpxTrackPicker();
       if (!uploadStatus || !uploadStatus.parentNode) return;
       const box = document.createElement("div");
       box.id = "gpxTrackPicker";
-      box.style.cssText = "margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto;background:var(--card-bg,transparent);";
+      box.style.cssText = "margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow:auto;background:var(--card-bg,transparent);";
       const _fd = typeof fmtDist === "function" ? fmtDist : (k, d = 2) => `${Number(k || 0).toFixed(d)} km`;
       const note = document.createElement("div");
+      note.id = "gpxPickerNote";
       note.style.cssText = "font-size:11.5px;color:var(--muted,#888);";
       note.textContent = tr(
-        "Kad je odabrano više ruta, koriste se nazivi iz datoteke.",
-        "When multiple routes are selected, names from the file are used."
+        "Kad je odabrano više ruta zasebno, koriste se nazivi iz datoteke.",
+        "When multiple routes are imported separately, names from the file are used."
       );
       box.appendChild(note);
+
+      const modeWrap = document.createElement("div");
+      modeWrap.id = "gpxMergeModeWrap";
+      modeWrap.style.cssText = "display:none;margin-top:4px;padding-top:6px;border-top:1px solid var(--border);flex-direction:column;gap:4px;font-size:12px;";
+      const modeTitle = document.createElement("div");
+      modeTitle.style.cssText = "font-weight:600;color:var(--muted,#888);font-size:11.5px;";
+      modeTitle.textContent = tr("Odabrano je više ruta — kako ih uvesti?", "Multiple routes selected — how should they be imported?");
+      modeWrap.appendChild(modeTitle);
+      [
+        { value: "separate", label: tr("Uvezi svaku zasebno", "Import each separately"), checked: true },
+        { value: "merge", label: tr("Spoji odabrane u jednu rutu", "Merge selected into one route"), checked: false },
+      ].forEach((opt) => {
+        const ml = document.createElement("label");
+        ml.style.cssText = "display:flex;align-items:center;gap:8px;cursor:pointer;";
+        const r = document.createElement("input");
+        r.type = "radio";
+        r.name = "gpxMergeMode";
+        r.value = opt.value;
+        r.checked = opt.checked;
+        const sp = document.createElement("span");
+        sp.textContent = opt.label;
+        ml.appendChild(r);
+        ml.appendChild(sp);
+        modeWrap.appendChild(ml);
+      });
+
+      const syncMergeModeUi = () => {
+        const checkedCount = box.querySelectorAll('input[type="checkbox"]:checked').length;
+        modeWrap.style.display = checkedCount >= 2 ? "flex" : "none";
+      };
+
       tracks.forEach((t, pos) => {
         const lbl = document.createElement("label");
         lbl.style.cssText = "display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;";
@@ -92,12 +134,15 @@
         cb.type = "checkbox";
         cb.dataset.trackIndex = String(t.index);
         cb.checked = pos === 0;
+        cb.addEventListener("change", syncMergeModeUi);
         const txt = document.createElement("span");
         txt.textContent = `${t.name || tr(`Ruta #${t.index + 1}`, `Route #${t.index + 1}`)} (${_fd(t.km, 2)} · ${t.pts} ${tr("točaka", "pts")})`;
         lbl.appendChild(cb);
         lbl.appendChild(txt);
         box.appendChild(lbl);
       });
+      box.appendChild(modeWrap);
+      syncMergeModeUi();
       uploadStatus.parentNode.insertBefore(box, uploadStatus.nextSibling);
     }
 
@@ -496,16 +541,16 @@
           const data_b64 = await readBase64(fileObj);
           const wantedGarmin = document.getElementById("uploadGarminChk").checked;
           const picker = document.getElementById("gpxTrackPicker");
-          const pickedIndices = picker
-            ? Array.from(picker.querySelectorAll('input[type="checkbox"]:checked')).map((el) => parseInt(el.dataset.trackIndex, 10)).filter((n) => Number.isInteger(n))
-            : [];
+          const pickerSel = getGpxPickerSelection();
+          const pickedIndices = pickerSel ? pickerSel.indices : [];
+          const mergePicked = Boolean(pickerSel && pickerSel.merge);
           if (picker && !pickedIndices.length) {
             uploadStatus.style.color = "var(--amber)";
             uploadStatus.textContent = tr("Odaberi barem jednu rutu s popisa.", "Select at least one route from the list.");
             shouldClose = false;
             return;
           }
-          const indicesToSend = pickedIndices.length ? pickedIndices : [null];
+          const indicesToSend = mergePicked ? [null] : (pickedIndices.length ? pickedIndices : [null]);
           const savedResults = [];
           const savedIndices = [];
           const garminErrors = [];
@@ -519,11 +564,16 @@
             const reqPayload = {
               filename: fileObj.name,
               data_b64,
-              name: indicesToSend.length === 1 ? customName : "",
+              name: (mergePicked || indicesToSend.length === 1) ? customName : "",
               activity_type: sportType,
               sync_garmin: wantedGarmin,
             };
-            if (tIdx !== null) reqPayload.track_index = tIdx;
+            if (mergePicked) {
+              reqPayload.track_indices = pickedIndices;
+              reqPayload.merge = true;
+            } else if (tIdx !== null) {
+              reqPayload.track_index = tIdx;
+            }
             const resp = await apiFetch("/api/upload-planned", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
@@ -635,7 +685,35 @@
                 ));
               }
               const buf = await f.arrayBuffer();
-              const items = await parseAnyRouteFile(f.name, buf, customName, sportType, targetMode, { forceSportOverride: uploadTypeUserChanged, stats, budget, partialResults, onProgress });
+              let gpxSelection = null;
+              if (uploadFiles.length === 1 && /\.gpx$/i.test(f.name || "") && typeof inspectGpxMultiTracks === "function") {
+                const pickerSel = getGpxPickerSelection();
+                if (pickerSel) {
+                  if (!pickerSel.indices.length) {
+                    uploadStatus.style.color = "var(--amber)";
+                    uploadStatus.textContent = tr("Odaberi barem jednu rutu s popisa.", "Select at least one route from the list.");
+                    shouldClose = false;
+                    return;
+                  }
+                  gpxSelection = pickerSel;
+                } else {
+                  const xmlTxt = new TextDecoder().decode(new Uint8Array(buf));
+                  const stem = (f.name || "ruta").replace(/\.gpx$/i, "");
+                  const multi = inspectGpxMultiTracks(xmlTxt, stem);
+                  if (multi && multi.length > 1) {
+                    renderGpxTrackPicker(multi);
+                    uploadStatus.style.color = "var(--amber)";
+                    uploadStatus.textContent = tr(
+                      `GPX datoteka sadrži ${multi.length} ${fmtRuteWord(multi.length)}. Odaberi jednu ili više ruta za uvoz.`,
+                      `This GPX file contains ${multi.length} routes. Select one or more routes to import.`
+                    );
+                    shouldClose = false;
+                    return;
+                  }
+                }
+              }
+              const items = await parseAnyRouteFile(f.name, buf, customName, sportType, targetMode, { forceSportOverride: uploadTypeUserChanged, stats, budget, partialResults, onProgress, gpxSelection });
+              clearGpxTrackPicker();
               for (const it of items) {
                 if (customDate && !it.dur && /^\d{4}-\d{2}-\d{2}$/.test(customDate)) {
                   it.d = customDate;

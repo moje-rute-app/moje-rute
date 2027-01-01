@@ -3254,6 +3254,7 @@ test("Učitaj: lokalni uvoz GPX-a i ZIP-a prolazi do prikaza, Drive synca i poru
       parseAnyRouteFile: async () => [{ id: "r1", km: 5 }],
       filterDuplicateImportedRoutes: (added) => ({ unique: added, duplicates: 0 }),
       clearDriveTombstonesFor() {},
+      clearGpxTrackPicker() {},
       MojeRuteDB: { putMany: async (rows) => { calls.push(`db:${rows.length}`); } },
       sendAppMetric: (event) => { calls.push(event); },
       refreshFromLocalDb: async (id) => { calls.push(`refresh:${id}`); },
@@ -3784,4 +3785,16 @@ test("delPlanBtn: Garmin Connect ruta zahtijeva self-hosted + garmin_connected i
   assert.ok(routesSrc.includes('t.src !== "Garmin Explore / MTB Planning"'), "Zaštićene mtb_planning rute ne smiju prikazati gumb za brisanje");
   assert.ok(uploadSrc.includes("delete_garmin: true"), "Upload handler mora poslati izričiti delete_garmin: true");
   assert.ok(uploadSrc.includes("res.garmin_deleted"), "Handler mora razlikovati slučaj kad je Garmin već obrisao rutu");
+});
+
+test("gpxTrackPicker: odabir više ruta nudi spajanje ili zasebni uvoz (server i preglednik)", () => {
+  const importSrc = fs.readFileSync(path.join(ROOT, "www", "app-import.js"), "utf8");
+  const uploadSrc = fs.readFileSync(path.join(ROOT, "www", "app-upload.js"), "utf8");
+  assert.ok(importSrc.includes("function inspectGpxMultiTracks("), "Nedostaje inspectGpxMultiTracks u www/app-import.js");
+  assert.ok(importSrc.includes("gpxSelection && gpxSelection.merge === true"), "parseGpxText mora podržati spajanje odabranih ruta");
+  assert.ok(uploadSrc.includes("function getGpxPickerSelection("), "Nedostaje getGpxPickerSelection u www/app-upload.js");
+  assert.ok(uploadSrc.includes("gpxMergeMode"), "Picker mora imati radio odabir separate/merge");
+  assert.ok(uploadSrc.includes("reqPayload.track_indices = pickedIndices"), "Server upload mora slati track_indices kod spajanja");
+  assert.ok(uploadSrc.includes("reqPayload.merge = true"), "Server upload mora slati merge: true kod spajanja");
+  assert.ok(uploadSrc.includes("inspectGpxMultiTracks(xmlTxt, stem)"), "Preglednički uvoz mora prikazati picker za višetragovni GPX");
 });
