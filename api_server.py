@@ -438,33 +438,9 @@ def is_generic_route_name(name: str | None, creator: str = "") -> bool:
     return bool(cr and low == cr)
 
 
-def parse_gpx_bytes(raw: bytes) -> tuple[list[tuple[float, float, float | None]], str | None]:
-    rt = _parse_xml_safe(raw.decode("utf-8-sig", errors="replace").strip())
-    top_tracks = [el for el in rt if ln(el.tag) in ("trk", "rte")]
-    if len(top_tracks) > 1:
-        raise ValueError(
-            f"GPX datoteka sadrži {len(top_tracks)} različitih ruta/tragova (npr. grupni izvoz s Garmin Explorea). Učitaj pojedinačnu rutu."
-        )
+def _extract_gpx_element_pts(container: ET.Element) -> list[tuple[float, float, float | None]]:
     pts: list[tuple[float, float, float | None]] = []
-    creator = (rt.attrib.get("creator") or "").strip()
-    trk_name: str | None = None
-    meta_name: str | None = None
-    for el in rt:
-        tl = ln(el.tag)
-        if tl == "metadata":
-            for ch in el:
-                if ln(ch.tag) == "name" and ch.text and ch.text.strip():
-                    cand = ch.text.strip()
-                    if not is_generic_route_name(cand, creator):
-                        meta_name = cand
-                    break
-        elif tl in ("trk", "rte"):
-            for ch in el:
-                if ln(ch.tag) == "name" and ch.text and ch.text.strip():
-                    trk_name = ch.text.strip()
-                    break
-    name = trk_name or meta_name
-    for el in rt.iter():
+    for el in container.iter():
         t = ln(el.tag)
         if t in ("trkpt", "rtept"):
             la, lo = el.attrib.get("lat"), el.attrib.get("lon")
@@ -485,6 +461,64 @@ def parse_gpx_bytes(raw: bytes) -> tuple[list[tuple[float, float, float | None]]
                         pass
                     break
             pts.append((la_f, lo_f, ele))
+    return pts
+
+
+def parse_gpx_tracks(raw: bytes) -> list[tuple[list[tuple[float, float, float | None]], str | None]]:
+    """Vrati listu pojedinačnih <trk>/<rte> zapisa iz GPX datoteke (svaki s >= 2 točke)."""
+    rt = _parse_xml_safe(raw.decode("utf-8-sig", errors="replace").strip())
+    creator = (rt.attrib.get("creator") or "").strip()
+    meta_name: str | None = None
+    for el in rt:
+        if ln(el.tag) == "metadata":
+            for ch in el:
+                if ln(ch.tag) == "name" and ch.text and ch.text.strip():
+                    cand = ch.text.strip()
+                    if not is_generic_route_name(cand, creator):
+                        meta_name = cand
+                    break
+            break
+    tracks: list[tuple[list[tuple[float, float, float | None]], str | None]] = []
+    for el in rt:
+        if ln(el.tag) not in ("trk", "rte"):
+            continue
+        trk_name: str | None = None
+        for ch in el:
+            if ln(ch.tag) == "name" and ch.text and ch.text.strip():
+                trk_name = ch.text.strip()
+                break
+        pts = _extract_gpx_element_pts(el)
+        if len(pts) >= 2:
+            tracks.append((pts, trk_name or meta_name))
+    return tracks
+
+
+def parse_gpx_bytes(raw: bytes) -> tuple[list[tuple[float, float, float | None]], str | None]:
+    rt = _parse_xml_safe(raw.decode("utf-8-sig", errors="replace").strip())
+    top_tracks = [el for el in rt if ln(el.tag) in ("trk", "rte")]
+    if len(top_tracks) > 1:
+        raise ValueError(
+            f"GPX datoteka sadrži {len(top_tracks)} različitih ruta/tragova (npr. grupni izvoz s Garmin Explorea). Učitaj pojedinačnu rutu."
+        )
+    creator = (rt.attrib.get("creator") or "").strip()
+    trk_name: str | None = None
+    meta_name: str | None = None
+    for el in rt:
+        tl = ln(el.tag)
+        if tl == "metadata":
+            for ch in el:
+                if ln(ch.tag) == "name" and ch.text and ch.text.strip():
+                    cand = ch.text.strip()
+                    if not is_generic_route_name(cand, creator):
+                        meta_name = cand
+                    break
+        elif tl in ("trk", "rte"):
+            for ch in el:
+                if ln(ch.tag) == "name" and ch.text and ch.text.strip():
+                    trk_name = ch.text.strip()
+                    break
+    name = trk_name or meta_name
+    pts = _extract_gpx_element_pts(rt)
     return pts, name
 
 
@@ -1549,7 +1583,40 @@ class ApiHandler(BaseHTTPRequestHandler):
                 return
             ext = Path(filename).suffix.lower()
             if ext == ".gpx":
-                pts, parsed_name = parse_gpx_bytes(raw)
+                track_index = body.get("track_index")
+                gpx_tracks = parse_gpx_tracks(raw)
+                if track_index is not None:
+                    if not isinstance(track_index, int) or isinstance(track_index, bool) or not (0 <= track_index < len(gpx_tracks)):
+                        self._send_json(400, {"ok": False, "error": "Neispravan odabir rute (track_index)"})
+                        return
+                    pts, parsed_name = gpx_tracks[track_index]
+                elif len(gpx_tracks) > 1:
+                    track_opts = []
+                    for idx, (tpts, tname) in enumerate(gpx_tracks):
+                        tkm = round(
+                            sum(hav((tpts[i][0], tpts[i][1]), (tpts[i + 1][0], tpts[i + 1][1])) for i in range(len(tpts) - 1)) / 1000.0,
+                            2,
+                        )
+                        track_opts.append({
+                            "index": idx,
+                            "name": tname or f"Ruta #{idx + 1}",
+                            "pts": len(tpts),
+                            "km": tkm,
+                        })
+                    self._send_json(
+                        400,
+                        {
+                            "ok": False,
+                            "code": "multiple_tracks",
+                            "error": f"GPX datoteka sadrži {len(gpx_tracks)} različitih ruta/tragova. Odaberi jednu ili više ruta za uvoz.",
+                            "tracks": track_opts,
+                        },
+                    )
+                    return
+                elif len(gpx_tracks) == 1:
+                    pts, parsed_name = gpx_tracks[0]
+                else:
+                    pts, parsed_name = [], None
             elif ext in (".kml", ".kmz"):
                 pts, parsed_name = parse_kml_or_kmz_bytes(raw, ext == ".kmz")
             elif ext == ".tcx":

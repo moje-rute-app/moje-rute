@@ -2424,5 +2424,94 @@ class CoursesSyncSafetyTests(unittest.TestCase):
             self.assertEqual(len(idx_after), 1)
 
 
+class MultiTrackGpxUploadTests(unittest.TestCase):
+    _MULTI_GPX = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<gpx version="1.0" creator="GPS Visualizer">'
+        '<trk><name>Marča Route</name><trkseg>'
+        '<trkpt lat="45.7030" lon="16.3889"><ele>120</ele></trkpt>'
+        '<trkpt lat="45.7130" lon="16.3989"><ele>140</ele></trkpt>'
+        '</trkseg></trk>'
+        '<trk><name>Shortcut 1</name><trkseg>'
+        '<trkpt lat="45.7032" lon="16.4596"><ele>110</ele></trkpt>'
+        '<trkpt lat="45.7325" lon="16.4736"><ele>130</ele></trkpt>'
+        '</trkseg></trk>'
+        '</gpx>'
+    )
+
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.base = Path(self.tmp.name)
+        (self.base / "www").mkdir(parents=True, exist_ok=True)
+        (self.base / "www" / "tracks_data.js").write_text(
+            'window.GARMIN_MAP_DATA = {"summary":{"total":0,"planned_count":0},"tracks":[],"planned":[]};\n',
+            encoding="utf-8",
+        )
+        self.orig_tok = os.environ.get("MOJE_RUTE_API_TOKEN")
+        self.orig_insec = api_server.INSECURE_NO_AUTH
+        self.tok = "m" * 36 + "-multi-gpx-token"
+        os.environ["MOJE_RUTE_API_TOKEN"] = self.tok
+        api_server.INSECURE_NO_AUTH = False
+        api_server.configure_paths(self.base)
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), api_server.ApiHandler)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        if self.orig_tok is not None:
+            os.environ["MOJE_RUTE_API_TOKEN"] = self.orig_tok
+        else:
+            os.environ.pop("MOJE_RUTE_API_TOKEN", None)
+        api_server.INSECURE_NO_AUTH = self.orig_insec
+        api_server.configure_paths(Path(os.environ.get("MOJE_RUTE_BASE_DIR", "/opt/garmin-map")))
+        self.tmp.cleanup()
+
+    def _post(self, body: dict) -> tuple[int, dict]:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/api/upload-planned",
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json", "X-API-Token": self.tok},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                return resp.status, json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as err:
+            with err:
+                return err.code, json.loads(err.read().decode("utf-8"))
+
+    def test_parse_gpx_bytes_still_rejects_multi_track(self) -> None:
+        with self.assertRaises(ValueError):
+            api_server.parse_gpx_bytes(self._MULTI_GPX.encode("utf-8"))
+
+    def test_upload_multi_track_returns_choices_and_accepts_track_index(self) -> None:
+        b64 = encode_b64(self._MULTI_GPX)
+        code, res = self._post({"filename": "marca.gpx", "data_b64": b64, "sync_garmin": False})
+        self.assertEqual(code, 400)
+        self.assertEqual(res.get("code"), "multiple_tracks")
+        self.assertEqual(len(res.get("tracks", [])), 2)
+        self.assertEqual(res["tracks"][0]["name"], "Marča Route")
+        self.assertEqual(res["tracks"][1]["name"], "Shortcut 1")
+        self.assertGreater(res["tracks"][0]["km"], 0)
+
+        for bad_idx in (-1, 2, True, "0"):
+            c_bad, _ = self._post({"filename": "marca.gpx", "data_b64": b64, "sync_garmin": False, "track_index": bad_idx})
+            self.assertEqual(c_bad, 400, f"Očekivano 400 za track_index={bad_idx!r}")
+
+        with mock.patch.object(api_server, "run_sync_script", return_value={"planned_count": 1}):
+            c0, r0 = self._post({"filename": "marca.gpx", "data_b64": b64, "sync_garmin": False, "track_index": 0})
+            c1, r1 = self._post({"filename": "marca.gpx", "data_b64": b64, "sync_garmin": False, "track_index": 1})
+        self.assertEqual(c0, 200)
+        self.assertEqual(r0["name"], "Marča Route")
+        self.assertEqual(c1, 200)
+        self.assertEqual(r1["name"], "Shortcut 1")
+        self.assertTrue((self.base / "planned_gpx" / "Marča_Route.gpx").is_file())
+        self.assertTrue((self.base / "planned_gpx" / "Shortcut_1.gpx").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

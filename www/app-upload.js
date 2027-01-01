@@ -66,8 +66,36 @@
     const uploadTypeEl = document.getElementById("uploadTypeSel");
     if (uploadTypeEl) uploadTypeEl.onchange = () => { uploadTypeUserChanged = true; };
 
+    function clearGpxTrackPicker() {
+      const el = document.getElementById("gpxTrackPicker");
+      if (el) el.remove();
+    }
+    function renderGpxTrackPicker(tracks) {
+      clearGpxTrackPicker();
+      if (!uploadStatus || !uploadStatus.parentNode) return;
+      const box = document.createElement("div");
+      box.id = "gpxTrackPicker";
+      box.style.cssText = "margin-top:8px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;display:flex;flex-direction:column;gap:6px;max-height:180px;overflow:auto;background:var(--card-bg,transparent);";
+      const _fd = typeof fmtDist === "function" ? fmtDist : (k, d = 2) => `${Number(k || 0).toFixed(d)} km`;
+      tracks.forEach((t, pos) => {
+        const lbl = document.createElement("label");
+        lbl.style.cssText = "display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer;";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.dataset.trackIndex = String(t.index);
+        cb.checked = pos === 0;
+        const txt = document.createElement("span");
+        txt.textContent = `${t.name || tr(`Ruta #${t.index + 1}`, `Route #${t.index + 1}`)} (${_fd(t.km, 2)} · ${t.pts} ${tr("točaka", "pts")})`;
+        lbl.appendChild(cb);
+        lbl.appendChild(txt);
+        box.appendChild(lbl);
+      });
+      uploadStatus.parentNode.insertBefore(box, uploadStatus.nextSibling);
+    }
+
     function openUploadModal(defaultTarget = null) {
       if (DEMO_ONLY) { showDemoOnlyNotice(); return; }
+      clearGpxTrackPicker();
       uploadStatus.textContent = "";
       uploadTypeUserChanged = false;
       uploadTargetUserChanged = Boolean(defaultTarget);
@@ -88,6 +116,7 @@
     }
 
     function setUploadFiles(fileList) {
+      clearGpxTrackPicker();
       uploadFiles = Array.from(fileList || []);
       const nameInp = document.getElementById("uploadNameInput");
       const dRow = document.getElementById("uploadDateRow");
@@ -458,31 +487,68 @@
           const fileObj = uploadFiles[0];
           const data_b64 = await readBase64(fileObj);
           const wantedGarmin = document.getElementById("uploadGarminChk").checked;
-          const resp = await apiFetch("/api/upload-planned", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
+          const picker = document.getElementById("gpxTrackPicker");
+          const pickedIndices = picker
+            ? Array.from(picker.querySelectorAll('input[type="checkbox"]:checked')).map((el) => parseInt(el.dataset.trackIndex, 10)).filter((n) => Number.isInteger(n))
+            : [];
+          if (picker && !pickedIndices.length) {
+            uploadStatus.style.color = "var(--amber)";
+            uploadStatus.textContent = tr("Odaberi barem jednu rutu s popisa.", "Select at least one route from the list.");
+            shouldClose = false;
+            return;
+          }
+          const indicesToSend = pickedIndices.length ? pickedIndices : [null];
+          let lastRes = null;
+          for (let k = 0; k < indicesToSend.length; k++) {
+            const tIdx = indicesToSend[k];
+            if (indicesToSend.length > 1) {
+              uploadStatus.style.color = "var(--accent)";
+              uploadStatus.textContent = tr(`Učitavam rutu ${k + 1}/${indicesToSend.length}...`, `Uploading route ${k + 1}/${indicesToSend.length}...`);
+            }
+            const reqPayload = {
               filename: fileObj.name,
               data_b64,
-              name: customName,
+              name: indicesToSend.length === 1 ? customName : "",
               activity_type: sportType,
               sync_garmin: wantedGarmin,
-            })
-          });
-          if (!resp.ok) {
-            let errTxt = `HTTP ${resp.status}`;
-            try { const j = await readJsonSafe(resp); if (j.error) errTxt = j.error; } catch (e) { if (e && e.message) errTxt = e.message; }
-            if (resp.status === 409) {
-              uploadStatus.style.color = "var(--amber)";
-              uploadStatus.textContent = errTxt;
-              showSyncToast(errTxt, "err", 6000);
-              return;
+            };
+            if (tIdx !== null) reqPayload.track_index = tIdx;
+            const resp = await apiFetch("/api/upload-planned", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(reqPayload)
+            });
+            if (!resp.ok) {
+              let errTxt = `HTTP ${resp.status}`;
+              let errJson = null;
+              try { errJson = await readJsonSafe(resp); if (errJson.error) errTxt = errJson.error; } catch (e) { if (e && e.message) errTxt = e.message; }
+              if (resp.status === 400 && errJson && errJson.code === "multiple_tracks" && Array.isArray(errJson.tracks)) {
+                renderGpxTrackPicker(errJson.tracks);
+                uploadStatus.style.color = "var(--amber)";
+                uploadStatus.textContent = errTxt;
+                shouldClose = false;
+                return;
+              }
+              if (resp.status === 409) {
+                uploadStatus.style.color = "var(--amber)";
+                uploadStatus.textContent = errTxt;
+                showSyncToast(errTxt, "err", 6000);
+                shouldClose = false;
+                return;
+              }
+              throw new Error(errTxt);
             }
-            throw new Error(errTxt);
+            lastRes = await readJsonSafe(resp);
           }
-          const res = await readJsonSafe(resp);
-          await reloadDataScript(res.id);
-          shouldClose = presentServerUploadOutcome(res, wantedGarmin, uploadStatus).shouldAutoClose;
+          clearGpxTrackPicker();
+          await reloadDataScript(lastRes.id);
+          if (indicesToSend.length > 1) {
+            uploadStatus.style.color = "var(--m-dist)";
+            uploadStatus.textContent = tr(`Dodano ${indicesToSend.length} ruta na poslužitelj.`, `Added ${indicesToSend.length} routes to server.`);
+            shouldClose = true;
+          } else {
+            shouldClose = presentServerUploadOutcome(lastRes, wantedGarmin, uploadStatus).shouldAutoClose;
+          }
         } else {
           const targetMode = mode === "idb_planned" ? "planned" : "completed";
           const customDate = document.getElementById("uploadDateInp")?.value || "";
